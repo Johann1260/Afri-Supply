@@ -4,7 +4,7 @@
 import axios from 'axios';
 
 // Use Vite's import.meta.env instead of process.env
-const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+const API_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
 const api = axios.create({
   baseURL: `${API_URL}/api`,

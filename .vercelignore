@@ -1,0 +1,24 @@
+# Envoyé à Vercel : frontend/ (construit là-bas), api/, backend/ (code de l'API) et la config.
+.claude
+.git
+memory
+test_reports
+**/__pycache__
+**/node_modules
+frontend/dist
+frontend/coverage
+backend/tests
+backend/uploads
+backend/private_uploads
+backend/scripts
+backend/migrations
+backend/.env*
+backend/*.md
+backend/Dockerfile
+backend/docker-compose.yml
+backend/Makefile
+backend_test.py
+*.md
+yarn.lock
+.env*
+.vercel

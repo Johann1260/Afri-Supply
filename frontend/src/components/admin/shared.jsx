@@ -2,7 +2,7 @@ import React from 'react';
 import { CaretUp, CaretDown } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 
-export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
 export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend }) => {
   const colorMap = {

@@ -1,4 +1,5 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+import hmac
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -97,10 +98,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Redis init failed at startup ({e}) — backoff handles retries")
     global _scheduler
-    _scheduler = AsyncIOScheduler(timezone="Africa/Douala")
-    _scheduler.add_job(_release_expired_escrows_job, "interval", hours=6, id="release_escrows")
-    _scheduler.start()
-    logger.info("APScheduler started (escrow release every 6h)")
+    if settings.serverless:
+        # Pas de processus permanent : la tâche planifiée de l'hébergeur appelle /api/cron/release-escrows
+        logger.info("Serverless: escrow release driven by /api/cron/release-escrows")
+    else:
+        _scheduler = AsyncIOScheduler(timezone="Africa/Douala")
+        _scheduler.add_job(_release_expired_escrows_job, "interval", hours=6, id="release_escrows")
+        _scheduler.start()
+        logger.info("APScheduler started (escrow release every 6h)")
     logger.info(f"AfriSupply API v2.0 ready ({settings.environment})")
     yield
     # ── Shutdown ──
@@ -136,9 +141,11 @@ app.add_middleware(CORSMiddleware,
 # Static files
 # Repli disque local du stockage (sans Supabase). Seuls les dossiers publics sont servis :
 # les pièces KYC (private_uploads/, et uploads/documents/ hérité) ne passent que par l'API admin.
-for d in ("products", "blog"):
-    Path(f"uploads/{d}").mkdir(parents=True, exist_ok=True)
-    app.mount(f"/uploads/{d}", StaticFiles(directory=f"uploads/{d}"), name=f"uploads-{d}")
+# Avec Supabase Storage (et en sans-serveur, disque en lecture seule) : rien à servir ici.
+if not (settings.storage_enabled or settings.serverless):
+    for d in ("products", "blog"):
+        Path(f"uploads/{d}").mkdir(parents=True, exist_ok=True)
+        app.mount(f"/uploads/{d}", StaticFiles(directory=f"uploads/{d}"), name=f"uploads-{d}")
 
 # Routers — all prefixed with /api to match frontend
 PREFIX = "/api"
@@ -163,6 +170,8 @@ app.include_router(quotations.router,    prefix=PREFIX)
 app.include_router(admin_management.router, prefix=PREFIX)
 app.include_router(realtime.router,     prefix=PREFIX)
 app.include_router(websocket.router)
+# Même sitemap à l'adresse attendue par les moteurs de recherche (le site et l'API partagent le domaine)
+app.add_api_route("/sitemap.xml", categories.sitemap, methods=["GET"], include_in_schema=False)
 
 # ── Health check — requis pour load balancer / K8s / monitoring ─────────────
 @app.get("/health", tags=["system"])
@@ -180,6 +189,19 @@ async def health():
         pass
     status = "ok" if db_ok else "degraded"
     return {"status": status, "db": db_ok, "cache": redis_ok}
+
+# ── Tâche planifiée de l'hébergeur (remplace APScheduler en sans-serveur) ─────
+@app.get(f"{PREFIX}/cron/release-escrows", tags=["system"], include_in_schema=False)
+async def cron_release_escrows(request: Request):
+    """Libère les séquestres expirés. Appelée par la tâche planifiée Vercel, qui envoie
+    « Authorization: Bearer <CRON_SECRET> ». Fermée tant que le secret n'est pas configuré."""
+    expected = settings.cron_secret
+    if not expected or not hmac.compare_digest(request.headers.get("authorization", ""), f"Bearer {expected}"):
+        raise HTTPException(401, "Non autorisé")
+    from routers.payments import release_expired
+    async with get_sessionmaker()() as session:
+        released = await release_expired(session)
+    return {"released": len(released)}
 
 # ── Seed : plus d'endpoint HTTP ──────────────────────────────────────────────
 # Le seed crée un compte admin : il ne doit jamais être déclenchable à distance.

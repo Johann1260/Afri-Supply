@@ -29,10 +29,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
-import { register } from './serviceWorkerRegistration';
+import { unregister } from './serviceWorkerRegistration';
 
-// Register the service worker for offline support and faster load times
-register();
+// Pas de service worker : son cache servait d'anciennes versions après chaque déploiement.
+// On désinscrit celui qu'un navigateur aurait gardé d'une version précédente.
+unregister();
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(

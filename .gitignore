@@ -95,3 +95,5 @@ backend/private_uploads/
 admin.json
 CLAUDE.md
 BADGES.md
+.vercel
+.env*

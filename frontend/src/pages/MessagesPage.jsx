@@ -11,7 +11,7 @@ import { startRealtime, onRealtime } from '../lib/realtime';
 import { toast } from 'sonner';
 
 // P4-21: dériver l'URL WebSocket depuis REACT_APP_BACKEND_URL
-const WS_BASE = (import.meta.env.VITE_BACKEND_URL|| 'http://localhost:8000')
+const WS_BASE = (import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000'))
   .replace(/^https/, 'wss')
   .replace(/^http/, 'ws');
 

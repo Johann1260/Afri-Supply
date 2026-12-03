@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     database_url: str = ""
     db_pool_size: int = 5
     db_max_overflow: int = 5
+    # Hébergement sans serveur (Vercel) : pas de pool côté API (le pooler Supabase en mode
+    # transaction s'en charge) et pas de minuteur interne (une tâche planifiée appelle /api/cron/*).
+    serverless: bool = False
+    # Secret partagé avec la tâche planifiée (Vercel l'envoie en « Authorization: Bearer … »).
+    cron_secret: str = ""
 
     # Redis
     redis_url: str = "redis://localhost:6379"

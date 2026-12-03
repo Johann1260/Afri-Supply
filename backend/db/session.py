@@ -10,6 +10,7 @@ un commit fait après le `yield` peut s'exécuter une fois la réponse envoyée,
 import uuid
 from collections.abc import AsyncIterator
 
+from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from config import get_settings
@@ -24,12 +25,14 @@ def get_engine() -> AsyncEngine:
         settings = get_settings()
         if not settings.database_url:
             raise RuntimeError("DATABASE_URL non configurée")
+        # Sans serveur : une instance peut être gelée entre deux requêtes, ses connexions
+        # mortes ; on n'en garde aucune (NullPool), le pooler Supabase mutualise.
+        pool_args = ({"poolclass": NullPool} if settings.serverless else
+                     {"pool_size": settings.db_pool_size, "max_overflow": settings.db_max_overflow,
+                      "pool_pre_ping": True, "pool_recycle": 1800})
         _engine = create_async_engine(
             settings.database_url,
-            pool_size=settings.db_pool_size,
-            max_overflow=settings.db_max_overflow,
-            pool_pre_ping=True,
-            pool_recycle=1800,
+            **pool_args,
             # Pooler Supabase (Supavisor, mode transaction) : plusieurs clients partagent une
             # même connexion serveur. Des noms de requêtes préparées uniques évitent l'erreur
             # « prepared statement __asyncpg_stmt_N__ already exists ». Sans effet en connexion directe.
