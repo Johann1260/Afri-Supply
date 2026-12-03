@@ -53,7 +53,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
             value={row.key}
             onChange={(e) => update(idx, 'key', e.target.value)}
             placeholder={t('sheet.specs.key')}
-            className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+            className="flex-1 min-w-0 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <datalist id={`specs-keys-${idx}`}>
             {SUGGESTIONS.map((s) => <option key={s} value={s} />)}
@@ -62,12 +62,12 @@ const SpecsBuilder = ({ value, onChange, t }) => {
             value={row.val}
             onChange={(e) => update(idx, 'val', e.target.value)}
             placeholder={t('sheet.specs.value')}
-            className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
+            className="flex-1 min-w-0 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
           />
           <button
             type="button"
             onClick={() => remove(idx)}
-            className="text-red-400 hover:text-red-600 px-2 text-lg leading-none"
+            className="shrink-0 text-red-400 hover:text-red-600 px-2 text-lg leading-none"
           >×</button>
         </div>
       ))}

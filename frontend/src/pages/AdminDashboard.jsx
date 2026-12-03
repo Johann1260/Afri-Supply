@@ -5,7 +5,8 @@ import { useLocale } from '../context/LocaleContext';
 import { adminAPI, adminMgmtAPI } from '../lib/api';
 import { toast } from 'sonner';
 
-import AdminSidebar    from '../components/admin/AdminSidebar';
+import AdminSidebar, { TABS } from '../components/admin/AdminSidebar';
+import { List } from '@phosphor-icons/react';
 import AdminOverview   from '../components/admin/AdminOverview';
 import SuppliersTab    from '../components/admin/SuppliersTab';
 import ProductsTab     from '../components/admin/ProductsTab';
@@ -136,10 +137,20 @@ export default function AdminDashboard() {
   }, [t]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 lg:flex">
       <AdminSidebar active={tab} setActive={setTab} badges={badges} user={user} onLogout={logout}
         mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} />
-      <main className="flex-1 overflow-auto p-6">
+      <header className="lg:hidden sticky top-0 z-40 bg-primary text-white flex items-center gap-3 px-4 h-14 shadow">
+        <button onClick={() => setMobileMenuOpen(true)} aria-label={t('admin.openMenu')}
+          className="p-2 -ml-2 rounded-md hover:bg-white/10">
+          <List className="w-6 h-6" />
+        </button>
+        <span className="font-semibold truncate">{t(TABS.find(x => x.id === tab)?.labelKey || 'admin.tab.overview')}</span>
+        {badges.suppliers + badges.momo > 0 && (
+          <span className="ml-auto bg-red-500 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{badges.suppliers + badges.momo}</span>
+        )}
+      </header>
+      <main className="flex-1 min-w-0 p-4 sm:p-6">
         {tab === 'overview'   && <AdminOverview stats={stats} />}
         {tab === 'suppliers'  && <SuppliersTab suppliers={suppliers} onApprove={handleApproveSupplier} onReject={handleRejectSupplier} loadingId={actionId} onBadge={handleBadge} />}
         {tab === 'products'   && <ProductsTab products={products} onApprove={handleApproveProduct} onReject={handleRejectProduct} actionId={actionId} loading={dataLoading} />}

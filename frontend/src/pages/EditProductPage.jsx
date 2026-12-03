@@ -41,11 +41,11 @@ const SpecsBuilder = ({ value, onChange, t }) => {
         <div key={idx} className="flex gap-2 items-center">
           <input list={`sk-${idx}`} value={row.key} onChange={(e) => update(idx, 'key', e.target.value)}
             placeholder={t('sheet.specs.key')}
-            className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50" />
+            className="flex-1 min-w-0 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50" />
           <datalist id={`sk-${idx}`}>{SUGGESTIONS.map((s) => <option key={s} value={s} />)}</datalist>
           <input value={row.val} onChange={(e) => update(idx, 'val', e.target.value)} placeholder={t('sheet.specs.value')}
-            className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50" />
-          <button type="button" onClick={() => remove(idx)} className="text-red-400 hover:text-red-600 px-2 text-lg">×</button>
+            className="flex-1 min-w-0 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50" />
+          <button type="button" onClick={() => remove(idx)} className="shrink-0 text-red-400 hover:text-red-600 px-2 text-lg">×</button>
         </div>
       ))}
       <button type="button" onClick={add} className="text-sm text-accent hover:underline">{t('sheet.specs.add')}</button>

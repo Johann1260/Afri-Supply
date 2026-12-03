@@ -14,7 +14,7 @@ export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend })
   };
   const c = colorMap[color] || colorMap.primary;
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 min-w-0">
       <div className="flex items-center justify-between mb-4">
         <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${c.bg}`}>
           <Icon className={`w-5 h-5 ${c.text}`} weight="duotone" />
@@ -26,8 +26,8 @@ export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend })
           </span>
         )}
       </div>
-      <p className="text-2xl font-bold text-slate-900">{value}</p>
-      <p className="text-sm text-slate-500 mt-0.5">{label}</p>
+      <p className="text-lg sm:text-2xl font-bold text-slate-900 break-words leading-tight">{value}</p>
+      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{label}</p>
     </div>
   );
 };

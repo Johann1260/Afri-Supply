@@ -1,7 +1,8 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users, Package, ShoppingCart, ShieldWarning, Buildings, ChartBar,
-  FileText, Newspaper, List, Wallet, SignOut, Bell,
+  FileText, Newspaper, List, Wallet, SignOut, Bell, ArrowLeft, X,
 } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 
@@ -23,9 +24,16 @@ const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) 
   const { t } = useLocale();
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-5 border-b border-white/10">
-        <p className="text-white font-bold text-lg">AfriSupply</p>
-        <p className="text-white/60 text-xs mt-0.5">Admin Panel</p>
+      <div className="px-4 py-5 border-b border-white/10 flex items-start justify-between gap-2">
+        <div>
+          <p className="text-white font-bold text-lg">AfriSupply</p>
+          <p className="text-white/60 text-xs mt-0.5">Admin Panel</p>
+        </div>
+        {onClose && (
+          <button onClick={onClose} aria-label="Fermer" className="text-white/70 hover:text-white p-1 -mr-1">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
       <nav className="flex-1 py-3 overflow-y-auto">
         {TABS.map(({ id, icon: Icon, labelKey, badgeKey }) => {
@@ -50,6 +58,10 @@ const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) 
         })}
       </nav>
       <div className="px-4 py-4 border-t border-white/10">
+        <Link to="/" className="w-full flex items-center gap-2 text-white/70 hover:text-white text-xs py-1.5 mb-2 transition-colors">
+          <ArrowLeft className="w-4 h-4" />
+          {t('admin.backToSite')}
+        </Link>
         <div className="flex items-center gap-3 mb-3">
           <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center shrink-0">
             <span className="text-white text-sm font-bold">{user?.full_name?.[0]?.toUpperCase()}</span>
@@ -71,9 +83,11 @@ const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) 
   );
 };
 
+export { TABS };
+
 const AdminSidebar = ({ active, setActive, badges, user, onLogout, mobileOpen, onMobileClose }) => (
   <>
-    <aside className="hidden lg:flex w-60 bg-primary flex-col min-h-screen flex-shrink-0">
+    <aside className="hidden lg:flex w-60 bg-primary flex-col h-screen sticky top-0 flex-shrink-0">
       <SidebarContent active={active} setActive={setActive} badges={badges} user={user} onLogout={onLogout} />
     </aside>
     {mobileOpen && (

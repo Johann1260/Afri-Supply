@@ -21,7 +21,8 @@ const StatusTimeline = ({ currentStatus }) => {
   const idx = ORDER_STEPS.indexOf(currentStatus);
   const cancelled = currentStatus === 'cancelled';
   return (
-    <div className="flex items-center gap-0 w-full">
+    <div className="overflow-x-auto -mx-2 px-2 pb-1">
+    <div className="flex items-center gap-0 w-full min-w-[520px]">
       {ORDER_STEPS.map((step, i) => {
         const done   = !cancelled && i <= idx;
         const active = !cancelled && i === idx;
@@ -49,6 +50,7 @@ const StatusTimeline = ({ currentStatus }) => {
           </React.Fragment>
         );
       })}
+    </div>
     </div>
   );
 };

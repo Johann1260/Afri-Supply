@@ -10,7 +10,7 @@ import { StatCard } from './shared';
 const AdminOverview = ({ stats }) => {
   const { t } = useLocale();
   if (!stats) return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {[...Array(8)].map((_, i) => (
         <div key={i} className="bg-white border border-slate-200 rounded-xl p-6 animate-pulse">
           <div className="w-10 h-10 bg-slate-100 rounded-lg mb-4" />
@@ -23,13 +23,13 @@ const AdminOverview = ({ stats }) => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={Users}        label={t('admin.kpi.users')}    value={stats.total_users ?? 0}      color="primary" />
         <StatCard icon={Buildings}    label={t('admin.kpi.suppliers')} value={stats.active_suppliers ?? 0} color="green"   />
         <StatCard icon={ShoppingCart} label={t('admin.kpi.orders')}   value={stats.total_orders ?? 0}     color="blue"    />
         <StatCard icon={TrendUp}      label={t('admin.kpi.revenue')}  value={formatPrice(stats.total_revenue ?? 0)} color="green" />
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={Clock}         label={t('admin.kpi.pending')}  value={stats.pending_suppliers ?? 0} color="amber" />
         <StatCard icon={ShieldWarning} label={t('admin.kpi.bypass')}   value={stats.bypass_attempts ?? 0}  color="red"   />
         <StatCard icon={Package}       label={t('admin.kpi.products')} value={stats.total_products ?? 0}   color="primary" />

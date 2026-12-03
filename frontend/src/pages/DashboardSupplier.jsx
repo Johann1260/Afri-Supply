@@ -142,9 +142,9 @@ export default function DashboardSupplier() {
   return (
     <Layout>
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">{t('dash.supplier.title')}</h1>
-          <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold">{t('dash.supplier.title')}</h1>
+          <div className="flex flex-wrap gap-2">
             {/* Onboarding link si pas encore de produits */}
             {products.length === 0 && (
               <Link to="/onboarding/supplier">
@@ -184,7 +184,7 @@ export default function DashboardSupplier() {
         </div>
 
         <Tabs defaultValue="orders" className="space-y-6">
-          <TabsList>
+          <TabsList className="max-w-full overflow-x-auto justify-start">
             <TabsTrigger value="orders">
               {t('dash.supplier.orders')}
               {orders.filter((o) => o.status === "pending").length > 0 && (

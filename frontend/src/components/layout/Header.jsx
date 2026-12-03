@@ -85,9 +85,9 @@ export const Header = () => {
 
       {/* Main header */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <Link to="/" className="flex items-center gap-2 flex-shrink-0" data-testid="logo-link">
-            <img src="/logo.webp" alt="AfriSupply" className="h-10 w-auto" />
+            <img src="/logo.webp" alt="AfriSupply" className="h-8 sm:h-10 w-auto" />
           </Link>
 
           {/* Search — autocomplete */}
@@ -96,7 +96,7 @@ export const Header = () => {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-0.5 sm:gap-2 ml-auto">
             {/* Cart — visiteurs et acheteurs seulement */}
             {(!isAuthenticated || isBuyer) && <Link to="/cart" className="relative p-2 text-slate-600 hover:text-primary transition-colors" data-testid="cart-link">
               <ShoppingCart className="w-6 h-6" weight="bold" />
@@ -123,7 +123,7 @@ export const Header = () => {
             {isAuthenticated ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="flex items-center gap-2" data-testid="user-menu-trigger">
+                  <Button variant="ghost" className="flex items-center gap-2 px-2 sm:px-4" data-testid="user-menu-trigger">
                     <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
                       <User className="w-5 h-5 text-primary" weight="bold" />
                     </div>
@@ -209,9 +209,9 @@ export const Header = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-2">
-                <Link to="/login"><Button variant="ghost" size="sm" data-testid="login-button">{t('nav.login')}</Button></Link>
-                <Link to="/register"><Button size="sm" className="bg-accent hover:bg-accent-hover" data-testid="register-button">{t('nav.register')}</Button></Link>
+              <div className="flex items-center gap-1 sm:gap-2">
+                <Link to="/login" className="hidden sm:block"><Button variant="ghost" size="sm" className="px-2 sm:px-3" data-testid="login-button">{t('nav.login')}</Button></Link>
+                <Link to="/register"><Button size="sm" className="bg-accent hover:bg-accent-hover px-2 sm:px-3" data-testid="register-button">{t('nav.register')}</Button></Link>
               </div>
             )}
 
@@ -262,6 +262,9 @@ export const Header = () => {
                 {link.label}
               </Link>
             ))}
+            {!isAuthenticated && (
+              <Link to="/login" className="sm:hidden block py-2 px-4 rounded-lg font-medium text-sm text-primary hover:bg-slate-50" onClick={() => setMobileMenuOpen(false)}>{t('nav.login')}</Link>
+            )}
             {isAuthenticated && (
               <>
                 <Link to="/profile"   className="block py-2 px-4 rounded-lg font-medium text-sm text-slate-600 hover:bg-slate-50" onClick={() => setMobileMenuOpen(false)}>{t('nav.profile')}</Link>

@@ -91,7 +91,8 @@ export const Layout = ({ children, title, description }) => {
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />
-      <WhatsAppButton t={t} />
+      {/* Sur la messagerie, le bouton flottant recouvrirait le champ d'envoi. */}
+      {!location.pathname.startsWith('/messages') && <WhatsAppButton t={t} />}
       <Toaster position="top-right" richColors />
     </div>
   );

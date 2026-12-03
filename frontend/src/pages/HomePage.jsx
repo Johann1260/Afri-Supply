@@ -165,13 +165,13 @@ const HomePage = () => {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className="grid grid-cols-2 gap-4"
+              className="grid grid-cols-2 gap-3 sm:gap-4"
             >
               {stats.map((stat, i) => (
-                <div key={i} className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg p-6">
-                  <stat.icon className="w-8 h-8 text-accent mb-3" weight="duotone" />
-                  <p className="font-heading font-bold text-3xl text-white">{stat.value}</p>
-                  <p className="text-sm text-white/70">{stat.label}</p>
+                <div key={i} className="min-w-0 bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg p-4 sm:p-6">
+                  <stat.icon className="w-7 h-7 sm:w-8 sm:h-8 text-accent mb-3" weight="duotone" />
+                  <p className="font-heading font-bold text-2xl sm:text-3xl text-white">{stat.value}</p>
+                  <p className="text-xs sm:text-sm text-white/70 break-words">{stat.label}</p>
                 </div>
               ))}
             </motion.div>

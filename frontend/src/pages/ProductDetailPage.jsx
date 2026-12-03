@@ -145,7 +145,7 @@ const ProductDetailPage = () => {
     return (
       <Layout>
         <div className="max-w-7xl mx-auto px-4 py-8">
-          <div className="animate-pulse grid lg:grid-cols-2 gap-12">
+          <div className="animate-pulse grid grid-cols-1 lg:grid-cols-2 gap-12">
             <div className="aspect-square bg-slate-200 rounded-lg" />
             <div className="space-y-4">
               <div className="h-4 bg-slate-200 rounded w-1/4" />
@@ -172,7 +172,7 @@ const ProductDetailPage = () => {
           {t('common.back')}
         </button>
 
-        <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
           {/* Images */}
           <div className="space-y-4">
             <div className="aspect-square bg-slate-100 rounded-lg overflow-hidden">
