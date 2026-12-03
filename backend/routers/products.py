@@ -1,0 +1,352 @@
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
+from fastapi.responses import Response
+from typing import Optional, List
+from pathlib import Path
+from datetime import datetime
+from decimal import Decimal
+import uuid, json, re, html
+
+from sqlalchemy import false, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from db.models import Category, Favorite, Order, OrderItem, Product, ProductView, Review, User
+from db.serialize import parse_uuid, row_to_dict
+from db.session import get_session
+from dependencies import get_current_user, get_current_user_optional, require_active_supplier
+from models.product import ProductOut as ProductResponse
+from services.cache_service import cache_get, cache_set, cache_del_pattern, CACHE_TTL
+from services.pdf_service import generate_product_pdf
+from services.bypass_service import generate_anonymous_id, localize_anonymous_id
+from services.storage_service import StorageError, delete_public, upload_image as _upload_image
+from config import get_settings
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+router = APIRouter(prefix="/products", tags=["products"])
+settings = get_settings()
+limiter = Limiter(key_func=get_remote_address)
+
+def _get_lang(request) -> str:
+    accept = getattr(request, "headers", {}).get("accept-language", "fr") if request else "fr"
+    return accept[:2].lower() if accept else "fr"
+
+def sanitize(v, n=500):
+    return re.sub(r'<[^>]+>', '', html.unescape(str(v)))[:n].strip()
+
+# Colonnes autorisées pour le tri (jamais un nom de champ arbitraire venu du client)
+_SORTABLE = {"created_at": Product.created_at, "price": Product.price, "rating": Product.rating,
+             "name": Product.name, "review_count": Product.review_count}
+
+def _like_escape(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+def _filters(category_id=None, supplier_id=None, search=None, min_price=None, max_price=None,
+             is_available=None, public=True) -> list:
+    conds = []
+    for col, raw in ((Product.category_id, category_id), (Product.supplier_id, supplier_id)):
+        if raw:
+            val = parse_uuid(raw)
+            conds.append(col == val if val else false())  # id mal formé → aucun résultat
+    if search:
+        pattern = f"%{_like_escape(search.strip()[:100])}%"
+        conds.append(or_(Product.name.ilike(pattern, escape="\\"),
+                         Product.description.ilike(pattern, escape="\\")))
+    if min_price is not None: conds.append(Product.price >= Decimal(str(min_price)))
+    if max_price is not None: conds.append(Product.price <= Decimal(str(max_price)))
+    if is_available is not None: conds.append(Product.is_available.is_(is_available))
+    # Listes publiques : uniquement les produits approuvés par un admin
+    if public: conds.append(Product.is_approved.is_(True))
+    return conds
+
+_PUBLIC = (Product.is_available.is_(True), Product.is_approved.is_(True))
+
+async def _enrich(session: AsyncSession, products: list[Product], lang: str = "fr") -> list[dict]:
+    if not products: return []
+    cat_ids = sorted({p.category_id for p in products if p.category_id}, key=str)
+    sup_ids = list({p.supplier_id for p in products})
+    # Catégories quasi statiques : cache 1h
+    cats_ck = f"cats_bulk:{':'.join(map(str, cat_ids))}"
+    cached = await cache_get(cats_ck)
+    if cached:
+        cats = {c["id"]: c["name"] for c in cached}
+    else:
+        rows = (await session.execute(select(Category.id, Category.name).where(Category.id.in_(cat_ids)))).all() if cat_ids else []
+        cats = {str(i): n for i, n in rows}
+        await cache_set(cats_ck, [{"id": k, "name": v} for k, v in cats.items()], 3600)
+    anon_ids = dict((await session.execute(
+        select(User.id, User.anonymous_id).where(User.id.in_(sup_ids)))).all())
+    out = []
+    for p in products:
+        d = row_to_dict(p, exclude=("rating_sum",))
+        d["category_name"] = cats.get(d["category_id"]) if d["category_id"] else None
+        # STRICT : jamais l'identité réelle du fournisseur — identifiant anonyme localisé
+        anon = localize_anonymous_id(anon_ids.get(p.supplier_id) or generate_anonymous_id(str(p.supplier_id)), lang)
+        d["supplier_name"] = anon
+        d["supplier_company"] = anon
+        d["description"] = d.get("description") or ""
+        out.append(d)
+    return out
+
+@router.get("/count")
+@limiter.limit("100/minute")
+async def count_products(request: Request, category_id: Optional[str]=None, supplier_id: Optional[str]=None,
+    search: Optional[str]=None, min_price: Optional[float]=None, max_price: Optional[float]=None,
+    is_available: Optional[bool]=None, session: AsyncSession = Depends(get_session)):
+    conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available)
+    n = (await session.execute(select(func.count()).select_from(Product).where(*conds))).scalar_one()
+    return {"count": n}
+
+@router.get("/popular", response_model=List[ProductResponse])
+@limiter.limit("100/minute")
+async def get_popular(request: Request, limit: int=8, session: AsyncSession = Depends(get_session)):
+    lang = _get_lang(request)
+    limit = max(1, min(limit, 50))
+    cached = await cache_get(f"popular:{limit}:{lang}")
+    if cached: return cached
+    rows = (await session.execute(select(Product).where(*_PUBLIC)
+            .order_by(Product.rating.desc(), Product.review_count.desc()).limit(limit))).scalars().all()
+    result = await _enrich(session, rows, lang)
+    await cache_set(f"popular:{limit}:{lang}", result, CACHE_TTL["popular_products"])
+    return result
+
+@router.get("/recommendations", response_model=List[ProductResponse])
+@limiter.limit("100/minute")
+async def get_recommendations(request: Request, u: dict = Depends(get_current_user),
+                              session: AsyncSession = Depends(get_session)):
+    lang = _get_lang(request)
+    uid = parse_uuid(u["id"])
+    viewed = select(ProductView.product_id).where(ProductView.user_id == uid) \
+        .order_by(ProductView.viewed_at.desc()).limit(10)
+    favs = select(Favorite.product_id).where(Favorite.user_id == uid)
+    cat_ids = (await session.execute(
+        select(Product.category_id).distinct()
+        .where(Product.id.in_(viewed.union(favs)), Product.category_id.is_not(None)).limit(5))).scalars().all()
+    q = select(Product).where(*_PUBLIC)
+    q = q.where(Product.category_id.in_(cat_ids)).limit(8) if cat_ids else \
+        q.order_by(Product.rating.desc()).limit(8)
+    return await _enrich(session, (await session.execute(q)).scalars().all(), lang)
+
+@router.get("", response_model=List[ProductResponse])
+@limiter.limit("100/minute")
+async def get_products(
+    request: Request,
+    category_id: Optional[str] = None, supplier_id: Optional[str] = None,
+    search: Optional[str] = None, min_price: Optional[float] = None, max_price: Optional[float] = None,
+    is_available: Optional[bool] = None, sort_by: str = "created_at", sort_order: str = "desc",
+    skip: int = 0, limit: int = 20,
+    # Pagination par curseur : `after_cursor` = created_at ISO du dernier produit reçu
+    # (uniquement avec sort_by=created_at). Évite les OFFSET profonds.
+    after_cursor: Optional[str] = None,
+    session: AsyncSession = Depends(get_session),
+):
+    lang = _get_lang(request)
+    limit = max(1, min(limit, 100))
+    skip = max(0, skip)
+    if sort_by not in _SORTABLE:
+        raise HTTPException(400, f"Tri non supporté. Valeurs : {', '.join(_SORTABLE)}")
+    desc = sort_order != "asc"
+    col = _SORTABLE[sort_by]
+    order = (col.desc(), Product.id.desc()) if desc else (col.asc(), Product.id.asc())
+    q = select(Product).where(*_filters(category_id, supplier_id, search, min_price, max_price, is_available))
+
+    if after_cursor and sort_by == "created_at" and not search:
+        try:
+            cursor = datetime.fromisoformat(after_cursor)
+        except ValueError:
+            raise HTTPException(400, "Curseur invalide")
+        q = q.where(Product.created_at < cursor if desc else Product.created_at > cursor)
+        rows = (await session.execute(q.order_by(*order).limit(limit))).scalars().all()
+        return await _enrich(session, rows, lang)
+
+    use_cache = not search and skip == 0 and limit <= 20 and not after_cursor
+    if use_cache:
+        ck = f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{sort_by}:{sort_order}:{limit}:{lang}"
+        cached = await cache_get(ck)
+        if cached: return cached
+    rows = (await session.execute(q.order_by(*order).offset(skip).limit(limit))).scalars().all()
+    result = await _enrich(session, rows, lang)
+    if use_cache:
+        await cache_set(ck, result, CACHE_TTL["product_list"])
+    return result
+
+async def _get_product_or_404(session: AsyncSession, product_id: str) -> Product:
+    pid = parse_uuid(product_id)
+    product = await session.get(Product, pid) if pid else None
+    if not product: raise HTTPException(404, "Produit non trouvé")
+    return product
+
+def _visible_to(product: Product, u: Optional[dict]) -> bool:
+    """Un produit non approuvé n'est visible que de son fournisseur et des admins."""
+    if product.is_approved:
+        return True
+    return bool(u) and (u.get("id") == str(product.supplier_id) or u.get("user_type") == "admin")
+
+@router.get("/{product_id}", response_model=ProductResponse)
+@limiter.limit("100/minute")
+async def get_product(request: Request, product_id: str, u: dict = Depends(get_current_user_optional),
+                      session: AsyncSession = Depends(get_session)):
+    lang = _get_lang(request)
+    ck = f"product:{product_id}:{lang}"
+    cached = await cache_get(ck)
+    if not cached:
+        product = await _get_product_or_404(session, product_id)
+        if not _visible_to(product, u):
+            raise HTTPException(404, "Produit non trouvé")
+        cached = (await _enrich(session, [product], lang))[0]
+        if product.is_approved:  # ne jamais mettre en cache public un produit non approuvé
+            await cache_set(ck, cached, CACHE_TTL["product"])
+    if u:
+        await session.execute(
+            pg_insert(ProductView).values(user_id=parse_uuid(u["id"]), product_id=parse_uuid(cached["id"]))
+            .on_conflict_do_update(index_elements=["user_id", "product_id"], set_={"viewed_at": func.now()}))
+        await session.commit()
+    return cached
+
+@router.get("/{product_id}/sheet")
+@limiter.limit("20/minute")
+async def get_product_sheet(request: Request, product_id: str, u: dict = Depends(get_current_user_optional),
+                            session: AsyncSession = Depends(get_session)):
+    product_row = await _get_product_or_404(session, product_id)
+    if not _visible_to(product_row, u):
+        raise HTTPException(404, "Produit non trouvé")
+    product = row_to_dict(product_row)
+    cat = await session.get(Category, product_row.category_id) if product_row.category_id else None
+    product["category_name"] = cat.name if cat else None
+    sup_row = await session.get(User, product_row.supplier_id)
+    supplier = row_to_dict(sup_row, exclude=("password_hash", "email_verification_token",
+                                             "password_reset_token", "email_change_token")) if sup_row else {}
+    unlocked = False
+    if u:
+        paid = (await session.execute(select(Order.id).where(
+            Order.buyer_id == parse_uuid(u["id"]), Order.supplier_id == product_row.supplier_id,
+            Order.payment_status == "paid").limit(1))).first()
+        unlocked = paid is not None
+    pdf_bytes = await generate_product_pdf(product, supplier, unlocked)
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "_", product.get("name",""))[:40]
+    fname = f"AfriSupply_{safe}_{product['id'][:8].upper()}.pdf"
+    return Response(content=pdf_bytes, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+MAX_PRODUCT_IMAGES = 10
+
+async def _upload_images(images: List[UploadFile], owner_id: str, strict: bool) -> list[str]:
+    if len(images) > MAX_PRODUCT_IMAGES:
+        raise HTTPException(400, f"Maximum {MAX_PRODUCT_IMAGES} images")
+    urls = []
+    for img in images:
+        if not (img.content_type and img.content_type.startswith("image/")):
+            continue
+        content = await img.read()
+        ext = Path(img.filename or ".jpg").suffix.lower()
+        try:
+            urls.append(await _upload_image(content, f"{uuid.uuid4()}{ext}", owner_id))
+        except ValueError as e:
+            if strict: raise HTTPException(400, str(e))
+            # en édition : on ignore une image invalide
+        except StorageError as e:
+            await delete_public(urls)
+            raise HTTPException(502, str(e))
+    return urls
+
+async def _delete_unused_images(session: AsyncSession, urls: list[str]) -> None:
+    """Supprime du stockage les images qui ne sont plus référencées. Une ligne de commande
+    garde l'image en vignette (historique d'achat) : celles-là restent."""
+    if not urls: return
+    used = set((await session.execute(select(OrderItem.product_image).where(
+        OrderItem.product_image.in_(urls)))).scalars())
+    await delete_public([x for x in urls if x not in used])
+
+async def _check_category(session: AsyncSession, category_id: str) -> uuid.UUID:
+    cid = parse_uuid(category_id)
+    if not cid or not await session.get(Category, cid):
+        raise HTTPException(400, "Catégorie inconnue")
+    return cid
+
+@router.post("", response_model=ProductResponse)
+@limiter.limit("20/minute")
+async def create_product(request: Request,
+    name: str=Form(...), description: str=Form(""), price: float=Form(..., ge=0),
+    unit: str=Form("unité"), min_order_quantity: int=Form(1, ge=1), stock_quantity: int=Form(0, ge=0),
+    category_id: str=Form(...), specifications: str=Form("{}"), is_available: bool=Form(True),
+    images: List[UploadFile]=File([]), u: dict=Depends(require_active_supplier),
+    session: AsyncSession = Depends(get_session)):
+    cid = await _check_category(session, category_id)
+    image_urls = await _upload_images(images, u["id"], strict=True)
+    try: specs = json.loads(specifications)
+    except (json.JSONDecodeError, ValueError): specs = {}
+    product = Product(
+        name=sanitize(name, 200), description=sanitize(description, 5000),
+        price=Decimal(str(price)), unit=unit, min_order_quantity=min_order_quantity,
+        stock_quantity=stock_quantity, category_id=cid, specifications=specs if isinstance(specs, dict) else {},
+        images=image_urls, is_available=is_available, is_approved=False,
+        supplier_id=parse_uuid(u["id"]))
+    session.add(product)
+    await session.commit()
+    await session.refresh(product)
+    await cache_del_pattern("popular:*")
+    return (await _enrich(session, [product], _get_lang(request)))[0]
+
+@router.put("/{product_id}", response_model=ProductResponse)
+@limiter.limit("20/minute")
+async def update_product(request: Request, product_id: str,
+    name: Optional[str]=Form(None), description: Optional[str]=Form(None),
+    price: Optional[float]=Form(None, ge=0), unit: Optional[str]=Form(None),
+    min_order_quantity: Optional[int]=Form(None, ge=1), stock_quantity: Optional[int]=Form(None, ge=0),
+    category_id: Optional[str]=Form(None), specifications: Optional[str]=Form(None),
+    is_available: Optional[bool]=Form(None), existing_images: str=Form("[]"),
+    images: List[UploadFile]=File([]), u: dict=Depends(get_current_user),
+    session: AsyncSession = Depends(get_session)):
+    product = await _get_product_or_404(session, product_id)
+    if str(product.supplier_id) != u["id"]: raise HTTPException(403, "Accès refusé")
+    try: existing = json.loads(existing_images)
+    except (json.JSONDecodeError, ValueError): existing = []
+    # seules les images déjà attachées à ce produit peuvent être conservées
+    existing = [x for x in existing if isinstance(x, str) and x in (product.images or [])]
+    new_urls = await _upload_images(images, u["id"], strict=False)
+    if name: product.name = sanitize(name, 200)
+    if description is not None: product.description = sanitize(description, 5000)
+    if price is not None: product.price = Decimal(str(price))
+    if unit: product.unit = unit
+    if min_order_quantity is not None: product.min_order_quantity = min_order_quantity
+    if stock_quantity is not None: product.stock_quantity = stock_quantity
+    if category_id: product.category_id = await _check_category(session, category_id)
+    if specifications:
+        try:
+            specs = json.loads(specifications)
+            if isinstance(specs, dict): product.specifications = specs
+        except (json.JSONDecodeError, ValueError): pass
+    if is_available is not None: product.is_available = is_available
+    removed: list[str] = []
+    if existing or new_urls:
+        removed = [x for x in (product.images or []) if x not in existing]
+        product.images = existing + new_urls
+    await session.commit()
+    await session.refresh(product)
+    await _delete_unused_images(session, removed)  # après le commit
+    await cache_del_pattern(f"product:{product_id}:*")
+    await cache_del_pattern("popular:*")
+    return (await _enrich(session, [product], _get_lang(request)))[0]
+
+@router.delete("/{product_id}")
+async def delete_product(product_id: str, u: dict=Depends(get_current_user),
+                         session: AsyncSession = Depends(get_session)):
+    product = await _get_product_or_404(session, product_id)
+    if str(product.supplier_id) != u["id"]: raise HTTPException(403, "Accès refusé")
+    # Les lignes de commande gardent leur instantané (product_id → NULL), panier/favoris suivent.
+    images = list(product.images or [])
+    await session.delete(product)
+    await session.commit()
+    await _delete_unused_images(session, images)
+    await cache_del_pattern(f"product:{product_id}:*")
+    await cache_del_pattern("popular:*")
+    return {"message": "Produit supprimé"}
+
+@router.get("/{product_id}/reviews")
+async def get_product_reviews(product_id: str, skip: int=0, limit: int=10,
+                              session: AsyncSession = Depends(get_session)):
+    pid = parse_uuid(product_id)
+    if not pid: return []
+    rows = (await session.execute(select(Review).where(Review.product_id == pid)
+            .order_by(Review.created_at.desc()).offset(max(0, skip)).limit(max(1, min(limit, 50))))).scalars().all()
+    return [row_to_dict(r) for r in rows]

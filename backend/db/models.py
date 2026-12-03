@@ -1,0 +1,461 @@
+"""Modèles ORM — miroir de db/schema.sql.
+
+schema.sql (via la migration Alembic 0001) reste la source de vérité pour les contraintes
+CHECK, les index partiels et la RLS. Ces classes servent aux requêtes ; elles ne déclarent
+que ce dont le code a besoin (types, clés, valeurs par défaut serveur).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, Optional
+
+from sqlalchemy import (
+    ARRAY, Computed, Date, DateTime, ForeignKey, Numeric, SmallInteger, Text, text,
+)
+from sqlalchemy.dialects.postgresql import CITEXT, JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+NOW = text("now()")
+UUID_PK = dict(primary_key=True, server_default=text("gen_random_uuid()"))
+EMPTY_TEXT_ARRAY = text("'{}'::text[]")
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {
+        uuid.UUID: UUID(as_uuid=True),
+        datetime: DateTime(timezone=True),
+        date: Date,
+        Decimal: Numeric(14, 2),
+        dict[str, Any]: JSONB,
+        list[str]: ARRAY(Text),
+        str: Text,
+    }
+
+
+def _fk(target: str, ondelete: str | None = None):
+    return ForeignKey(target, ondelete=ondelete)
+
+
+# ── Utilisateurs ─────────────────────────────────────────────────────────────
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    email: Mapped[str] = mapped_column(CITEXT, unique=True)
+    password_hash: Mapped[Optional[str]]
+    full_name: Mapped[str]
+    company_name: Mapped[Optional[str]]
+    phone: Mapped[Optional[str]]
+    country: Mapped[Optional[str]]
+    city: Mapped[Optional[str]]
+    user_type: Mapped[str]
+    admin_role: Mapped[Optional[str]]
+    account_status: Mapped[str] = mapped_column(server_default=text("'pending_email'"))
+    anonymous_id: Mapped[str] = mapped_column(unique=True)
+    email_verified: Mapped[bool] = mapped_column(server_default=text("false"))
+    email_verification_token: Mapped[Optional[str]]
+    email_verification_expires: Mapped[Optional[datetime]]
+    password_reset_token: Mapped[Optional[str]]
+    password_reset_expires: Mapped[Optional[datetime]]
+    must_change_password: Mapped[bool] = mapped_column(server_default=text("false"))
+    token_invalidated_at: Mapped[Optional[datetime]]
+    pending_email: Mapped[Optional[str]] = mapped_column(CITEXT)
+    email_change_token: Mapped[Optional[str]]
+    email_change_at: Mapped[Optional[datetime]]
+    company_documents: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    documents_submitted_at: Mapped[Optional[datetime]]
+    admin_badges: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    nui: Mapped[Optional[str]]                  # migration 0002
+    rc_number: Mapped[Optional[str]]            # migration 0002
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    deleted_at: Mapped[Optional[datetime]]
+
+
+# ── Catalogue ────────────────────────────────────────────────────────────────
+class Category(Base):
+    __tablename__ = "categories"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    name: Mapped[str] = mapped_column(unique=True)
+    name_en: Mapped[Optional[str]]
+    icon: Mapped[Optional[str]]
+    description: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Product(Base):
+    __tablename__ = "products"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("categories.id", "SET NULL"))
+    name: Mapped[str]
+    name_en: Mapped[Optional[str]]
+    description: Mapped[str] = mapped_column(server_default=text("''"))
+    description_en: Mapped[Optional[str]]
+    price: Mapped[Decimal]
+    unit: Mapped[str] = mapped_column(server_default=text("'unité'"))
+    min_order_quantity: Mapped[int] = mapped_column(server_default=text("1"))
+    stock_quantity: Mapped[int] = mapped_column(server_default=text("0"))
+    specifications: Mapped[Optional[dict[str, Any]]]
+    images: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    is_available: Mapped[bool] = mapped_column(server_default=text("true"))
+    is_approved: Mapped[bool] = mapped_column(server_default=text("false"))
+    rating: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default=text("0"))
+    rating_sum: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
+    review_count: Mapped[int] = mapped_column(server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Favorite(Base):
+    __tablename__ = "favorites"
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class ProductView(Base):
+    __tablename__ = "product_views"
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"), primary_key=True)
+    viewed_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Storefront(Base):
+    __tablename__ = "storefronts"
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    slug: Mapped[str] = mapped_column(unique=True)
+    headline: Mapped[Optional[str]]
+    headline_en: Mapped[Optional[str]]
+    about: Mapped[Optional[str]]
+    about_en: Mapped[Optional[str]]
+    banner_image: Mapped[Optional[str]]
+    logo: Mapped[Optional[str]]
+    specialties: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    certifications: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    year_established: Mapped[Optional[int]]
+    employee_count: Mapped[Optional[str]]
+    annual_revenue: Mapped[Optional[str]]
+    export_countries: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    social_links: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"), primary_key=True)
+    quantity: Mapped[int]
+    added_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+# ── Paiements & commandes ────────────────────────────────────────────────────
+class PaymentTransaction(Base):
+    __tablename__ = "payment_transactions"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    payment_type: Mapped[str]
+    status: Mapped[str]
+    amount_xaf: Mapped[Decimal]
+    amount_usd: Mapped[Optional[Decimal]]
+    amount_cents: Mapped[Optional[int]]
+    currency: Mapped[str] = mapped_column(server_default=text("'XAF'"))
+    session_id: Mapped[Optional[str]] = mapped_column(unique=True)
+    phone_number: Mapped[Optional[str]]
+    network: Mapped[Optional[str]]
+    cart_snapshot: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # Frais de livraison figés au paiement : {supplier_id: "montant"} (migration 0004)
+    delivery_quote: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    trade_assurance: Mapped[bool] = mapped_column(server_default=text("false"))
+    shipping_address: Mapped[Optional[str]]
+    shipping_city: Mapped[Optional[str]]
+    shipping_country: Mapped[Optional[str]]
+    notes: Mapped[Optional[str]]
+    confirmed_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    paid_at: Mapped[Optional[datetime]]
+    completed_at: Mapped[Optional[datetime]]
+
+
+class DeliveryRate(Base):
+    """Tarif de livraison d'un fournisseur pour une ville ('*' = autres villes)."""
+    __tablename__ = "delivery_rates"
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    city: Mapped[str] = mapped_column(primary_key=True)
+    fee: Mapped[Decimal]
+    lead_days: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Refund(Base):
+    """Somme due à un acheteur ; soldée par un admin avec la référence de l'opération."""
+    __tablename__ = "refunds"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    payment_transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("payment_transactions.id"))
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("orders.id", "SET NULL"))
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    amount: Mapped[Decimal]
+    reason: Mapped[str]
+    details: Mapped[str] = mapped_column(server_default=text("''"))
+    status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    method: Mapped[Optional[str]]
+    reference: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    completed_at: Mapped[Optional[datetime]]
+    completed_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    order_number: Mapped[str] = mapped_column(unique=True)
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    payment_transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("payment_transactions.id"))
+    rfq_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("rfqs.id", "SET NULL"))
+    status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    payment_status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    payment_method: Mapped[Optional[str]]
+    subtotal: Mapped[Decimal]
+    delivery_fee: Mapped[Decimal] = mapped_column(server_default=text("0"))
+    total: Mapped[Decimal]
+    trade_assurance: Mapped[bool] = mapped_column(server_default=text("false"))
+    ta_status: Mapped[Optional[str]]
+    shipping_address: Mapped[Optional[str]]
+    shipping_city: Mapped[Optional[str]]
+    shipping_country: Mapped[Optional[str]]
+    notes: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    shipped_at: Mapped[Optional[datetime]]
+    delivered_at: Mapped[Optional[datetime]]
+    completed_at: Mapped[Optional[datetime]]
+
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", lazy="selectin", order_by="OrderItem.product_name")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "CASCADE"))
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("products.id", "SET NULL"))
+    product_name: Mapped[str]
+    product_image: Mapped[Optional[str]]
+    unit: Mapped[str] = mapped_column(server_default=text("''"))
+    quantity: Mapped[int]
+    price: Mapped[Decimal]
+    subtotal: Mapped[Decimal] = mapped_column(Computed("price * quantity"))
+
+    order: Mapped[Order] = relationship(back_populates="items")
+
+
+class OrderTracking(Base):
+    __tablename__ = "order_tracking"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "CASCADE"))
+    status: Mapped[str]
+    description: Mapped[str]
+    location: Mapped[Optional[str]]
+    actor_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class TradeAssurance(Base):
+    __tablename__ = "trade_assurance"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "RESTRICT"), unique=True)
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    amount: Mapped[Decimal]
+    currency: Mapped[str] = mapped_column(server_default=text("'XAF'"))
+    status: Mapped[str] = mapped_column(server_default=text("'held'"))
+    buyer_confirmed: Mapped[bool] = mapped_column(server_default=text("false"))
+    auto_released: Mapped[bool] = mapped_column(server_default=text("false"))
+    hold_until: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    released_at: Mapped[Optional[datetime]]
+
+
+class Dispute(Base):
+    __tablename__ = "disputes"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    ta_id: Mapped[uuid.UUID] = mapped_column(_fk("trade_assurance.id", "RESTRICT"))
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "RESTRICT"))
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    reason: Mapped[str]
+    description: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default=text("'open'"))
+    resolution: Mapped[Optional[str]]
+    resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    resolved_at: Mapped[Optional[datetime]]
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"))
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "CASCADE"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    rating: Mapped[Decimal] = mapped_column(Numeric(2, 1))
+    comment: Mapped[str] = mapped_column(server_default=text("''"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class SupplierRating(Base):
+    """Note globale d'un fournisseur par un acheteur (migration 0002)."""
+    __tablename__ = "supplier_ratings"
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    rating: Mapped[Decimal] = mapped_column(Numeric(2, 1))
+    comment: Mapped[str] = mapped_column(server_default=text("''"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+# ── RFQ & devis ──────────────────────────────────────────────────────────────
+class RFQ(Base):
+    __tablename__ = "rfqs"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    rfq_number: Mapped[str] = mapped_column(unique=True)
+    rfq_type: Mapped[str]
+    buyer_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("products.id", "SET NULL"))
+    product_name: Mapped[Optional[str]]
+    supplier_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    title: Mapped[Optional[str]]
+    description: Mapped[Optional[str]]
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("categories.id", "SET NULL"))
+    quantity: Mapped[int]
+    unit: Mapped[str] = mapped_column(server_default=text("'unité'"))
+    target_price: Mapped[Optional[Decimal]]
+    delivery_location: Mapped[str]
+    delivery_deadline: Mapped[Optional[date]]
+    specifications: Mapped[Optional[str]]
+    notes: Mapped[Optional[str]]
+    attachments: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    status: Mapped[str] = mapped_column(server_default=text("'open'"))
+    quote_count: Mapped[int] = mapped_column(server_default=text("0"))
+    best_price: Mapped[Optional[Decimal]]
+    accepted_quotation_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        _fk("quotations.id", "SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Quotation(Base):
+    __tablename__ = "quotations"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    rfq_id: Mapped[uuid.UUID] = mapped_column(_fk("rfqs.id", "CASCADE"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    unit_price: Mapped[Decimal]
+    quantity: Mapped[int]
+    total_price: Mapped[Decimal] = mapped_column(Computed("round(unit_price * quantity, 2)"))
+    currency: Mapped[str] = mapped_column(server_default=text("'XAF'"))
+    delivery_time_days: Mapped[int]
+    validity_days: Mapped[int] = mapped_column(server_default=text("30"))
+    moq: Mapped[Optional[int]]
+    conditions: Mapped[Optional[str]]
+    notes: Mapped[Optional[str]]
+    status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    reject_reason: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+# ── Messagerie & notifications ───────────────────────────────────────────────
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    sender_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    receiver_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    product_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("products.id", "SET NULL"))
+    content: Mapped[str]
+    is_read: Mapped[bool] = mapped_column(server_default=text("false"))
+    is_system: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class BypassAttempt(Base):
+    __tablename__ = "bypass_attempts"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    target_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    original_content: Mapped[str]
+    reason: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    type: Mapped[str]
+    title: Mapped[str]
+    message: Mapped[str]
+    related_id: Mapped[Optional[uuid.UUID]]
+    is_read: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+# ── Contenu éditorial ────────────────────────────────────────────────────────
+class Actualite(Base):
+    __tablename__ = "actualites"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    slug: Mapped[str] = mapped_column(unique=True)
+    title: Mapped[str]
+    content: Mapped[str]
+    excerpt: Mapped[Optional[str]]
+    image_url: Mapped[Optional[str]]
+    tags: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    category: Mapped[Optional[str]]
+    media: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    author_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    is_published: Mapped[bool] = mapped_column(server_default=text("false"))
+    published_at: Mapped[Optional[datetime]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class BlogPost(Base):
+    __tablename__ = "blog_posts"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    title: Mapped[str]
+    title_en: Mapped[Optional[str]]
+    content: Mapped[str]
+    content_en: Mapped[Optional[str]]
+    excerpt: Mapped[Optional[str]]
+    cover_image: Mapped[Optional[str]]
+    tags: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    author_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    is_published: Mapped[bool] = mapped_column(server_default=text("false"))
+    views: Mapped[int] = mapped_column(server_default=text("0"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+# ── Admin & OTP ──────────────────────────────────────────────────────────────
+class AdminLog(Base):
+    __tablename__ = "admin_logs"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    admin_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    admin_name: Mapped[str]
+    action: Mapped[str]
+    target_type: Mapped[Optional[str]]
+    target_id: Mapped[Optional[str]]
+    detail: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class OtpCode(Base):
+    __tablename__ = "otp_codes"
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    purpose: Mapped[str] = mapped_column(primary_key=True)
+    code_hash: Mapped[str]
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    expires_at: Mapped[datetime]
