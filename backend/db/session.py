@@ -34,9 +34,11 @@ def get_engine() -> AsyncEngine:
             settings.database_url,
             **pool_args,
             # Pooler Supabase (Supavisor, mode transaction) : plusieurs clients partagent une
-            # même connexion serveur. Des noms de requêtes préparées uniques évitent l'erreur
-            # « prepared statement __asyncpg_stmt_N__ already exists ». Sans effet en connexion directe.
-            connect_args={"prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__"},
+            # même connexion serveur. Des noms de requêtes préparées uniques, et le cache de
+            # requêtes d'asyncpg coupé (sinon il nomme les siennes __asyncpg_stmt_N__), évitent
+            # l'erreur « prepared statement ... already exists ». Sans effet en connexion directe.
+            connect_args={"prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
+                          "statement_cache_size": 0},
         )
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
