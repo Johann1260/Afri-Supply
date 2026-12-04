@@ -66,6 +66,17 @@ CATEGORIES = {
                 "Pagnes, tenues de travail, casques et protections."),
 }
 
+# Photo de couverture de chaque catégorie (accueil, page Catégories), distincte des photos produits
+CATEGORY_PHOTOS = {
+    "btp": "1668609268461-4f6a15269ff1",       # ouvrier sur un tas de briques
+    "metal": "1781157076377-3c17f8c365ee",     # charpente en acier
+    "maint": "1759692071969-c32285cffc40",     # réparation d'engrenages industriels
+    "agro": "1793146886051-524e0917e36c",      # sacs et paniers de grains au marché
+    "emb": "1773125929765-99d4d67e831d",       # cartons stockés en entrepôt
+    "energie": "1768839722298-0491a671634d",   # rangées de panneaux solaires
+    "textile": "1768212565426-58b089b6386d",   # pagnes africains en vente
+}
+
 # ── Comptes (fictifs) ───────────────────────────────────────────────────────────────────────
 ADMIN = ("preprod.admin@example.com", "Administrateur Préprod")
 
@@ -146,6 +157,15 @@ PHOTOS = {
     "port": ["1590497008432-598f04441de8", "1605732562742-3023a888e56e"],
     "chantier": ["1512207736890-6ffed8a84e8d"],
     "cacaoyer": ["1781453642358-e6f8a279724e"],
+    "roulements": ["1776671236324-d9b94d727f25", "1643933871541-090062935680"],
+    "vannes": ["1620203853151-496c7228306c", "1670689334896-8fa8291daa27"],
+    "atelier": ["1649777689164-c4ad5dd3a83c", "1660446695706-ba4478934091"],
+    "ipe": ["1745162391671-244e8d3ccd5f", "1724814884431-5f931c9620ae"],
+    "caisses": ["1771904866827-8850e545f415", "1766040923580-16ad32fae8b4"],
+    "caisses-bois": ["1776191707298-6e5b42b51940", "1777793919351-0fef3f41f7af"],
+    "confection": ["1790943780822-9918073fe9f1", "1784123476705-f92b827da974"],
+    "structure-pv": ["1745162451436-2593789f3c94", "1776918570438-886f538edd93"],
+    "epices": ["1778079247396-9c0e01c83c8b", "1795818106507-18129b404e02"],
 }
 
 # ── Produits ────────────────────────────────────────────────────────────────────────────────
@@ -251,6 +271,44 @@ PRODUCTS = {
     "tenues": ("waxpro", "textile", "Combinaison de travail haute visibilité", "High-visibility work coverall",
                "Polycoton 260 g/m², bandes rétroréfléchissantes, tailles S à 3XL.", 14500, "pièce", 10, 800, 5,
                "tenues", [(50, 13500), (200, 12800)], "EN ISO 20471", None, {"Grammage": "260 g/m²"}),
+    "roulements": ("energieplus", "maint", "Roulements à billes 6205-2RS — lot de 10", "6205-2RS ball bearings — pack of 10",
+                   "Roulements étanches pour moteurs électriques, pompes et convoyeurs. Graissés à vie.", 38000, "lot", 1,
+                   400, 2, "roulements", [(10, 35500), (40, 33000)], "ISO 15", (34000, 9),
+                   {"Référence": "6205-2RS", "Alésage": "25 mm", "Diamètre ext.": "52 mm"}),
+    "vannes": ("energieplus", "maint", "Vanne à boisseau sphérique inox DN50", "DN50 stainless steel ball valve",
+               "Passage intégral, raccords à brides PN16, pour eau, air et hydrocarbures légers.", 96000, "pièce", 2, 120, 4,
+               "vannes", [(10, 90000)], "EN 13709 ; PN16", None,
+               {"Diamètre": "DN50", "Matière": "Inox 316", "Pression": "16 bar"}),
+    "maintenance-machines": ("energieplus", "maint", "Visite de maintenance préventive — ligne de production",
+                             "Preventive maintenance visit — production line",
+                             "Diagnostic vibratoire, graissage, contrôle des courroies et rapport écrit sous 48 h. "
+                             "Intervention à Yaoundé, Douala et Edéa.", 250000, "visite", 1, 40, 5, "atelier", [], None, None,
+                             {"Durée": "1 journée, 2 techniciens", "Livrable": "Rapport et plan d'action"}),
+    "ipe-200": ("ndoumbe", "metal", "Poutrelle acier IPE 200 — 12 m", "IPE 200 steel beam — 12 m",
+                "Profilé laminé S235 pour charpentes, mezzanines et hangars. Découpe à la demande.", 312000, "barre",
+                2, 90, 4, "ipe", [(10, 298000), (30, 289000)], "EN 10025 ; S235JR", None,
+                {"Hauteur": "200 mm", "Longueur": "12 m", "Poids": "22,4 kg/m"}),
+    "caisses": ("embalcam", "emb", "Caisse plastique gerbable 50 L", "50 L stackable plastic crate",
+                "Polyéthylène haute densité, alimentaire, ajourée pour fruits, légumes et poissons.", 4200, "pièce", 50,
+                3000, 3, "caisses", [(200, 3900), (1000, 3600)], "Contact alimentaire", (3800, 11),
+                {"Volume": "50 L", "Dimensions": "60 x 40 x 30 cm"}),
+    "caisses-bois": ("embalcam", "emb", "Caisse bois export avec fermoirs", "Export wooden crate with clasps",
+                     "Contreplaqué traité NIMP 15, fermoirs métalliques, sur mesure pour pièces et machines.", 38500,
+                     "pièce", 5, 300, 6, "caisses-bois", [(20, 35000)], "NIMP 15 (ISPM 15)", None,
+                     {"Dimensions": "Sur mesure", "Charge": "Jusqu'à 500 kg"}),
+    "uniformes": ("waxpro", "textile", "Uniformes d'entreprise en pagne wax — sur mesure",
+                  "Custom company uniforms in wax print",
+                  "Chemises et ensembles brodés au logo, prise de mesures sur site à Douala, Yaoundé et Bafoussam.",
+                  18500, "tenue", 20, 600, 14, "confection", [(100, 17000), (300, 15900)], None, None,
+                  {"Tailles": "Sur mesure", "Broderie": "Logo inclus"}),
+    "structure-pv": ("energieplus", "energie", "Structure de montage solaire toiture — 10 panneaux",
+                     "Roof solar mounting kit — 10 panels",
+                     "Rails aluminium, crochets inox et visserie pour tôle bac ou tuile.", 265000, "kit", 1, 60, 5,
+                     "structure-pv", [(5, 249000)], "EN 1991 (charges de vent)", None,
+                     {"Panneaux": "10", "Matière": "Aluminium et inox"}),
+    "piment": ("njombe", "agro", "Piment séché moulu — sac 5 kg", "Ground dried chili — 5 kg bag",
+               "Piment du Moungo séché au soleil puis moulu, sans additif.", 22500, "sac", 4, 350, 2, "epices",
+               [(20, 21000), (80, 19800)], None, None, {"Origine": "Moungo", "Conditionnement": "Sac kraft 5 kg"}),
 }
 
 # ── Commandes terminées et avis (acheteur, fournisseur, produit, quantité, note, commentaire, jours) ───
@@ -321,8 +379,8 @@ def build(password: str) -> str:
         out.append(f"insert into public.categories (id, name, name_en, icon, description) "
                    f"select {q(_id('cat', key))}, {q(name)}, {q(name_en)}, {q(icon)}, {q(desc)} "
                    f"where not exists (select 1 from public.categories where name = {q(name)});")
-        out.append(f"update public.categories set icon = {q(icon)}, description = coalesce(description, {q(desc)}) "
-                   f"where name = {q(name)};")
+        out.append(f"update public.categories set icon = {q(icon)}, description = coalesce(description, {q(desc)}), "
+                   f"image_url = {q(_img(CATEGORY_PHOTOS[key]))} where name = {q(name)};")
 
     def user(uid, email, full_name, user_type, extra: dict):
         from services.bypass_service import generate_anonymous_id

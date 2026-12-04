@@ -5,17 +5,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import Category, Product
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
-from services.cache_service import cache_get, cache_set, CACHE_TTL
+from services.cache_service import cache_get, cache_set, CACHE_TTL, CATEGORIES_KEY
 
 router = APIRouter(prefix="/categories", tags=["categories"])
 
 @router.get("")
 async def get_categories(session: AsyncSession = Depends(get_session)):
-    cached = await cache_get("categories:all")
+    cached = await cache_get(CATEGORIES_KEY)
     if cached: return cached
     rows = (await session.execute(select(Category).order_by(Category.name).limit(100))).scalars().all()
     cats = [row_to_dict(c) for c in rows]
-    await cache_set("categories:all", cats, CACHE_TTL["categories"])
+    await cache_set(CATEGORIES_KEY, cats, CACHE_TTL["categories"])
     return cats
 
 @router.get("/{cat_id}/products/count")

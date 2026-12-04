@@ -90,6 +90,7 @@ class Category(Base):
     name_en: Mapped[Optional[str]]
     icon: Mapped[Optional[str]]
     description: Mapped[Optional[str]]
+    image_url: Mapped[Optional[str]]                                        # migration 0015
     commission_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))  # migration 0005
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, List, Dict, Any
 
 class BaseResponse(BaseModel):
@@ -29,6 +29,7 @@ class BlogPostUpdate(BaseModel):
 class CategoryCreate(BaseModel):
     name: str; name_en: Optional[str]=None
     icon: Optional[str]=None; description: Optional[str]=None
+    image_url: Optional[str] = Field(None, max_length=500, pattern=r"^https://")
 
 class SupplierRating(BaseModel):
     rating: float; comment: str = ""

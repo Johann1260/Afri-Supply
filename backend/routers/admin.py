@@ -18,7 +18,7 @@ from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import require_admin, require_perm, user_to_dict, invalidate_user_cache
 from services.email_service import send_email, tpl_approved, tpl_rejected
-from services.cache_service import cache_del, cache_del_pattern
+from services.cache_service import CATEGORIES_KEY, cache_del, cache_del_pattern
 from config import get_settings
 from models.common import CategoryCreate
 from models.actualite import ActualiteCreate, ActualiteUpdate
@@ -354,7 +354,7 @@ async def create_category(data: CategoryCreate, u: dict = Depends(require_perm("
         await session.rollback()
         raise HTTPException(409, "Une catégorie porte déjà ce nom")
     await session.refresh(cat)
-    await cache_del("categories:all")
+    await cache_del(CATEGORIES_KEY)
     await cache_del_pattern("cat:*")
     return row_to_dict(cat)
 
@@ -372,7 +372,7 @@ async def delete_category(cat_id: str, force: bool = False, u: dict = Depends(re
     # La clé étrangère (ON DELETE SET NULL) détache les produits restants
     await session.delete(cat)
     await session.commit()
-    await cache_del("categories:all")
+    await cache_del(CATEGORIES_KEY)
     await cache_del_pattern("cat:*")
     return {"message": "Catégorie supprimée", "products_detached": used if force else 0}
 

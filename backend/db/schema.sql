@@ -109,6 +109,7 @@ create table public.categories (
   name_en     text,
   icon        text,
   description text,
+  image_url   text check (image_url is null or (image_url like 'https://%' and char_length(image_url) <= 500)),
   created_at  timestamptz not null default now()
 );
 

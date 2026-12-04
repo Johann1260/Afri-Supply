@@ -5,6 +5,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Clé de la liste des catégories (versionnée : la changer invalide l'ancien cache au déploiement)
+CATEGORIES_KEY = "categories:v2"
+
 CACHE_TTL = {
     "categories": 3600,       # 1h   — quasi-static
     "popular_products": 300,  # 5min
