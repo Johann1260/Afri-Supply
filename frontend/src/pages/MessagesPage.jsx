@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { PaperPlaneTilt, User, ArrowLeft, WifiHigh, WifiSlash } from '@phosphor-icons/react';
+import { PaperPlaneTilt, User, ArrowLeft, WifiHigh, WifiSlash, Paperclip, CheckCircle } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -266,6 +266,54 @@ const MessagesPage = () => {
     }
   };
 
+  // ── Pièce jointe (après commande payée) et « résolu » ─────────────
+  const fileRef = useRef(null);
+  const sendFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !partnerId) return;
+    if (file.size > 10 * 1024 * 1024) { toast.error('10 Mo maximum'); return; }
+    const form = new FormData();
+    form.append('receiver_id', partnerId);
+    form.append('file', file);
+    if (newMessage.trim()) { form.append('content', newMessage.trim()); setNewMessage(''); }
+    setSending(true);
+    try {
+      await messagesAPI.sendAttachment(form);
+      await fetchMessages(partnerId);
+      await fetchConversations();
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || t('messages.send.error'));
+    } finally {
+      setSending(false);
+    }
+  };
+  const openAttachment = async (msg) => {
+    try {
+      const r = await messagesAPI.attachment(msg.id);
+      if (r.data?.type === 'application/json') {
+        const { url } = JSON.parse(await r.data.text());
+        window.open(url, '_blank', 'noopener');
+      } else {
+        const url = URL.createObjectURL(r.data);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+    } catch {
+      toast.error('Pièce jointe indisponible');
+    }
+  };
+  const currentConv = conversations.find((c) => c.partner_id === partnerId);
+  const toggleResolved = async () => {
+    const next = !currentConv?.resolved;
+    try {
+      await messagesAPI.setResolved(partnerId, next);
+      setConversations((prev) => prev.map((c) => (c.partner_id === partnerId ? { ...c, resolved: next } : c)));
+    } catch {
+      toast.error(t('messages.send.error'));
+    }
+  };
+
   const selectConversation = (partner) => {
     setSelectedPartner(partner);
     navigate(`/messages/${partner.partner_id}`);
@@ -326,7 +374,7 @@ const MessagesPage = () => {
                     onClick={() => selectConversation(conv)}
                     className={`w-full p-4 flex items-center gap-3 hover:bg-slate-50 transition-colors border-b border-slate-100 ${
                       partnerId === conv.partner_id ? 'bg-primary/5' : ''
-                    }`}
+                    } ${conv.resolved ? 'opacity-60' : ''}`}
                     data-testid={`conversation-${conv.partner_id}`}
                   >
                     <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
@@ -334,7 +382,10 @@ const MessagesPage = () => {
                     </div>
                     <div className="flex-1 min-w-0 text-left">
                       <div className="flex items-center justify-between">
-                        <p className="font-medium truncate">{localizeAnon(conv.partner_name)}</p>
+                        <p className="font-medium truncate flex items-center gap-1">
+                          {localizeAnon(conv.partner_name)}
+                          {conv.resolved && <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" weight="fill" />}
+                        </p>
                         {conv.unread_count > 0 && (
                           <span className="w-5 h-5 bg-accent text-white text-xs rounded-full flex items-center justify-center">
                             {conv.unread_count}
@@ -360,12 +411,20 @@ const MessagesPage = () => {
                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
                     <User className="w-5 h-5 text-primary" />
                   </div>
-                  <div>
+                  <div className="flex-1 min-w-0">
                     <p className="font-semibold">{partnerDisplayName}</p>
                     {selectedPartner?.partner_company && (
                       <p className="text-sm text-slate-500">{selectedPartner.partner_company}</p>
                     )}
                   </div>
+                  {partnerId !== 'system' && currentConv && (
+                    <button onClick={toggleResolved}
+                            className={`text-sm inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border ${
+                              currentConv.resolved ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-600 hover:border-primary'}`}>
+                      <CheckCircle className="w-4 h-4" weight={currentConv.resolved ? 'fill' : 'regular'} />
+                      {currentConv.resolved ? 'Résolu' : 'Marquer résolu'}
+                    </button>
+                  )}
                 </div>
 
                 {/* ── Bannière statut contact ─────────────────────────────── */}
@@ -407,6 +466,12 @@ const MessagesPage = () => {
                             <p className="font-semibold text-xs mb-1">{t('contact.bypass.blocked')}</p>
                           )}
                           <p className="break-words whitespace-pre-wrap">{msg.content}</p>
+                          {msg.attachment_name && (
+                            <button type="button" onClick={() => openAttachment(msg)}
+                                    className={`mt-2 inline-flex items-center gap-1 text-sm underline ${isMine ? 'text-white' : 'text-primary'}`}>
+                              <Paperclip className="w-4 h-4" /> {msg.attachment_name}
+                            </button>
+                          )}
                           <p className={`text-xs mt-1 ${
                             isSystem ? 'text-red-500' : isMine ? 'text-white/70' : 'text-slate-400'
                           }`}>
@@ -420,6 +485,15 @@ const MessagesPage = () => {
                 </div>
 
                 <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-200 flex gap-2">
+                  {contactUnlocked && (
+                    <>
+                      <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" onChange={sendFile} />
+                      <Button type="button" variant="outline" disabled={sending} onClick={() => fileRef.current?.click()}
+                              title="Joindre une photo ou un PDF">
+                        <Paperclip className="w-5 h-5" />
+                      </Button>
+                    </>
+                  )}
                   <Input
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}

@@ -7,8 +7,10 @@ from sqlalchemy import Numeric, cast, false, func, literal, select, union_all
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import (BypassAttempt, Category, DeliveryRate, Order, Product, RFQ, Review, Storefront,
-                       SupplierRating, User)
+from datetime import datetime, timedelta, timezone
+
+from db.models import (BypassAttempt, Category, DeliveryRate, Dispute, Order, Product, Quotation, RFQ,
+                       RFQInvitation, Review, Storefront, SupplierRating, User)
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, get_current_user_optional, require_supplier, require_active_supplier
@@ -117,6 +119,73 @@ async def get_my_stats(u: dict = Depends(require_supplier), session: AsyncSessio
         "total_rfqs": r[0], "pending_rfqs": r[1]}
     await cache_set(cache_key, result, 60)
     return result
+
+# Seuils de la page performance (F6.4) : au-dessus de "good" le fournisseur est bien placé,
+# sous "warn" il risque de perdre des badges et de la visibilité.
+_PERF_TARGETS = {
+    "acceptance_rate":   {"good": 90, "warn": 75, "higher_is_better": True},
+    "on_time_rate":      {"good": 95, "warn": 85, "higher_is_better": True},
+    "cancel_rate":       {"good": 2,  "warn": 5,  "higher_is_better": False},
+    "dispute_rate":      {"good": 1,  "warn": 3,  "higher_is_better": False},
+    "rfq_response_rate": {"good": 70, "warn": 40, "higher_is_better": True},
+}
+
+
+def _pct(num, den):
+    return round(100 * num / den, 1) if den else None
+
+
+@router.get("/supplier/performance")
+async def get_my_performance(days: int = Query(90, ge=7, le=365), u: dict = Depends(require_supplier),
+                             session: AsyncSession = Depends(get_session)):
+    """Indicateurs de service du fournisseur sur la période, avec seuils et conseil par indicateur."""
+    sid = parse_uuid(u["id"])
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    o = (await session.execute(select(
+        func.count(),
+        func.count().filter(Order.accepted_at.is_not(None)),
+        func.count().filter(Order.cancelled_by == "supplier"),
+        func.count().filter(Order.shipped_at.is_not(None)),
+        func.count().filter(Order.shipped_at.is_not(None), Order.ship_by.is_not(None),
+                            Order.shipped_at <= Order.ship_by),
+        func.count().filter(Order.shipped_at.is_not(None), Order.ship_by.is_not(None)),
+        func.percentile_cont(0.5).within_group(
+            func.extract("epoch", Order.accepted_at - Order.created_at) / 3600).filter(Order.accepted_at.is_not(None)),
+        func.count(func.distinct(Order.buyer_id)),
+    ).where(Order.supplier_id == sid, Order.created_at >= since))).one()
+    total, accepted, cancelled, shipped, on_time, with_deadline, accept_hours, buyers = o
+    repeat = (await session.execute(select(func.count()).select_from(
+        select(Order.buyer_id).where(Order.supplier_id == sid, Order.created_at >= since)
+        .group_by(Order.buyer_id).having(func.count() > 1).subquery()))).scalar_one()
+    disputes = (await session.execute(select(func.count()).select_from(Dispute)
+                                      .where(Dispute.supplier_id == sid, Dispute.created_at >= since))).scalar_one()
+    answered = select(Quotation.id).where(Quotation.rfq_id == RFQInvitation.rfq_id,
+                                          Quotation.supplier_id == RFQInvitation.supplier_id).exists()
+    inv = (await session.execute(select(func.count(), func.count().filter(answered | RFQInvitation.declined_at.is_not(None)))
+                                 .where(RFQInvitation.supplier_id == sid, RFQInvitation.created_at >= since))).one()
+    rating, reviews = (await session.execute(select(func.avg(Review.rating), func.count())
+                                             .where(Review.supplier_id == sid, Review.created_at >= since))).one()
+    values = {
+        "acceptance_rate": _pct(accepted, total),
+        "on_time_rate": _pct(on_time, with_deadline),
+        "cancel_rate": _pct(cancelled, total),
+        "dispute_rate": _pct(disputes, total),
+        "rfq_response_rate": _pct(inv[1], inv[0]),
+    }
+    indicators = []
+    for key, v in values.items():
+        t = _PERF_TARGETS[key]
+        if v is None: level = "none"
+        elif t["higher_is_better"]: level = "good" if v >= t["good"] else "warn" if v >= t["warn"] else "bad"
+        else: level = "good" if v <= t["good"] else "warn" if v <= t["warn"] else "bad"
+        indicators.append({"key": key, "value": v, "target": t["good"], "higher_is_better": t["higher_is_better"],
+                           "level": level})
+    return {"days": days, "orders": total, "shipped": shipped, "buyers": buyers,
+            "repeat_buyer_rate": _pct(repeat, buyers),
+            "median_accept_hours": round(float(accept_hours), 1) if accept_hours is not None else None,
+            "rating": round(float(rating), 2) if rating is not None else None, "reviews": reviews,
+            "rfq_invitations": inv[0], "indicators": indicators}
+
 
 # ── Contact unlock status ────────────────────────────────────────────────────
 @router.get("/contacts/{partner_id}/unlock-status")

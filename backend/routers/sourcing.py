@@ -267,6 +267,31 @@ async def decline_rfq(rfq_id: str, data: TextIn, u: dict = Depends(get_current_u
     return {"message": "Demande déclinée"}
 
 
+class ExtendIn(BaseModel):
+    closes_at: datetime
+
+
+@router.post("/rfq/{rfq_id}/extend")
+async def extend_rfq(rfq_id: str, data: ExtendIn, u: dict = Depends(get_current_user),
+                     session: AsyncSession = Depends(get_session)):
+    """L'acheteur prolonge la date limite de réponse (B6.8) ; les fournisseurs consultés sont prévenus."""
+    rfq = await _rfq(session, rfq_id)
+    if str(rfq.buyer_id) != u["id"]: raise HTTPException(403, "Réservé à l'acheteur")
+    if rfq.status not in ("open", "comparing"): raise HTTPException(400, "Demande close")
+    new = data.closes_at if data.closes_at.tzinfo else data.closes_at.replace(tzinfo=timezone.utc)
+    floor = max(_now(), rfq.closes_at or _now())
+    if new <= floor: raise HTTPException(400, "La nouvelle date doit être postérieure à la date limite actuelle")
+    if new > _now() + timedelta(days=60): raise HTTPException(400, "60 jours maximum")
+    rfq.closes_at = new
+    invited = (await session.execute(select(RFQInvitation.supplier_id).where(
+        RFQInvitation.rfq_id == rfq.id, RFQInvitation.declined_at.is_(None)))).scalars().all()
+    for sid in invited:
+        add_notification(session, sid, "rfq", "Date limite prolongée",
+                         f"« {rfq.title} » : réponses acceptées jusqu'au {new:%d/%m/%Y}.", rfq.id)
+    await session.commit()
+    return {"closes_at": new.isoformat()}
+
+
 @router.post("/rfq/{rfq_id}/questions", status_code=201)
 async def ask_question(rfq_id: str, data: TextIn, u: dict = Depends(get_current_user),
                        session: AsyncSession = Depends(get_session)):

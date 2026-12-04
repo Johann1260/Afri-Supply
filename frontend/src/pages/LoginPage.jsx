@@ -8,6 +8,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
+import { takeReturnTo } from '../lib/returnTo';
 import { toast } from 'sonner';
 
 const LoginPage = () => {
@@ -35,7 +36,7 @@ const LoginPage = () => {
         return;
       }
       toast.success(locale === 'fr' ? `Bienvenue ${user.full_name}!` : `Welcome ${user.full_name}!`);
-      navigate('/dashboard');
+      navigate(takeReturnTo('/dashboard'));
     } catch (error) {
       const raw = error.response?.data?.detail;
       let message = t('login.invalid');

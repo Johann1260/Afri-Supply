@@ -490,6 +490,7 @@ class RFQInvitation(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     declined_at: Mapped[Optional[datetime]]
     decline_reason: Mapped[Optional[str]]
+    reminded_at: Mapped[Optional[datetime]]   # migration 0010 : relance J+2
 
 
 class RFQQuestion(Base):
@@ -526,6 +527,16 @@ class Message(Base):
     is_read: Mapped[bool] = mapped_column(server_default=text("false"))
     is_system: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    attachment: Mapped[Optional[str]]        # migration 0011 : référence privée du stockage
+    attachment_name: Mapped[Optional[str]]
+
+
+class ConversationFlag(Base):
+    """Conversation marquée « résolu » par un utilisateur ; un message plus récent la rouvre."""
+    __tablename__ = "conversation_flags"
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    partner_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    resolved_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
 class BypassAttempt(Base):

@@ -7,6 +7,7 @@ import {
 import { Layout } from "../components/layout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import SupplierFinance from "../components/supplier/SupplierFinance";
+import SupplierPerformance from "../components/supplier/SupplierPerformance";
 import SupplierInvitations from "../components/supplier/SupplierInvitations";
 import OnboardingChecklist from "../components/supplier/OnboardingChecklist";
 import { Button } from "../components/ui/button";
@@ -185,6 +186,7 @@ export default function DashboardSupplier() {
             <TabsTrigger value="storefront">{t('dash.supplier.storefrontTab')}</TabsTrigger>
             <TabsTrigger value="delivery">{t('delivery.rates.title')}</TabsTrigger>
             <TabsTrigger value="finance">{locale === 'en' ? 'Earnings' : 'Mes gains'}</TabsTrigger>
+            <TabsTrigger value="performance">{locale === 'en' ? 'Performance' : 'Performance'}</TabsTrigger>
           </TabsList>
 
           {/* Orders */}
@@ -511,6 +513,10 @@ export default function DashboardSupplier() {
 
           <TabsContent value="finance">
             <SupplierFinance />
+          </TabsContent>
+
+          <TabsContent value="performance">
+            <SupplierPerformance />
           </TabsContent>
 
           <TabsContent value="delivery">

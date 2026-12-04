@@ -36,6 +36,8 @@ const ProductsPage = () => {
   const [committedPrice, setCommittedPrice] = useState([0, 10000000]);
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('desc');
+  const promoOnly = searchParams.get('promo') === '1';
+  const togglePromo = () => { const sp = new URLSearchParams(searchParams); if (promoOnly) sp.delete('promo'); else sp.set('promo', '1'); setSearchParams(sp); };
 
   // Cursor mode actif quand sort par date (défaut) et pas de recherche texte
   const useCursor = sortBy === 'created_at' && !debouncedSearch;
@@ -64,6 +66,7 @@ const ProductsPage = () => {
         min_price: committedPrice[0] > 0 ? committedPrice[0] : undefined,
         max_price: committedPrice[1] < 10000000 ? committedPrice[1] : undefined,
         sort_by: sortBy, sort_order: sortOrder,
+        promo_only: promoOnly || undefined,
         limit: ITEMS_PER_PAGE,
       };
       const [pageRes, countRes] = await Promise.all([
@@ -83,7 +86,7 @@ const ProductsPage = () => {
       }
     } catch { setProducts([]); setTotalCount(0); setHasMore(false); }
     finally { setLoading(false); }
-  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor]);
+  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, promoOnly]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -98,6 +101,7 @@ const ProductsPage = () => {
         min_price: committedPrice[0] > 0 ? committedPrice[0] : undefined,
         max_price: committedPrice[1] < 10000000 ? committedPrice[1] : undefined,
         sort_by: sortBy, sort_order: sortOrder,
+        promo_only: promoOnly || undefined,
         limit: ITEMS_PER_PAGE,
         ...(useCursor && afterCursor
           ? { after_cursor: afterCursor }
@@ -112,7 +116,7 @@ const ProductsPage = () => {
       }
     } catch { toast.error(t('common.error')); }
     finally { setLoadingMore(false); }
-  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length]);
+  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length, promoOnly]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -163,6 +167,8 @@ const ProductsPage = () => {
                 <SelectItem value="created_at-desc">{t('products.sort.recent')}</SelectItem>
                 <SelectItem value="price-asc">{t('products.sort.priceAsc')}</SelectItem>
                 <SelectItem value="price-desc">{t('products.sort.priceDesc')}</SelectItem>
+                <SelectItem value="rating-desc">Mieux notés</SelectItem>
+                <SelectItem value="lead_time_days-asc">Délai le plus court</SelectItem>
               </SelectContent>
             </Select>
             <Button variant="outline" className="lg:hidden" onClick={() => setShowFilters(!showFilters)}>
@@ -206,6 +212,10 @@ const ProductsPage = () => {
                   <span>{formatPrice(priceRange[0])}</span><span>{formatPrice(priceRange[1])}</span>
                 </div>
               </div>
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 mb-6 cursor-pointer">
+                <input type="checkbox" checked={promoOnly} onChange={togglePromo} data-testid="promo-only" />
+                En promotion uniquement
+              </label>
               <Button className="w-full lg:hidden mt-4" onClick={() => setShowFilters(false)}>{t('products.filter.apply')}</Button>
             </div>
           </aside>

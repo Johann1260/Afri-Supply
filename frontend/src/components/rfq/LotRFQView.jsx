@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
+import ShareButton from '../common/ShareButton';
 
 const MODES = { standard: ['Ouverte à tous', 'Open to all'], express: ['Express (fournisseurs invités)', 'Express (invited suppliers)'], accompanied: ['Sourcing accompagné', 'Assisted sourcing'] };
 
@@ -74,6 +75,13 @@ const LotRFQView = ({ rfqId }) => {
     const r = await act(() => sourcingAPI.award(rfqId, awards), tr('Lots attribués', 'Lots awarded'));
     if (r?.data?.orders?.length) navigate(`/orders/${r.data.orders[0].id}`);
   };
+  const extend = () => {
+    const days = parseInt(window.prompt(tr('Prolonger de combien de jours ?', 'Extend by how many days?'), '7') || '', 10);
+    if (!days || days < 1 || days > 60) return;
+    const base = d.closes_at && new Date(d.closes_at) > new Date() ? new Date(d.closes_at) : new Date();
+    base.setDate(base.getDate() + days);
+    act(() => sourcingAPI.extend(rfqId, base.toISOString()), tr('Date limite prolongée', 'Deadline extended'));
+  };
   const pdf = async () => {
     try {
       const r = await sourcingAPI.comparisonPdf(rfqId);
@@ -94,6 +102,12 @@ const LotRFQView = ({ rfqId }) => {
             <span className="px-2 py-1 rounded-full bg-slate-100">{d.delivery_location}</span>
             {d.delivery_deadline && <span className="px-2 py-1 rounded-full bg-slate-100">{tr('Livraison avant le', 'Deliver by')} {formatDate(d.delivery_deadline)}</span>}
             {d.closes_at && <span className="px-2 py-1 rounded-full bg-slate-100">{tr('Clôture', 'Closes')} {formatDate(d.closes_at)}</span>}
+            {isBuyer && user?.user_type !== 'admin' && open && (
+              <button onClick={extend} className="px-2 py-1 rounded-full border border-slate-200 hover:border-primary hover:text-primary">
+                {tr('Prolonger', 'Extend')}
+              </button>
+            )}
+            <ShareButton title={d.title} className="ml-auto" />
             {d.invited_count > 0 && <span className="px-2 py-1 rounded-full bg-slate-100">{d.invited_count} {tr('fournisseurs invités', 'invited suppliers')}</span>}
           </div>
           {d.description && <p className="text-sm text-slate-600 mt-3 whitespace-pre-line">{d.description}</p>}

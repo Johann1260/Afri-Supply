@@ -38,13 +38,14 @@ def sanitize(v, n=500):
 
 # Colonnes autorisées pour le tri (jamais un nom de champ arbitraire venu du client)
 _SORTABLE = {"created_at": Product.created_at, "price": Product.price, "rating": Product.rating,
-             "name": Product.name, "review_count": Product.review_count}
+             "name": Product.name, "review_count": Product.review_count,
+             "lead_time_days": Product.lead_time_days}
 
 def _like_escape(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 def _filters(category_id=None, supplier_id=None, search=None, min_price=None, max_price=None,
-             is_available=None, public=True) -> list:
+             is_available=None, public=True, promo_only=False) -> list:
     conds = []
     for col, raw in ((Product.category_id, category_id), (Product.supplier_id, supplier_id)):
         if raw:
@@ -53,12 +54,16 @@ def _filters(category_id=None, supplier_id=None, search=None, min_price=None, ma
     if search:
         pattern = f"%{_like_escape(search.strip()[:100])}%"
         conds.append(or_(Product.name.ilike(pattern, escape="\\"),
-                         Product.description.ilike(pattern, escape="\\")))
+                         Product.description.ilike(pattern, escape="\\"),
+                         Product.norms.ilike(pattern, escape="\\")))
     if min_price is not None: conds.append(Product.price >= Decimal(str(min_price)))
     if max_price is not None: conds.append(Product.price <= Decimal(str(max_price)))
     if is_available is not None: conds.append(Product.is_available.is_(is_available))
     # Listes publiques : uniquement les produits approuvés par un admin
     if public: conds.append(Product.is_approved.is_(True))
+    if promo_only:   # promotions en cours (gratuites, datées)
+        now = datetime.now(timezone.utc)
+        conds += [Product.promo_price.is_not(None), Product.promo_starts_at <= now, Product.promo_ends_at > now]
     return conds
 
 _PUBLIC = (Product.is_available.is_(True), Product.is_approved.is_(True))
@@ -98,8 +103,8 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
 @limiter.limit("100/minute")
 async def count_products(request: Request, category_id: Optional[str]=None, supplier_id: Optional[str]=None,
     search: Optional[str]=None, min_price: Optional[float]=None, max_price: Optional[float]=None,
-    is_available: Optional[bool]=None, session: AsyncSession = Depends(get_session)):
-    conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available)
+    is_available: Optional[bool]=None, promo_only: bool = False, session: AsyncSession = Depends(get_session)):
+    conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available, promo_only=promo_only)
     n = (await session.execute(select(func.count()).select_from(Product).where(*conds))).scalar_one()
     return {"count": n}
 
@@ -143,7 +148,7 @@ async def get_products(
     skip: int = 0, limit: int = 20,
     # Pagination par curseur : `after_cursor` = created_at ISO du dernier produit reçu
     # (uniquement avec sort_by=created_at). Évite les OFFSET profonds.
-    after_cursor: Optional[str] = None,
+    after_cursor: Optional[str] = None, promo_only: bool = False,
     session: AsyncSession = Depends(get_session),
 ):
     lang = _get_lang(request)
@@ -154,7 +159,8 @@ async def get_products(
     desc = sort_order != "asc"
     col = _SORTABLE[sort_by]
     order = (col.desc(), Product.id.desc()) if desc else (col.asc(), Product.id.asc())
-    q = select(Product).where(*_filters(category_id, supplier_id, search, min_price, max_price, is_available))
+    q = select(Product).where(*_filters(category_id, supplier_id, search, min_price, max_price, is_available,
+                                        promo_only=promo_only))
 
     if after_cursor and sort_by == "created_at" and not search:
         try:
@@ -167,7 +173,7 @@ async def get_products(
 
     use_cache = not search and skip == 0 and limit <= 20 and not after_cursor
     if use_cache:
-        ck = f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{sort_by}:{sort_order}:{limit}:{lang}"
+        ck = f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{promo_only}:{sort_by}:{sort_order}:{limit}:{lang}"
         cached = await cache_get(ck)
         if cached: return cached
     rows = (await session.execute(q.order_by(*order).offset(skip).limit(limit))).scalars().all()

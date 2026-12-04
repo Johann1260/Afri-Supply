@@ -220,6 +220,9 @@ export const messagesAPI = {
   send:             (data)      => api.post('/messages', data),
   getConversations: ()          => api.get('/messages/conversations'),
   getMessages:      (partnerId) => api.get(`/messages/${partnerId}`),
+  sendAttachment:   (form)      => api.post('/messages/attachment', form, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  attachment:       (id)        => api.get(`/messages/attachment/${id}`, { responseType: 'blob' }),
+  setResolved:      (partnerId, resolved) => api.put(`/messages/conversations/${partnerId}/resolved`, { resolved }),
 };
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -236,6 +239,7 @@ export const blogAPI = {
 // ═══════════════════════════════════════════════════════════════════════════════
 export const supplierAPI = {
   getStats:       ()           => api.get('/supplier/stats'),
+  getPerformance: (days = 90)  => api.get('/supplier/performance', { params: { days } }),
   getAll:         (params)     => api.get('/suppliers', { params }),
   getProfile:     (id)         => api.get(`/suppliers/${id}/profile`),
   getRatings:     (id)         => api.get(`/suppliers/${id}/ratings`),
@@ -489,6 +493,7 @@ export const sourcingAPI = {
   details:       (id)            => api.get(`/rfq/${id}/details`),
   invitedMine:   ()              => api.get('/rfq/invited/mine'),
   decline:       (id, text)      => api.post(`/rfq/${id}/decline`, { text }),
+  extend:        (id, closes_at) => api.post(`/rfq/${id}/extend`, { closes_at }),
   ask:           (id, text)      => api.post(`/rfq/${id}/questions`, { text }),
   answer:        (qid, text)     => api.post(`/rfq/questions/${qid}/answer`, { text }),
   quote:         (id, data)      => api.post(`/rfq/${id}/lot-quote`, data),

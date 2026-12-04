@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, ShoppingCart, Star } from '@phosphor-icons/react';
+import { Heart, ShoppingCart, Star, Scales } from '@phosphor-icons/react';
+import { useCompare, toggleCompare, COMPARE_MAX } from '../../lib/compare';
 import { formatPrice, getImageUrl } from '../../lib/utils';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
@@ -56,6 +57,12 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
   const { t, tf, localizeAnon } = useLocale();
 
   const [isFavorite, setIsFavorite] = useState(false);
+  const compared = useCompare().includes(product.id);
+  const onCompare = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!toggleCompare(product.id)) toast.error(`${COMPARE_MAX} produits au maximum dans le comparateur`);
+  };
+  const onPromo = product.on_promo && product.effective_price != null && Number(product.effective_price) < Number(product.price);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
 
   // P2-10: charger l'état favori initial depuis l'API (via cache partagé)
@@ -148,6 +155,18 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
           <Heart className="w-5 h-5" weight={isFavorite ? 'fill' : 'regular'} />
         </button>}
 
+        <button type="button" onClick={onCompare} data-testid={`compare-${product.id}`}
+          className={`absolute bottom-3 right-3 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium backdrop-blur-sm ${
+            compared ? 'bg-slate-900 text-white' : 'bg-white/90 text-slate-700 hover:bg-white'}`}>
+          <Scales className="w-3.5 h-3.5" />{compared ? '✓' : ''} Comparer
+        </button>
+
+        {onPromo && (
+          <div className="absolute bottom-3 left-3 px-2 py-0.5 bg-red-600 text-white text-xs font-bold rounded">
+            −{Math.round((1 - product.effective_price / product.price) * 100)} %
+          </div>
+        )}
+
         {!product.is_available && (
           <div className="absolute top-3 left-3 px-3 py-1 bg-red-500 text-white text-xs font-bold rounded">
             Rupture
@@ -184,7 +203,8 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
           <div className="flex items-center justify-between">
             <div>
               <p className="font-heading font-bold text-xl text-primary">
-                {formatPrice(product.price)}
+                {formatPrice(onPromo ? product.effective_price : product.price)}
+                {onPromo && <span className="ml-1 text-xs font-normal text-slate-400 line-through">{formatPrice(product.price)}</span>}
               </p>
               <p className="text-xs text-slate-500">
                 {t('products.minOrder')} {product.min_order_quantity} {product.unit}

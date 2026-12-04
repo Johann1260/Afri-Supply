@@ -1,15 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import Message
+from db.models import ConversationFlag, Message
 from db.serialize import parse_uuid
 from db.session import get_session
 from dependencies import get_current_user
 from models.message import MessageCreate
-from services import message_service as ms, realtime_service
+from services import message_service as ms, realtime_service, storage_service as storage
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
 
 router = APIRouter(prefix="/messages", tags=["messages"])
@@ -34,6 +41,79 @@ async def send_message(request: Request, msg: MessageCreate, u: dict = Depends(g
         await realtime_service.publish(msg.receiver_id, "message", out)
     return out
 
+@router.post("/attachment")
+@limiter.limit("10/minute")
+async def send_attachment(request: Request, receiver_id: str = Form(...), content: Optional[str] = Form(None),
+                          file: UploadFile = File(...), u: dict = Depends(get_current_user),
+                          session: AsyncSession = Depends(get_session)):
+    """Photo ou PDF joint (B8.3). Réservé aux conversations adossées à une commande payée :
+    avant paiement, un fichier servirait à échanger des coordonnées hors plateforme."""
+    if u.get("user_type") != "admin" and not await ms.has_paid_order(session, u["id"], receiver_id):
+        raise HTTPException(403, "Pièces jointes disponibles après une commande payée avec ce partenaire")
+    data = await file.read()
+    name = Path(file.filename or "fichier").name[:120]
+    try:
+        m, blocked = await ms.send(session, u, receiver_id, (content or "").strip() or f"📎 {name}", None,
+                                   "contact_hors_plateforme")
+        if blocked:
+            await session.commit()
+            return ms.message_dict(m, u["id"], _get_lang(request))
+        m.attachment = await storage.upload_document(
+            data, f"{uuid.uuid4()}{Path(name).suffix.lower()}", f"messages/{u['id']}")
+        m.attachment_name = name
+    except ms.MessageRefused as e:
+        raise HTTPException(e.status, e.detail)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except storage.StorageError as e:
+        raise HTTPException(502, str(e))
+    await session.commit()
+    out = ms.message_dict(m, u["id"], _get_lang(request))
+    await realtime_service.publish(receiver_id, "message", out)
+    return out
+
+
+@router.get("/attachment/{message_id}")
+async def get_attachment(message_id: str, u: dict = Depends(get_current_user),
+                         session: AsyncSession = Depends(get_session)):
+    """Lien signé de courte durée, seulement pour l'expéditeur, le destinataire ou un admin."""
+    mid = parse_uuid(message_id)
+    m = await session.get(Message, mid) if mid else None
+    if not m or not m.attachment or (u.get("user_type") != "admin"
+                                     and u["id"] not in (str(m.sender_id), str(m.receiver_id))):
+        raise HTTPException(404, "Pièce jointe introuvable")
+    try:
+        url = await storage.signed_document_url(m.attachment)
+    except storage.StorageError as e:
+        raise HTTPException(502, str(e))
+    if url:
+        return {"url": url, "name": m.attachment_name}
+    path = storage.local_document_path(m.attachment)
+    if not path: raise HTTPException(404, "Pièce jointe introuvable")
+    return FileResponse(path, filename=m.attachment_name or path.name)
+
+
+class ResolvedIn(BaseModel):
+    resolved: bool = True
+
+
+@router.put("/conversations/{partner_id}/resolved")
+async def set_resolved(partner_id: str, data: ResolvedIn, u: dict = Depends(get_current_user),
+                       session: AsyncSession = Depends(get_session)):
+    """Marque la conversation « résolu » pour soi seul (B8.4) ; un nouveau message la rouvre."""
+    uid, pid = parse_uuid(u["id"]), parse_uuid(partner_id)
+    if pid is None: raise HTTPException(404, "Conversation introuvable")
+    if data.resolved:
+        await session.execute(pg_insert(ConversationFlag).values(user_id=uid, partner_id=pid)
+                              .on_conflict_do_update(index_elements=["user_id", "partner_id"],
+                                                     set_={"resolved_at": func.now()}))
+    else:
+        await session.execute(ConversationFlag.__table__.delete().where(
+            ConversationFlag.user_id == uid, ConversationFlag.partner_id == pid))
+    await session.commit()
+    return {"partner_id": partner_id, "resolved": data.resolved}
+
+
 @router.get("/conversations")
 async def get_conversations(request: Request, u: dict = Depends(get_current_user),
                             session: AsyncSession = Depends(get_session)):
@@ -47,6 +127,8 @@ async def get_conversations(request: Request, u: dict = Depends(get_current_user
     latest = (select(partner, Message.content, Message.created_at, unread)
               .where(mine).distinct(partner).order_by(partner, Message.created_at.desc())).subquery()
     rows = (await session.execute(select(latest).order_by(latest.c.created_at.desc()).limit(50))).all()
+    flags = dict((await session.execute(select(ConversationFlag.partner_id, ConversationFlag.resolved_at)
+                                        .where(ConversationFlag.user_id == uid))).all())
     out = []
     for pid, content, created, n_unread in rows:
         pid_s = str(pid) if pid else ms.SYSTEM_ID   # sender NULL = messages système
@@ -57,6 +139,8 @@ async def get_conversations(request: Request, u: dict = Depends(get_current_user
             "last_message": (content or "")[:100],
             "last_message_time": created.isoformat(),
             "unread_count": n_unread,
+            # Résolu tant qu'aucun message n'est arrivé depuis le marquage
+            "resolved": pid in flags and flags[pid] >= created,
         })
     return out
 

@@ -13,6 +13,9 @@ import ErrorBoundary from "./ErrorBoundary";
 // ── Pages publiques ───────────────────────────────────────────────────────────
 const HomePage             = lazy(() => import("./pages/HomePage"));
 const ProductsPage         = lazy(() => import("./pages/ProductsPage"));
+const ComparePage          = lazy(() => import("./pages/ComparePage"));
+import CompareBar from "./components/products/CompareBar";
+import { RouteMemory } from "./lib/returnTo";
 const ProductDetailPage    = lazy(() => import("./pages/ProductDetailPage"));
 const CategoriesPage       = lazy(() => import("./pages/CategoriesPage"));
 const LoginPage            = lazy(() => import("./pages/LoginPage"));
@@ -67,12 +70,14 @@ function App() {
       <AuthProvider>
         <CartProvider>
           <BrowserRouter>
+            <RouteMemory />
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
                 {/* ── Publiques ──────────────────────────────────── */}
                 <Route path="/"                       element={<HomePage />} />
                 <Route path="/products"               element={<ProductsPage />} />
+                <Route path="/compare"                element={<ComparePage />} />
                 <Route path="/products/:id"           element={<ProductDetailPage />} />
                 <Route path="/categories"             element={<CategoriesPage />} />
                 <Route path="/suppliers"              element={<SuppliersPage />} />
@@ -144,6 +149,7 @@ function App() {
               </Routes>
               </Suspense>
             </ErrorBoundary>
+            <CompareBar />
           </BrowserRouter>
           <Toaster position="top-right" richColors />
         </CartProvider>

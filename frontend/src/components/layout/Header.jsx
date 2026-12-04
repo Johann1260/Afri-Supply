@@ -54,6 +54,7 @@ export const Header = () => {
 
   const navLinks = [
     { href: '/products',   label: t('nav.products') },
+    { href: '/products?promo=1', label: locale === 'en' ? 'Deals' : 'Promotions' },
     { href: '/categories', label: t('nav.categories') },
     { href: '/suppliers',  label: t('nav.suppliers') },
     { href: '/blog',       label: t('nav.news') },

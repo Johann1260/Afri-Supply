@@ -272,6 +272,7 @@ async def alert_old_disputes(session: AsyncSession, days: int = 3) -> int:
 async def run_daily_jobs(session_factory) -> dict:
     """Toutes les tâches quotidiennes ; chacune dans sa propre transaction (une erreur n'arrête pas les autres)."""
     from services import payment_jobs  # import tardif : évite un cycle avec routers.payments
+    from services.rfq_jobs import remind_silent_suppliers
     jobs = {
         "released": release_expired,
         "auto_cancelled": auto_cancel_unaccepted,
@@ -279,6 +280,7 @@ async def run_daily_jobs(session_factory) -> dict:
         "late_shipments": alert_late_shipments,
         "old_disputes": alert_old_disputes,
         "expired_transfers": payment_jobs.expire_bank_transfers,
+        "rfq_reminders": remind_silent_suppliers,
     }
     out = {}
     for name, job in jobs.items():

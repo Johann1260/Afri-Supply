@@ -21,6 +21,7 @@ import { useLocale } from '../context/LocaleContext';
 import { formatPrice, formatDate, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 import { PriceBlock, ReportProduct, ReviewExtras, unitPriceFor } from '../components/products/ProductPricing';
+import ShareButton from '../components/common/ShareButton';
 
 const ProductDetailPage = () => {
   const { id } = useParams();
@@ -206,9 +207,12 @@ const ProductDetailPage = () => {
               </Link>
             )}
 
-            <h1 className="font-heading font-bold text-2xl lg:text-3xl text-slate-900 mt-2 mb-4">
-              {tf(product, 'name')}
-            </h1>
+            <div className="flex items-start justify-between gap-3 mt-2 mb-4">
+              <h1 className="font-heading font-bold text-2xl lg:text-3xl text-slate-900">
+                {tf(product, 'name')}
+              </h1>
+              <ShareButton title={tf(product, 'name')} className="shrink-0 mt-1" />
+            </div>
 
             {product.rating > 0 && (
               <div className="flex items-center gap-2 mb-4">
