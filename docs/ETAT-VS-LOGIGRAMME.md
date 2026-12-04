@@ -1,6 +1,6 @@
 # AfriSupply — état actuel face au logigramme cible
 
-Comparaison du code au commit `c1276c1` (4 décembre 2026, pas encore déployé) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
+Comparaison du site en production (version du 4 décembre 2026, commit `c1276c1`) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
 
 **Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `727541f`).
 
