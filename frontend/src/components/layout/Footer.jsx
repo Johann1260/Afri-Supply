@@ -14,7 +14,7 @@ import {
 import { useLocale } from "../../context/LocaleContext";
 
 export const Footer = () => {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const currentYear = new Date().getFullYear();
 
   const footerLinks = {
@@ -29,6 +29,7 @@ export const Footer = () => {
       { label: t("nav.privacy"), href: "/privacy" },
     ],
     support: [
+      { label: locale === "en" ? "Sell on AfriSupply" : "Vendre sur AfriSupply", href: "/vendre" },
       { label: t("nav.register2"), href: "/register?type=supplier" },
       { label: t("nav.register3"), href: "/register?type=buyer" },
       { label: t("nav.legal"), href: "/legal" },

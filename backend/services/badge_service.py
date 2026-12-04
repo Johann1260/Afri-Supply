@@ -87,7 +87,7 @@ BADGE_META = {
     "verified":          {"label": "Fournisseur Vérifié",    "label_en": "Verified Supplier",    "icon": "✓",  "color": "#0ea5e9"},
     "docs_verified":     {"label": "Documents Vérifiés",     "label_en": "Docs Verified",         "icon": "📄", "color": "#6366f1"},
     "identity_verified": {"label": "Identité Vérifiée",      "label_en": "Identity Verified",     "icon": "🪪", "color": "#0d9488"},
-    "certified":         {"label": "Certifié AfriSupply",    "label_en": "AfriSupply Certified",  "icon": "🏅", "color": "#dc2626"},
+    "certified":         {"label": "Fournisseur vérifié",    "label_en": "Verified supplier",  "icon": "🏅", "color": "#dc2626"},
     "gold":              {"label": "Gold Supplier",           "label_en": "Gold Supplier",          "icon": "🥇", "color": "#f59e0b"},
     "silver":            {"label": "Silver Supplier",         "label_en": "Silver Supplier",        "icon": "🥈", "color": "#94a3b8"},
     "platinum":          {"label": "Platinum Supplier",       "label_en": "Platinum Supplier",      "icon": "💎", "color": "#8b5cf6"},

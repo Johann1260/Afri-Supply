@@ -24,7 +24,9 @@ const LoginPage = () => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { user, mustChangePassword } = await login(formData);
+      const { user, mustChangePassword, verificationRequired, underReview } = await login(formData);
+      if (verificationRequired) { navigate('/verify-phone'); return; }
+      if (underReview) { navigate('/onboarding/supplier'); return; }
       if (mustChangePassword) {
         setMustChangePwd(true);
         toast.warning(locale === 'fr'
@@ -78,13 +80,14 @@ const LoginPage = () => {
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="email">{t('auth.login.email')}</Label>
+                <Label htmlFor="email">{locale === 'en' ? 'Email or phone' : 'Email ou téléphone'}</Label>
                 <Input
                   id="email"
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="votre@email.com"
+                  placeholder={locale === 'en' ? 'Email or phone number' : 'Email ou numéro de téléphone'}
                   required
                   data-testid="login-email"
                 />

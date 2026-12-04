@@ -13,7 +13,7 @@ const BADGE_LABELS = {
   verified:          { fr: 'Fournisseur Vérifié',   en: 'Verified Supplier',   icon: '',  color: '#0ea5e9' },
   docs_verified:     { fr: 'Documents Vérifiés',    en: 'Docs Verified',        icon: '', color: '#6366f1' },
   identity_verified: { fr: 'Identité Vérifiée',     en: 'Identity Verified',    icon: '', color: '#0d9488' },
-  certified:         { fr: 'Certifié AfriSupply',   en: 'AfriSupply Certified', icon: '', color: '#dc2626' },
+  certified:         { fr: 'Fournisseur vérifié',   en: 'Verified supplier', icon: '', color: '#dc2626' },
   gold:              { fr: 'Gold Supplier',           en: 'Gold Supplier',        icon: '', color: '#f59e0b' },
   silver:            { fr: 'Silver Supplier',         en: 'Silver Supplier',      icon: '', color: '#94a3b8' },
   platinum:          { fr: 'Platinum Supplier',       en: 'Platinum Supplier',    icon: '', color: '#8b5cf6' },
@@ -115,7 +115,7 @@ const SuppliersPage = () => {
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <h1 className="font-heading font-bold text-2xl">{localizeAnon(s.company_name)}</h1>
                   {badges.includes('certified') && (
-                    <SealCheck className="w-6 h-6 text-red-600" weight="fill" title="Certifié AfriSupply" />
+                    <SealCheck className="w-6 h-6 text-red-600" weight="fill" title="Fournisseur vérifié" />
                   )}
                 </div>
                 <p className="text-slate-400 text-xs font-mono">ID: {s.id?.slice(0, 8).toUpperCase()}</p>

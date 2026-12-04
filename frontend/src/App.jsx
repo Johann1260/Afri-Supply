@@ -19,6 +19,8 @@ const LoginPage            = lazy(() => import("./pages/LoginPage"));
 const RegisterPage         = lazy(() => import("./pages/RegisterPage"));
 const ForgotPasswordPage   = lazy(() => import("./pages/ForgotPasswordPage"));
 const VerifyEmailPage      = lazy(() => import("./pages/VerifyEmailPage"));
+const VerifyPhonePage      = lazy(() => import("./pages/VerifyPhonePage"));
+const SellPage             = lazy(() => import("./pages/SellPage"));
 const ResetPasswordPage    = lazy(() => import("./pages/ResetPasswordPage"));
 const SuppliersPage        = lazy(() => import("./pages/SuppliersPage"));
 const StorefrontPage       = lazy(() => import("./pages/StorefrontPage"));
@@ -82,6 +84,8 @@ function App() {
                 <Route path="/forgot-password"        element={<ForgotPasswordPage />} />
                 <Route path="/reset-password"         element={<ResetPasswordPage />} />
                 <Route path="/verify-email"           element={<VerifyEmailPage />} />
+                <Route path="/vendre"                 element={<SellPage />} />
+                <Route path="/sell"                   element={<SellPage />} />
                 <Route path="/blog"                   element={<BlogPage />} />
                 <Route path="/blog/:id"               element={<BlogPage />} />
                 <Route path="/terms"                  element={<LegalPage />} />
@@ -100,6 +104,7 @@ function App() {
                   <Route path="/rfq"                     element={<RFQPage />} />
                   <Route path="/rfq/:rfqId"              element={<RFQDetailPage />} />
                   <Route path="/invoices"                element={<InvoicesPage />} />
+                  <Route path="/verify-phone"            element={<VerifyPhonePage />} />
                 </Route>
 
                 {/* ── Dashboard redirect ─────────────────────────── */}

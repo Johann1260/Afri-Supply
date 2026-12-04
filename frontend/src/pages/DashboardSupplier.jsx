@@ -6,6 +6,8 @@ import {
 } from "@phosphor-icons/react";
 import { Layout } from "../components/layout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import SupplierFinance from "../components/supplier/SupplierFinance";
+import SupplierInvitations from "../components/supplier/SupplierInvitations";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
@@ -26,7 +28,7 @@ import DeliveryRatesCard from "../components/supplier/DeliveryRatesCard";
 
 export default function DashboardSupplier() {
   const { isSupplier } = useAuth();
-  const { t, localizeAnon } = useLocale();
+  const { t, localizeAnon, locale } = useLocale();
   const navigate         = useNavigate();
 
   const [orders, setOrders]   = useState([]);
@@ -178,6 +180,7 @@ export default function DashboardSupplier() {
             <TabsTrigger value="rfqs">{t('dash.supplier.rfqTab')}</TabsTrigger>
             <TabsTrigger value="storefront">{t('dash.supplier.storefrontTab')}</TabsTrigger>
             <TabsTrigger value="delivery">{t('delivery.rates.title')}</TabsTrigger>
+            <TabsTrigger value="finance">{locale === 'en' ? 'Earnings' : 'Mes gains'}</TabsTrigger>
           </TabsList>
 
           {/* Orders */}
@@ -340,6 +343,7 @@ export default function DashboardSupplier() {
 
           {/* RFQs */}
           <TabsContent value="rfqs">
+            <SupplierInvitations />
             <Card>
               {/* FIX CRITIQUE */}
               <CardHeader>
@@ -499,6 +503,10 @@ export default function DashboardSupplier() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="finance">
+            <SupplierFinance />
           </TabsContent>
 
           <TabsContent value="delivery">

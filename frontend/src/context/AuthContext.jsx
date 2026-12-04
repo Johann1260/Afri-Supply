@@ -83,7 +83,8 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(true);
     setAuthReady(true);
     // M4: signal to LoginPage that user must change password before continuing
-    return { user: userData, mustChangePassword: !!must_change_password };
+    return { user: userData, mustChangePassword: !!must_change_password,
+             verificationRequired: !!response.data.verification_required, underReview: !!response.data.under_review };
   };
 
   const register = async (data) => {

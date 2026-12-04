@@ -24,7 +24,7 @@ export default function DashboardRedirect() {
       <div className="min-h-screen flex items-center justify-center p-8 text-center">
         <div>
           <h2 className="font-bold text-xl text-slate-800 mb-2">Compte en cours de vérification</h2>
-          <p className="text-slate-500 max-w-sm">Votre compte est en attente de validation (48h). Vous recevrez un email à l'activation.</p>
+          <p className="text-slate-500 max-w-sm">Votre compte est en attente de validation. Vous recevrez un email à l'activation.</p>
         </div>
       </div>
     );

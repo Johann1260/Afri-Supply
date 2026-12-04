@@ -1,0 +1,107 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Trash } from '@phosphor-icons/react';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Label } from '../ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
+import { categoriesAPI, sourcingAPI } from '../../lib/api';
+import { useTr, apiError } from '../../lib/tr';
+import { toast } from 'sonner';
+
+const emptyLot = () => ({ title: '', quantity: '', unit: 'unité', specifications: '', target_price: '' });
+
+/** Nouvelle demande de devis par lots : ouverte, express (fournisseurs qualifiés invités) ou accompagnée. */
+const LotRFQCreate = ({ open, onClose }) => {
+  const tr = useTr();
+  const navigate = useNavigate();
+  const [cats, setCats] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ title: '', description: '', category_id: '', delivery_location: '', delivery_deadline: '', closes_in_days: 7, mode: 'standard', lots: [emptyLot()] });
+  useEffect(() => { if (open) categoriesAPI.getAll().then((r) => setCats(r.data || [])).catch(() => {}); }, [open]);
+
+  const setLot = (i, k, v) => setF((x) => ({ ...x, lots: x.lots.map((l, j) => (j === i ? { ...l, [k]: v } : l)) }));
+  const valid = f.title.trim().length >= 3 && f.delivery_location.trim().length >= 2 && (f.mode !== 'express' || f.category_id)
+    && f.lots.every((l) => l.title.trim().length >= 2 && parseInt(l.quantity, 10) > 0);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const r = await sourcingAPI.create({
+        title: f.title.trim(), description: f.description.trim(), category_id: f.category_id || null,
+        delivery_location: f.delivery_location.trim(), delivery_deadline: f.delivery_deadline || null,
+        closes_in_days: parseInt(f.closes_in_days, 10) || 7, mode: f.mode,
+        lots: f.lots.map((l) => ({ title: l.title.trim(), quantity: parseInt(l.quantity, 10), unit: l.unit || 'unité',
+          specifications: l.specifications.trim() || null, target_price: l.target_price ? parseFloat(l.target_price) : null })),
+      });
+      toast.success(f.mode === 'express' && r.data.invited
+        ? tr(`${r.data.invited} fournisseurs qualifiés invités`, `${r.data.invited} qualified suppliers invited`)
+        : tr('Demande publiée', 'Request published'));
+      onClose(); navigate(`/rfq/${r.data.id}`);
+    } catch (e) { toast.error(apiError(e, tr('Publication impossible', 'Could not publish'))); }
+    finally { setBusy(false); }
+  };
+
+  const MODES = [
+    ['standard', tr('Ouverte', 'Open'), tr('Tous les fournisseurs de la famille peuvent répondre.', 'All suppliers in the family can answer.')],
+    ['express', tr('Express', 'Express'), tr('5 à 8 fournisseurs les mieux notés sont invités directement.', 'The 5–8 best-rated suppliers are invited directly.')],
+    ['accompanied', tr('Accompagnée', 'Assisted'), tr("Un chargé de sourcing AfriSupply trouve les fournisseurs pour vous (besoins complexes, grosses quantités).", 'An AfriSupply officer finds suppliers for you (complex needs, large volumes).')],
+  ];
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{tr('Demande de devis par lots', 'Multi-lot quote request')}</DialogTitle>
+          <DialogDescription>{tr("Un projet, plusieurs articles : chaque fournisseur chiffre les lots qu'il sait fournir.", 'One project, several items: each supplier prices the lots they can supply.')}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="grid sm:grid-cols-3 gap-2">
+            {MODES.map(([v, t, sub]) => (
+              <button key={v} type="button" onClick={() => setF({ ...f, mode: v })}
+                className={`text-left border rounded-lg p-3 ${f.mode === v ? 'border-accent bg-accent/5' : 'border-slate-200'}`}>
+                <p className="font-medium text-sm">{t}</p><p className="text-xs text-slate-500 mt-1">{sub}</p>
+              </button>
+            ))}
+          </div>
+          <div><Label>{tr('Intitulé du projet', 'Project title')}</Label><Input className="mt-1" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tr('Ex. Construction école Bafoussam', 'e.g. School construction')} /></div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><Label>{tr('Famille de produits', 'Product family')}{f.mode === 'express' ? ' *' : ''}</Label>
+              <select className="mt-1 w-full h-10 border border-slate-200 rounded-md px-2 text-sm" value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>
+                <option value="">{tr('— Toutes —', '— Any —')}</option>
+                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select></div>
+            <div><Label>{tr('Lieu de livraison', 'Delivery place')}</Label><Input className="mt-1" value={f.delivery_location} onChange={(e) => setF({ ...f, delivery_location: e.target.value })} placeholder="Douala, Akwa" /></div>
+            <div><Label>{tr('Livraison souhaitée avant le', 'Deliver by')}</Label><Input type="date" className="mt-1" value={f.delivery_deadline} onChange={(e) => setF({ ...f, delivery_deadline: e.target.value })} /></div>
+            <div><Label>{tr('Réponses acceptées pendant (jours)', 'Open for (days)')}</Label><Input type="number" min="1" max="60" className="mt-1" value={f.closes_in_days} onChange={(e) => setF({ ...f, closes_in_days: e.target.value })} /></div>
+          </div>
+          <div><Label>{tr('Contexte (facultatif)', 'Context (optional)')}</Label><Textarea rows={2} className="mt-1" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
+
+          <div className="space-y-3">
+            <Label>{tr('Lots', 'Lots')}</Label>
+            {f.lots.map((l, i) => (
+              <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
+                <div className="flex gap-2">
+                  <Input value={l.title} onChange={(e) => setLot(i, 'title', e.target.value)} placeholder={tr(`Lot ${i + 1} : ex. Ciment CPJ 42,5`, `Lot ${i + 1}: e.g. Cement`)} />
+                  {f.lots.length > 1 && <Button type="button" variant="ghost" size="icon" onClick={() => setF({ ...f, lots: f.lots.filter((_, j) => j !== i) })}><Trash className="w-4 h-4" /></Button>}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <Input type="number" min="1" value={l.quantity} onChange={(e) => setLot(i, 'quantity', e.target.value)} placeholder={tr('Quantité', 'Qty')} />
+                  <Input value={l.unit} onChange={(e) => setLot(i, 'unit', e.target.value)} placeholder={tr('Unité', 'Unit')} />
+                  <Input type="number" min="0" value={l.target_price} onChange={(e) => setLot(i, 'target_price', e.target.value)} placeholder={tr('Prix cible (option)', 'Target (opt.)')} />
+                </div>
+                <Textarea rows={2} value={l.specifications} onChange={(e) => setLot(i, 'specifications', e.target.value)} placeholder={tr('Spécifications, normes, marque…', 'Specs, standards, brand…')} />
+              </div>
+            ))}
+            {f.lots.length < 50 && <Button type="button" variant="outline" size="sm" onClick={() => setF({ ...f, lots: [...f.lots, emptyLot()] })}><Plus className="w-4 h-4 mr-1" />{tr('Ajouter un lot', 'Add a lot')}</Button>}
+          </div>
+          <p className="text-xs text-slate-400">{tr("N'indiquez pas de téléphone ni d'email : les échanges passent par AfriSupply.", 'Do not include phone or email: exchanges go through AfriSupply.')}</p>
+          <Button className="w-full bg-accent hover:bg-accent-hover" disabled={busy || !valid} onClick={submit}>{tr('Publier la demande', 'Publish request')}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default LotRFQCreate;

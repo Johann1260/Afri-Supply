@@ -18,6 +18,7 @@ import { useLocale } from '../context/LocaleContext';
 import { rfqAPI, quotationsAPI, productsAPI, categoriesAPI } from '../lib/api';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
+import LotRFQCreate from '../components/rfq/LotRFQCreate';
 
 // ── Status meta (labels resolved via t() at render time) ─────────────────────
 const STATUS_KEYS = {
@@ -69,7 +70,7 @@ function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
           <span className="text-xs text-gray-400">{rfq.rfq_number}</span>
           <div className="flex gap-2" onClick={e => e.stopPropagation()}>
             {isSupplier && rfq.status === 'open' && (
-              <Button size="sm" variant="outline" onClick={() => onSubmitQuote(rfq)}>
+              <Button size="sm" variant="outline" onClick={() => (rfq.unit === 'lot' ? onView(rfq.id) : onSubmitQuote(rfq))}>
                 {t('rfq.submitQuote')}
               </Button>
             )}
@@ -358,7 +359,7 @@ function CreateRFQModal({ open, onClose, onSuccess }) {
 export default function RFQPage() {
   const navigate = useNavigate();
   const { user, isBuyer, isSupplier, isAdmin } = useAuth();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   const [rfqs, setRfqs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -368,6 +369,7 @@ export default function RFQPage() {
   const [total, setTotal] = useState(0);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [showLots, setShowLots] = useState(false);
   const [quoteTarget, setQuoteTarget] = useState(null);
 
   const LIMIT = 20;
@@ -415,11 +417,17 @@ export default function RFQPage() {
               {isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
             </p>
           </div>
-          {(isBuyer || isAdmin) && (
-            <Button onClick={() => setShowCreate(true)}>
-              <Plus size={16} className="mr-1" /> {t('rfq.newRequest')}
-            </Button>
+          {isBuyer && (
+            <div className="flex gap-2 flex-wrap">
+              <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
+                <Plus size={16} className="mr-1" /> {locale === 'en' ? 'Multi-lot request / sourcing' : 'Demande par lots / sourcing'}
+              </Button>
+              <Button variant="outline" onClick={() => setShowCreate(true)}>
+                <Plus size={16} className="mr-1" /> {t('rfq.newRequest')}
+              </Button>
+            </div>
           )}
+          <LotRFQCreate open={showLots} onClose={() => setShowLots(false)} />
         </div>
 
         {/* Filters */}

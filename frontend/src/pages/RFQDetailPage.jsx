@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { rfqAPI, quotationsAPI } from '../lib/api';
+import { rfqAPI, quotationsAPI, sourcingAPI } from '../lib/api';
+import LotRFQView from '../components/rfq/LotRFQView';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
 
@@ -207,6 +208,11 @@ export default function RFQDetailPage() {
         quotationsAPI.listByRfq(rfqId),
       ]);
       if (rfqRes.status === 'fulfilled') setRfq(rfqRes.value.data);
+      else {
+        // Demande par lots réservée aux fournisseurs invités : lue par l'API sourcing
+        const det = await sourcingAPI.details(rfqId);
+        setRfq({ ...det.data, unit: 'lot' });
+      }
       if (quotesRes.status === 'fulfilled') {
         const d = quotesRes.value.data;
         setQuotes(Array.isArray(d) ? d : []);
@@ -279,6 +285,7 @@ export default function RFQDetailPage() {
   }
 
   if (!rfq) return null;
+  if (rfq.unit === 'lot') return <LotRFQView rfqId={rfqId} />;
 
   const canCancel = isBuyer && ['open', 'comparing'].includes(rfq.status);
   const isAccepted = rfq.status === 'accepted';

@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { authAPI } from '../lib/api';
 import { toast } from 'sonner';
+import PhoneCodeForm from '../components/auth/PhoneCodeForm';
 
 const CEMAC_COUNTRIES = ["Cameroun"]; // marchés ouverts
 
@@ -63,6 +64,8 @@ const RegisterPage = () => {
     if (!formData.full_name.trim()) e.full_name = t('common.required');
     if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email))
       e.email = t('register.email.invalid');
+    if (formData.phone.replace(/\D/g, '').length < 9)
+      e.phone = locale === 'en' ? 'Phone number required (we send you a code)' : 'Numéro requis (nous vous envoyons un code)';
     if (formData.password.length < 8)
       e.password = t('register.pwd.min');
     if (!/[A-Z]/.test(formData.password))
@@ -270,7 +273,7 @@ const RegisterPage = () => {
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-left space-y-2 mb-8">
               <p className="text-sm font-medium text-slate-700">Prochaines étapes :</p>
               <p className="text-sm text-slate-500">Compte créé avec succès</p>
-              <p className="text-sm text-slate-500">Vérification des documents (48h)</p>
+              <p className="text-sm text-slate-500">Vérification des documents</p>
               <p className="text-sm text-slate-500">Email de confirmation à l'activation</p>
               <p className="text-sm text-slate-500">Accès complet à la plateforme</p>
             </div>
@@ -293,6 +296,10 @@ const RegisterPage = () => {
               <EnvelopeSimple className="w-10 h-10 text-blue-600" weight="fill" />
             </div>
             <h1 className="font-heading font-bold text-2xl mb-3">{t('auth.verify.title')}</h1>
+            <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
+              <PhoneCodeForm phone={formData.phone} onVerified={() => navigate(formData.user_type === 'supplier' ? '/onboarding/supplier' : '/dashboard')} />
+            </div>
+            <p className="text-xs uppercase tracking-wide text-slate-400 mb-3">{locale === 'en' ? 'or by email' : 'ou par email'}</p>
             <p className="text-slate-500 mb-2">{t('auth.verify.sub')}</p>
             <p className="font-semibold text-slate-800 mb-6">{registeredEmail}</p>
 
@@ -431,15 +438,17 @@ const RegisterPage = () => {
                 </div>
 
                 <div className="col-span-2">
-                  <Label htmlFor="phone">{t('auth.register.phone')}</Label>
+                  <Label htmlFor="phone">{t('auth.register.phone')} *</Label>
                   <Input
                     id="phone"
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+237 656 179 221"
+                    placeholder="6XX XXX XXX"
+                    required
                     data-testid="register-phone"
                   />
+                  {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone}</p>}
                 </div>
 
                 <div>
@@ -527,7 +536,7 @@ const RegisterPage = () => {
               {formData.user_type === 'supplier' && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
                   {t('register.supplier.note')}
-                  d'entreprise. Votre compte sera activé sous 48h après vérification.
+                  d'entreprise. Votre compte est activé après vérification.
                 </div>
               )}
 

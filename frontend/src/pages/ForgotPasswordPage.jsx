@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import SmsPasswordReset from '../components/auth/SmsPasswordReset';
 import { useLocale } from '../context/LocaleContext';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -15,6 +16,7 @@ const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [bySms, setBySms] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -81,6 +83,11 @@ const ForgotPasswordPage = () => {
                   passe.
                 </p>
 
+                <div className="grid grid-cols-2 gap-2 mb-5">
+                  <button type="button" onClick={() => setBySms(false)} className={`border rounded-lg py-2 text-sm ${!bySms ? 'border-accent bg-accent/5 font-medium' : 'border-slate-200'}`}>Email</button>
+                  <button type="button" onClick={() => setBySms(true)} className={`border rounded-lg py-2 text-sm ${bySms ? 'border-accent bg-accent/5 font-medium' : 'border-slate-200'}`}>SMS</button>
+                </div>
+                {bySms ? <SmsPasswordReset /> : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <Label htmlFor="email">Email</Label>
@@ -108,6 +115,7 @@ const ForgotPasswordPage = () => {
                     {loading ? t('auth.forgot.loading') : t('auth.forgot.submit')}
                   </Button>
                 </form>
+                )}
 
                 <p className="text-center text-sm text-slate-500 mt-6">
                   <Link
