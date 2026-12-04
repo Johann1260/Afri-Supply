@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 import uuid, re
+from html import escape as html_escape
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -176,6 +177,8 @@ async def _set_status(session: AsyncSession, user_id: str, admin: dict, status: 
 @router.put("/users/{user_id}/approve")
 async def approve_user(user_id: str, u: dict = Depends(require_perm("approve_supplier")),
                        session: AsyncSession = Depends(get_session)):
+    user = await _user_or_404(session, user_id, lock=True)
+    user.kyc_note = None
     user = await _set_status(session, user_id, u, "active", "approve_user")
     await send_email(user.email, "Compte activé — AfriSupply", tpl_approved(user.full_name))
     return {"message": "Approuvé"}
@@ -186,17 +189,49 @@ async def approve_supplier_legacy(user_id: str, u: dict = Depends(require_perm("
                                   session: AsyncSession = Depends(get_session)):
     return await approve_user(user_id, u, session)
 
+class _Reason(BaseModel):
+    reason: str = Field("", max_length=1000)
+
 @router.put("/users/{user_id}/reject")
-async def reject_user(user_id: str, u: dict = Depends(require_perm("approve_supplier")),
+async def reject_user(user_id: str, data: _Reason | None = None, u: dict = Depends(require_perm("approve_supplier")),
                       session: AsyncSession = Depends(get_session)):
+    reason = (data.reason if data else "").strip()
+    user = await _user_or_404(session, user_id, lock=True)
+    user.kyc_note = reason or None
     user = await _set_status(session, user_id, u, "rejected", "reject_user", revoke=True)
-    await send_email(user.email, "Statut de votre dossier — AfriSupply", tpl_rejected(user.full_name))
+    body = tpl_rejected(user.full_name)
+    if reason:
+        body += f"<p><b>Motif :</b> {html_escape(reason)}</p>"
+    await send_email(user.email, "Statut de votre dossier — AfriSupply", body)
     return {"message": "Rejeté"}
+
+@router.put("/users/{user_id}/request-info")
+async def request_kyc_complement(user_id: str, data: _Reason, u: dict = Depends(require_perm("approve_supplier")),
+                                 session: AsyncSession = Depends(get_session)):
+    """Dossier incomplet : le fournisseur voit le motif dans son espace et renvoie les pièces."""
+    reason = data.reason.strip()
+    if len(reason) < 5: raise HTTPException(400, "Précisez ce qui manque")
+    user = await _user_or_404(session, user_id, lock=True)
+    if user.user_type != "supplier": raise HTTPException(400, "Fournisseurs uniquement")
+    user.kyc_note = reason
+    user.account_status = "pending_review"
+    add_notification(session, user.id, "account", "Complément demandé pour votre dossier", reason)
+    await log_action(u["id"], u.get("full_name", "Admin"), "request_kyc_info", f"Complément demandé à {user.email} : {reason}",
+                     "user", user_id, session=session)
+    await session.commit()
+    await invalidate_user_cache(user_id)
+    await send_email(user.email, "Complément demandé — AfriSupply",
+                     f"<p>Bonjour {html_escape(user.full_name)},</p><p>Pour finaliser la vérification de votre dossier, "
+                     f"nous avons besoin de :</p><p><b>{html_escape(reason)}</b></p><p>Connectez-vous pour envoyer les pièces.</p>")
+    if user.phone and user.phone_verified:
+        from services.otp_service import send_sms
+        await send_sms(user.phone, "AfriSupply : un complément est demandé pour votre dossier fournisseur. Connectez-vous pour le voir.")
+    return {"message": "Complément demandé"}
 
 @router.post("/reject-supplier/{user_id}")
 async def reject_supplier_legacy(user_id: str, u: dict = Depends(require_perm("approve_supplier")),
                                  session: AsyncSession = Depends(get_session)):
-    return await reject_user(user_id, u, session)
+    return await reject_user(user_id, None, u, session)
 
 @router.put("/users/{user_id}/suspend")
 async def suspend_user(user_id: str, u: dict = Depends(require_perm("manage_users")),
@@ -238,6 +273,9 @@ async def _product_or_404(session: AsyncSession, product_id: str) -> Product:
 async def approve_product(product_id: str, u: dict = Depends(require_perm("manage_products")),
                           session: AsyncSession = Depends(get_session)):
     p = await _product_or_404(session, product_id)
+    owner = await session.get(User, p.supplier_id)
+    if not owner or owner.account_status != "active":
+        raise HTTPException(409, "Le fournisseur n'est pas encore vérifié : approuvez d'abord son dossier")
     p.is_approved, p.is_available = True, True
     add_notification(session, p.supplier_id, "product", "Produit approuvé", f"« {p.name} » est en ligne.", p.id)
     await session.commit()

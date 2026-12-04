@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import Category, Favorite, Order, OrderItem, Product, ProductView, Review, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
-from dependencies import get_current_user, get_current_user_optional, require_active_supplier
+from dependencies import get_current_user, get_current_user_optional, require_active_supplier, require_onboarding_supplier
 from models.product import ProductOut as ProductResponse
 from services.cache_service import cache_get, cache_set, cache_del_pattern, CACHE_TTL
 from services.pdf_service import generate_product_pdf
@@ -269,7 +269,7 @@ async def create_product(request: Request,
     name: str=Form(...), description: str=Form(""), price: float=Form(..., ge=0),
     unit: str=Form("unité"), min_order_quantity: int=Form(1, ge=1), stock_quantity: int=Form(0, ge=0),
     category_id: str=Form(...), specifications: str=Form("{}"), is_available: bool=Form(True),
-    images: List[UploadFile]=File([]), u: dict=Depends(require_active_supplier),
+    images: List[UploadFile]=File([]), u: dict=Depends(require_onboarding_supplier),
     session: AsyncSession = Depends(get_session)):
     cid = await _check_category(session, category_id)
     image_urls = await _upload_images(images, u["id"], strict=True)

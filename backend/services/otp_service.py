@@ -59,13 +59,18 @@ async def send_otp(user_id: str, purpose: str, channel: str = "email", target: s
         "reset_password": "Réinitialisation mot de passe",
         "login_2fa": "Code de connexion AfriSupply",
         "order_confirm": "Confirmation de commande",
+        "verify_phone": "Code de vérification AfriSupply",
     }
     subject = subject_map.get(purpose, "Code AfriSupply")
     html = f'<div style="font-family:sans-serif;padding:32px"><h2>{subject}</h2><p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#FF6A00">{code}</p><p style="color:#666">Ce code expire dans 10 minutes. Ne le partagez avec personne.</p></div>'
 
     if channel == "email" and target:
         await send_email(target, subject, html)
-    elif channel in ("sms", "whatsapp") and target:
+    elif channel == "sms" and target:
+        sent = await send_sms(target, f"AfriSupply : votre code est {code}. Valable 10 minutes. Ne le partagez avec personne.")
+        if not sent and not settings.is_prod:
+            logger.warning(f"[OTP DEV] {purpose} → {target[:6]}*** : {code}")  # développement uniquement
+    elif channel == "whatsapp" and target:
         await _send_twilio(target, f"AfriSupply — {subject}: {code}", channel)
     else:
         logger.warning(f"[OTP] No target for {channel}/{purpose}")
@@ -136,3 +141,39 @@ async def _send_twilio(to: str, body: str, channel: str):
         logger.info(f"[TWILIO] {channel} sent to {to[:4]}***")
     except Exception as e:
         logger.error(f"[TWILIO ERR] {e}")
+
+def normalize_phone(raw: str | None) -> str | None:
+    """Numéro au format international +237XXXXXXXXX (Cameroun par défaut). None si invalide."""
+    if not raw:
+        return None
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if raw.strip().startswith("00"):
+        digits = digits[2:]
+    if len(digits) == 9 and digits[0] in "26":          # numéro camerounais sans indicatif
+        digits = "237" + digits
+    if not 10 <= len(digits) <= 15:
+        return None
+    return "+" + digits
+
+
+async def send_sms(to: str, body: str) -> bool:
+    """Termii en priorité, sinon Twilio. True si un fournisseur a accepté le message."""
+    if settings.termii_api_key:
+        import httpx
+        try:
+            async with httpx.AsyncClient(base_url=settings.termii_base_url, timeout=15) as c:
+                r = await c.post("/api/sms/send", json={
+                    "to": to.lstrip("+"), "from": settings.termii_sender_id, "sms": body,
+                    "type": "plain", "channel": settings.termii_channel, "api_key": settings.termii_api_key})
+            if r.status_code < 300:
+                logger.info(f"[TERMII] SMS envoyé à {to[:6]}***")
+                return True
+            logger.error(f"[TERMII ERR] {r.status_code} {r.text[:200]}")
+        except Exception as e:  # réseau : ne bloque pas l'inscription, l'utilisateur peut renvoyer
+            logger.error(f"[TERMII ERR] {e.__class__.__name__}")
+        return False
+    if settings.twilio_account_sid:
+        await _send_twilio(to, body, "sms")
+        return True
+    logger.warning("[SMS SKIP] Aucun fournisseur SMS configuré")
+    return False

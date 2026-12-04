@@ -77,6 +77,18 @@ async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional),
     access_token: Optional[str] = Cookie(default=None),
 ):
+    return await _resolve_user(request, credentials, access_token, allow_unverified=False)
+
+async def get_unverified_user(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional),
+    access_token: Optional[str] = Cookie(default=None),
+):
+    """Comme get_current_user, mais accepte un compte qui n'a encore vérifié ni email ni téléphone
+    (réservé aux routes de vérification)."""
+    return await _resolve_user(request, credentials, access_token, allow_unverified=True)
+
+async def _resolve_user(request, credentials, access_token, allow_unverified: bool):
     token = _extract_token(request, credentials, access_token)
     if not token:
         raise HTTPException(status_code=401, detail="Non authentifié")
@@ -91,8 +103,8 @@ async def get_current_user(
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
         status = user.get("account_status", "active")
-        if status == "pending_email":
-            raise HTTPException(status_code=403, detail="Veuillez confirmer votre email")
+        if status == "pending_email" and not allow_unverified:
+            raise HTTPException(status_code=403, detail="Veuillez confirmer votre email ou votre téléphone")
         if status in ("inactive", "suspended", "banned", "rejected", "deleted"):
             raise HTTPException(status_code=403, detail="Compte désactivé")
         # Invalider les tokens émis avant token_invalidated_at (logout, password change)
@@ -159,5 +171,14 @@ async def require_active_supplier(current_user: dict = Depends(get_current_user)
     if current_user.get("user_type") != "supplier":
         raise HTTPException(status_code=403, detail="Fournisseurs uniquement")
     if current_user.get("account_status") != "active":
+        raise HTTPException(status_code=403, detail="Compte fournisseur non approuvé")
+    return current_user
+
+async def require_onboarding_supplier(current_user: dict = Depends(get_current_user)):
+    """Fournisseur actif ou en cours de vérification : prépare son catalogue (non publié avant
+    approbation du compte et des produits)."""
+    if current_user.get("user_type") != "supplier":
+        raise HTTPException(status_code=403, detail="Fournisseurs uniquement")
+    if current_user.get("account_status") not in ("active", "pending_review"):
         raise HTTPException(status_code=403, detail="Compte fournisseur non approuvé")
     return current_user

@@ -7,7 +7,8 @@ from sqlalchemy import Numeric, cast, false, func, literal, select, union_all
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import (BypassAttempt, Order, Product, RFQ, Review, Storefront, SupplierRating, User)
+from db.models import (BypassAttempt, Category, DeliveryRate, Order, Product, RFQ, Review, Storefront,
+                       SupplierRating, User)
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, get_current_user_optional, require_supplier, require_active_supplier
@@ -266,6 +267,14 @@ async def update_supplier_profile(data: dict, u: dict = Depends(require_supplier
         if not re.match(r'^[A-Z0-9\-\/\s]+$', rc, re.IGNORECASE):
             raise HTTPException(400, "Numéro RC invalide")
         allowed["rc_number"] = rc
+    if "vat_registered" in data:
+        allowed["vat_registered"] = bool(data["vat_registered"])
+    if "product_families" in data:
+        ids = [parse_uuid(x) for x in (data["product_families"] or [])][:20]
+        if any(i is None for i in ids): raise HTTPException(400, "Famille inconnue")
+        known = set((await session.execute(select(Category.id).where(Category.id.in_(ids)))).scalars())
+        if len(known) != len(set(ids)): raise HTTPException(400, "Famille inconnue")
+        allowed["product_families"] = list(dict.fromkeys(ids))
     if not allowed:
         raise HTTPException(400, "Aucune donnée valide")
     user = await session.get(User, parse_uuid(u["id"]))
@@ -276,6 +285,29 @@ async def update_supplier_profile(data: dict, u: dict = Depends(require_supplier
         await cache_del(f"supplier:{u['id']}:{lang}")
     await cache_del(f"badges:{u['id']}")
     return {"ok": True}
+
+@router.get("/supplier/onboarding")
+async def supplier_onboarding(u: dict = Depends(require_supplier), session: AsyncSession = Depends(get_session)):
+    """Où en est le fournisseur : les six étapes avant de vendre, et le statut honnête du dossier."""
+    sid = parse_uuid(u["id"])
+    user = await session.get(User, sid)
+    zones = (await session.execute(select(func.count()).select_from(DeliveryRate)
+                                   .where(DeliveryRate.supplier_id == sid))).scalar()
+    products = (await session.execute(select(func.count(Product.id)).where(Product.supplier_id == sid))).scalar()
+    steps = [
+        {"key": "profile", "done": bool(user.company_name and user.city and user.nui and user.rc_number)},
+        {"key": "documents", "done": bool(user.company_documents)},
+        {"key": "families", "done": bool(user.product_families)},
+        {"key": "delivery_zones", "done": zones > 0},
+        {"key": "payout", "done": bool(user.payout_details)},
+        {"key": "first_product", "done": products > 0},
+    ]
+    return {"steps": steps, "completed": sum(s["done"] for s in steps), "total": len(steps),
+            "account_status": user.account_status, "kyc_note": user.kyc_note,
+            "documents_submitted_at": user.documents_submitted_at.isoformat() if user.documents_submitted_at else None,
+            "phone_verified": user.phone_verified, "vat_registered": user.vat_registered,
+            "nui": user.nui, "rc_number": user.rc_number,
+            "product_families": [str(x) for x in user.product_families or []]}
 
 # ── Badges ───────────────────────────────────────────────────────────────────
 @router.get("/suppliers/{supplier_id}/badges")

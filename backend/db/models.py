@@ -70,6 +70,12 @@ class User(Base):
     rc_number: Mapped[Optional[str]]            # migration 0002
     payout_details: Mapped[Optional[dict[str, Any]]]  # migration 0005 : où verser le fournisseur
     vat_registered: Mapped[bool] = mapped_column(server_default=text("false"))  # migration 0005
+    phone_verified: Mapped[bool] = mapped_column(server_default=text("false"))  # migration 0007
+    failed_logins: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    locked_until: Mapped[Optional[datetime]]
+    kyc_note: Mapped[Optional[str]]
+    product_families: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)),
+                                                               server_default=text("'{}'::uuid[]"))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
     deleted_at: Mapped[Optional[datetime]]

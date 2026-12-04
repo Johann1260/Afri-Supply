@@ -12,10 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from db.models import User
 from db.serialize import parse_uuid
 from db.session import get_session
-from dependencies import get_current_user, invalidate_user_cache, user_to_dict
+from dependencies import get_current_user, get_unverified_user, invalidate_user_cache, user_to_dict
 from services.auth_service import verify_password, hash_password, create_access_token, create_refresh_token
 from services.email_service import send_email, tpl_verify, tpl_reset, tpl_docs_received, tpl_admin_docs
-from models.user import UserCreate, UserLogin, PasswordChange, UserUpdate, UserOut, TokenOut
+from models.user import (UserCreate, UserLogin, PasswordChange, UserUpdate, UserOut, TokenOut, PhoneCode,
+                         PhoneResetConfirm, PhoneResetRequest)
+from services.otp_service import normalize_phone, send_otp, verify_otp
 from models.common import EmailRequest, ResetPasswordRequest
 from config import get_settings
 from services.storage_service import StorageError, upload_document as _upload_document
@@ -49,7 +51,9 @@ def _user_response(u) -> UserOut:
         country=u.get("country"), city=u.get("city"),
         user_type=u["user_type"], created_at=u["created_at"],
         account_status=u.get("account_status","active"),
-        email_verified=u.get("email_verified", True)
+        email_verified=u.get("email_verified", True),
+        phone_verified=u.get("phone_verified", False),
+        kyc_note=u.get("kyc_note"),
     )
 
 def _now() -> datetime:
@@ -64,6 +68,14 @@ def _token_response(user: User, extra: dict | None = None) -> JSONResponse:
     _set_auth_cookies(resp, access, refresh, settings.is_prod)
     return resp
 
+MAX_LOGIN_FAILURES = 5
+LOCK_DURATION = timedelta(minutes=15)
+
+async def _user_by_phone(session: AsyncSession, phone: str) -> User | None:
+    """Seul un numéro vérifié identifie un compte (connexion, réinitialisation, unicité)."""
+    return (await session.execute(select(User).where(User.phone == phone, User.phone_verified.is_(True),
+                                                     User.deleted_at.is_(None)))).scalars().first()
+
 async def _user_by_email(session: AsyncSession, email: str) -> User | None:
     # email est en citext : la comparaison ignore la casse
     return (await session.execute(select(User).where(User.email == email.strip()))).scalar_one_or_none()
@@ -73,6 +85,11 @@ async def _user_by_email(session: AsyncSession, email: str) -> User | None:
 async def register(request: Request, data: UserCreate, session: AsyncSession = Depends(get_session)):
     if await _user_by_email(session, data.email):
         raise HTTPException(400, "Email déjà utilisé")
+    phone = normalize_phone(data.phone)
+    if not phone:
+        raise HTTPException(400, "Numéro de téléphone invalide (ex. +237 6XX XX XX XX)")
+    if await _user_by_phone(session, phone):
+        raise HTTPException(400, "Numéro déjà utilisé par un autre compte")
     uid = uuid.uuid4()
     token = secrets.token_urlsafe(32)
     user = User(
@@ -80,7 +97,7 @@ async def register(request: Request, data: UserCreate, session: AsyncSession = D
         anonymous_id=f"Partenaire-{hashlib.sha256(str(uid).encode()).hexdigest()[:6].upper()}",
         full_name=sanitize(data.full_name),
         company_name=sanitize(data.company_name) if data.company_name else None,
-        phone=data.phone, country=data.country, city=data.city,
+        phone=phone, country=data.country, city=data.city,
         user_type=data.user_type,
         password_hash=hash_password(data.password),
         email_verification_token=token,
@@ -96,19 +113,39 @@ async def register(request: Request, data: UserCreate, session: AsyncSession = D
         raise HTTPException(400, "Email déjà utilisé")
     link = f"{settings.frontend_url}/verify-email?token={token}"
     await send_email(data.email, "Confirmez votre email AfriSupply", tpl_verify(data.full_name, link))
-    return _token_response(user)
+    # Code SMS : le compte s'active dès que le téléphone OU l'email est confirmé
+    await send_otp(str(uid), "verify_phone", "sms", phone)
+    return _token_response(user, {"phone_verification_sent": True})
 
 @router.post("/login", response_model=TokenOut)
 @limiter.limit("10/minute")
 async def login(request: Request, creds: UserLogin, session: AsyncSession = Depends(get_session)):
-    user = await _user_by_email(session, creds.email)
+    ident = creds.email.strip()
+    if "@" in ident:
+        user = await _user_by_email(session, ident)
+    else:
+        phone = normalize_phone(ident)
+        user = await _user_by_phone(session, phone) if phone else None
+    if user and user.locked_until and user.locked_until > _now():
+        minutes = max(1, int((user.locked_until - _now()).total_seconds() // 60) + 1)
+        raise HTTPException(429, f"Trop d'essais. Réessayez dans {minutes} minute(s) ou réinitialisez votre mot de passe.")
     if not user or not verify_password(creds.password, user.password_hash or ""):
-        raise HTTPException(401, "Email ou mot de passe invalide")
+        if user:
+            user.failed_logins = (user.failed_logins or 0) + 1
+            if user.failed_logins >= MAX_LOGIN_FAILURES:
+                user.locked_until, user.failed_logins = _now() + LOCK_DURATION, 0
+            await session.commit()
+        raise HTTPException(401, "Identifiant ou mot de passe invalide")
+    if user.failed_logins or user.locked_until:
+        user.failed_logins, user.locked_until = 0, None
+        await session.commit()
     status = user.account_status
     if status == "pending_email":
-        raise HTTPException(403, "Veuillez confirmer votre email.")
+        # Pas bloquant : l'interface propose de saisir le code SMS (ou de renvoyer l'email)
+        return _token_response(user, {"verification_required": True})
     if user.user_type == "supplier" and status == "pending_review":
-        raise HTTPException(403, "Compte en cours de vérification (48h).")
+        # Connexion permise : le fournisseur complète son dossier ; il ne vend qu'une fois approuvé
+        return _token_response(user, {"under_review": True})
     if status in ("inactive", "suspended", "banned", "rejected", "deleted"):
         raise HTTPException(403, "Compte désactivé.")
     return _token_response(user, {"must_change_password": True} if user.must_change_password else None)
@@ -181,10 +218,22 @@ async def update_me(data: UserUpdate, u: dict = Depends(get_current_user),
     update = {k: sanitize(str(v)) for k, v in data.model_dump(exclude_none=True).items()}
     if not update: raise HTTPException(400, "Aucun champ valide")
     user = await _get_user_row(session, u)
+    new_phone = None
+    if "phone" in update:
+        new_phone = normalize_phone(update["phone"])
+        if not new_phone: raise HTTPException(400, "Numéro de téléphone invalide")
+        if new_phone == user.phone:
+            update.pop("phone")
+            new_phone = None
+        else:
+            update["phone"] = new_phone
+            user.phone_verified = False  # nouveau numéro : à vérifier par SMS
     for k, v in update.items():
         setattr(user, k, v)
     await session.commit()
     await invalidate_user_cache(u["id"])
+    if new_phone:
+        await send_otp(u["id"], "verify_phone", "sms", new_phone)
     return _user_response(user)
 
 @router.put("/password")
@@ -279,6 +328,7 @@ async def upload_documents(request: Request, user_id: str, documents: List[Uploa
     user = await _get_user_row(session, u)
     user.company_documents = paths
     user.account_status = "pending_review"
+    user.kyc_note = None  # complément fourni : le dossier repart en vérification
     user.documents_submitted_at = _now()
     await session.commit()
     await invalidate_user_cache(user_id)
@@ -286,9 +336,59 @@ async def upload_documents(request: Request, user_id: str, documents: List[Uploa
     await send_email(settings.admin_email, f"Nouveau fournisseur — {user.company_name or 'N/A'}", tpl_admin_docs(user.company_name or "N/A", user.email, len(paths)))
     return {"message": "Documents soumis", "count": len(paths)}
 
+# ── Téléphone : vérification et réinitialisation par SMS ─────────────────────
+@router.post("/phone/send")
+@limiter.limit("3/minute")
+async def send_phone_code(request: Request, u: dict = Depends(get_unverified_user)):
+    if not u.get("phone"):
+        raise HTTPException(400, "Aucun numéro sur le compte")
+    if u.get("phone_verified"):
+        return {"message": "Numéro déjà vérifié"}
+    result = await send_otp(u["id"], "verify_phone", "sms", u["phone"])
+    return {"message": "Code envoyé par SMS", "expires_in": result["expires_in"], "sent": result["sent"]}
+
+@router.post("/phone/verify")
+@limiter.limit("10/minute")
+async def verify_phone(request: Request, data: PhoneCode, u: dict = Depends(get_unverified_user),
+                       session: AsyncSession = Depends(get_session)):
+    if not await verify_otp(u["id"], "verify_phone", data.code):
+        raise HTTPException(400, "Code incorrect ou expiré")
+    user = await session.get(User, parse_uuid(u["id"]))
+    user.phone_verified = True
+    if user.account_status == "pending_email":
+        user.account_status = "pending_review" if user.user_type == "supplier" else "active"
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(409, "Ce numéro est déjà vérifié sur un autre compte")
+    await invalidate_user_cache(u["id"])
+    return {"message": "Téléphone vérifié", "account_status": user.account_status}
+
+@router.post("/forgot-password-sms")
+@limiter.limit("3/minute")
+async def forgot_password_sms(request: Request, data: PhoneResetRequest, session: AsyncSession = Depends(get_session)):
+    phone = normalize_phone(data.phone)
+    user = await _user_by_phone(session, phone) if phone else None
+    if user:
+        await send_otp(str(user.id), "reset_password", "sms", phone)
+    return {"message": "Si ce numéro est associé à un compte, un code a été envoyé."}
+
+@router.post("/reset-password-sms")
+@limiter.limit("5/minute")
+async def reset_password_sms(request: Request, data: PhoneResetConfirm, session: AsyncSession = Depends(get_session)):
+    phone = normalize_phone(data.phone)
+    user = await _user_by_phone(session, phone) if phone else None
+    if not user or not await verify_otp(str(user.id), "reset_password", data.code):
+        raise HTTPException(400, "Code incorrect ou expiré")
+    user.password_hash = hash_password(data.password)
+    user.must_change_password = False
+    user.failed_logins, user.locked_until = 0, None
+    await _invalidate_tokens(session, user)
+    return {"message": "Mot de passe réinitialisé"}
+
 # ── Secure Email Change ─────────────────────────────────────────────────────
 from models.otp import EmailChangeRequest
-from services.otp_service import send_otp, verify_otp
 
 @router.post("/change-email/initiate")
 @limiter.limit("3/minute")

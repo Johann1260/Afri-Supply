@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     twilio_phone_number: str = ""
     twilio_whatsapp_number: str = ""
 
+    # Termii (SMS des codes de vérification). Sans clé : Twilio si configuré, sinon le code
+    # n'est envoyé nulle part (il est écrit dans le journal en développement seulement).
+    termii_api_key: str = ""
+    termii_sender_id: str = "AfriSupply"     # identifiant d'expéditeur approuvé par Termii
+    termii_base_url: str = "https://api.ng.termii.com"
+    termii_channel: str = "generic"         # « dnd » : canal transactionnel (selon le pays)
+
     # Notch Pay (Mobile Money MTN / Orange confirmé automatiquement). Sans clé : confirmation
     # manuelle du Mobile Money par un admin.
     notchpay_public_key: str = ""
