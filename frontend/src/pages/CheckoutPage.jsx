@@ -7,6 +7,7 @@ import {
   XCircle,
   Spinner,
   DeviceMobile,
+  Bank,
   MapPin
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
@@ -31,7 +32,8 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { paymentAPI, mobileMoneyAPI, deliveryAPI } from '../lib/api';
+import { paymentAPI, mobileMoneyAPI, deliveryAPI, checkoutAPI, ordersAPI } from '../lib/api';
+import { useTr, apiError } from '../lib/tr';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 
@@ -44,6 +46,7 @@ const CheckoutPage = () => {
   const { cart, refreshCart } = useCart();
   const { user, isAuthenticated } = useAuth();
   const { t } = useLocale();
+  const tr = useTr();
   const [loading, setLoading] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState(null);
   const [orderIds, setOrderIds] = useState([]);
@@ -65,11 +68,28 @@ const CheckoutPage = () => {
     shipping_address: '',
     shipping_city: user?.city || '',
     shipping_country: user?.country || '',
-    payment_method: 'stripe',
+    payment_method: '',
     notes: '',
   });
 
   const sessionId = searchParams.get('session_id');
+  // Paiement d'une commande issue d'un devis (?order=…) au lieu du panier
+  const payOrderId = searchParams.get('order');
+  const [payOrder, setPayOrder] = useState(null);
+  useEffect(() => {
+    if (!payOrderId) return;
+    ordersAPI.getById(payOrderId).then((r) => {
+      setPayOrder(r.data);
+      setFormData((f) => ({ ...f, shipping_city: f.shipping_city || r.data.shipping_city || '',
+        shipping_address: f.shipping_address || r.data.shipping_address || '' }));
+    }).catch(() => { toast.error(tr('Commande introuvable', 'Order not found')); navigate('/dashboard'); });
+  }, [payOrderId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Moyens de paiement réellement disponibles (configurés côté serveur)
+  const [methods, setMethods] = useState(null);
+  useEffect(() => { checkoutAPI.methods().then((r) => setMethods(r.data)).catch(() => setMethods({ mobile_money_manual: true })); }, []);
+  const [npTx, setNpTx] = useState(null);          // paiement Notch Pay en attente
+  const [bankTx, setBankTx] = useState(null);      // virement en attente
 
   // Livraison chiffrée avant le paiement : le serveur calcule le montant exact pour la ville.
   const [cities, setCities] = useState([]);
@@ -81,7 +101,7 @@ const CheckoutPage = () => {
   const cartKey = cart.items.map((i) => `${i.product_id}:${i.quantity}`).join(',');
   useEffect(() => {
     const city = formData.shipping_city.trim();
-    if (!city || !isAuthenticated) { setQuote(null); return undefined; }
+    if (!city || !isAuthenticated || payOrderId) { setQuote(null); return undefined; }
     setQuoting(true);
     const timer = setTimeout(() => {
       paymentAPI.getQuote(city)
@@ -91,7 +111,7 @@ const CheckoutPage = () => {
     }, 350);
     return () => clearTimeout(timer);
   }, [formData.shipping_city, cartKey, isAuthenticated]);
-  const undeliverable = quote && !quote.deliverable;
+  const undeliverable = !payOrderId && quote && !quote.deliverable;
 
   useEffect(() => {
     if (sessionId) {
@@ -148,12 +168,63 @@ const CheckoutPage = () => {
   }, [isAuthenticated, navigate]);
 
   useEffect(() => {
-    if (cart.items.length === 0 && !sessionId && paymentStatus === null) {
+    if (cart.items.length === 0 && !sessionId && !payOrderId && paymentStatus === null) {
       navigate('/cart');
     }
-  }, [cart.items.length, sessionId, paymentStatus, navigate]);
+  }, [cart.items.length, sessionId, payOrderId, paymentStatus, navigate]);
 
-  const total = quote?.deliverable ? quote.total : cart.total;
+  const total = payOrder ? payOrder.total : (quote?.deliverable ? quote.total : cart.total);
+  const available = methods ? [
+    methods.notchpay && 'notchpay',
+    !methods.notchpay && methods.mobile_money_manual && 'mobile_money',
+    methods.bank_transfer && total >= (methods.bank_transfer_min_xaf || 0) && 'bank_transfer',
+    methods.card && 'stripe',
+  ].filter(Boolean) : [];
+  useEffect(() => {
+    if (available.length && !available.includes(formData.payment_method)) {
+      setFormData((f) => ({ ...f, payment_method: available[0] }));
+    }
+  }, [available.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Notch Pay : on interroge le serveur jusqu'à la confirmation de l'opérateur (≈ 3 min max)
+  const pollNotchPay = (txId, attempt = 0) => {
+    _pollTimerRef.current = setTimeout(async () => {
+      try {
+        const r = await checkoutAPI.notchpayStatus(txId);
+        if (r.data.order_ids?.length) {
+          setOrderIds(r.data.order_ids); setNpTx(null); setMobileMoneyDialogOpen(false);
+          setPaymentStatus('success'); refreshCart(); return;
+        }
+        if (['failed', 'expired', 'cancelled'].includes(r.data.status)) {
+          setNpTx((x) => x && { ...x, failed: true }); return;
+        }
+      } catch { /* réseau instable : on réessaie */ }
+      if (attempt < 45) pollNotchPay(txId, attempt + 1);
+      else setNpTx((x) => x && { ...x, timeout: true });
+    }, 4000);
+  };
+  const paymentBase = () => ({
+    shipping_address: formData.shipping_address, shipping_city: formData.shipping_city,
+    shipping_country: formData.shipping_country, notes: formData.notes,
+    ...(payOrderId ? { order_id: payOrderId } : {}),
+  });
+  const handleNotchPay = async () => {
+    setLoading(true);
+    try {
+      const phone = mobileMoneyData.phone_number.replace(/[\s-]/g, '');
+      const normalized = phone.startsWith('+') ? phone : (phone.startsWith('237') ? `+${phone}` : `+237${phone}`);
+      const r = await checkoutAPI.notchpay({ ...paymentBase(), phone_number: normalized,
+        network: mobileMoneyData.network === 'Orange' ? 'Orange' : 'MTN' });
+      setNpTx(r.data); pollNotchPay(r.data.transaction_id);
+    } catch (e) { toast.error(apiError(e, t('checkout.momo.error'))); }
+    finally { setLoading(false); }
+  };
+  const handleBankTransfer = async () => {
+    setLoading(true);
+    try { const r = await checkoutAPI.bankTransfer(paymentBase()); setBankTx(r.data); }
+    catch (e) { toast.error(apiError(e, t('checkout.order.error'))); }
+    finally { setLoading(false); }
+  };
 
   // P1 FIX: validation des champs d'adresse avant soumission
   const handleSubmit = async (e) => {
@@ -171,7 +242,7 @@ const CheckoutPage = () => {
       toast.error(t('checkout.err.country'));
       return;
     }
-    if (!quote || undeliverable) {
+    if (!payOrderId && (!quote || undeliverable)) {
       toast.error(undeliverable
         ? t('delivery.unavailable').replace('{products}', quote.undeliverable.join(', '))
         : t('delivery.chooseCity'));
@@ -182,13 +253,11 @@ const CheckoutPage = () => {
 
     try {
       // Orders are now created server-side after payment confirmation (webhook/mobile confirm)
-      const checkoutExtra = {
-        shipping_address: formData.shipping_address,
-        shipping_city: formData.shipping_city,
-        shipping_country: formData.shipping_country,
-        notes: formData.notes,
-      };
-      if (formData.payment_method === 'mobile_money') {
+      const checkoutExtra = paymentBase();
+      if (formData.payment_method === 'bank_transfer') {
+        setLoading(false);
+        await handleBankTransfer();
+      } else if (formData.payment_method === 'mobile_money' || formData.payment_method === 'notchpay') {
         setMobileMoneyDialogOpen(true);
         setLoading(false);
       } else {
@@ -209,13 +278,7 @@ const CheckoutPage = () => {
 
     setLoading(true);
     try {
-      const res = await mobileMoneyAPI.createPayment({
-        ...mobileMoneyData,
-        shipping_address: formData.shipping_address,
-        shipping_city: formData.shipping_city,
-        shipping_country: formData.shipping_country,
-        notes: formData.notes,
-      });
+      const res = await mobileMoneyAPI.createPayment({ ...mobileMoneyData, ...paymentBase() });
       setMobileMoneyTransaction(res.data);
       toast.success(t('common.sent'));
     } catch (error) {
@@ -299,7 +362,8 @@ const CheckoutPage = () => {
     );
   }
 
-  if (cart.items.length === 0 && !sessionId && paymentStatus === null) return null;
+  if (cart.items.length === 0 && !sessionId && !payOrderId && paymentStatus === null) return null;
+  if (payOrderId && !payOrder) return null;
 
   return (
     <Layout>
@@ -380,41 +444,28 @@ const CheckoutPage = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <label className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-colors ${
-                    formData.payment_method === 'stripe' ? 'border-accent bg-accent/5' : 'border-slate-200'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value="stripe"
-                      checked={formData.payment_method === 'stripe'}
-                      onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
-                      className="w-4 h-4 text-accent"
-                    />
-                    <CreditCard className="w-6 h-6 text-slate-600" />
-                    <div>
-                      <p className="font-medium">{t('checkout.card')}</p>
-                      <p className="text-sm text-slate-500">{t('checkout.card.sub')}</p>
-                    </div>
-                  </label>
-
-                  <label className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-colors ${
-                    formData.payment_method === 'mobile_money' ? 'border-accent bg-accent/5' : 'border-slate-200'
-                  }`}>
-                    <input
-                      type="radio"
-                      name="payment_method"
-                      value="mobile_money"
-                      checked={formData.payment_method === 'mobile_money'}
-                      onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
-                      className="w-4 h-4 text-accent"
-                    />
-                    <DeviceMobile className="w-6 h-6 text-slate-600" />
-                    <div>
-                      <p className="font-medium">{t('checkout.mobile')}</p>
-                      <p className="text-sm text-slate-500">{t('checkout.mobile.sub')}</p>
-                    </div>
-                  </label>
+                  {!methods && <Spinner className="w-5 h-5 animate-spin text-slate-400" />}
+                  {available.map((m) => {
+                    const META = {
+                      notchpay: [DeviceMobile, 'MTN Mobile Money / Orange Money', tr('Validez sur votre téléphone, confirmation immédiate', 'Approve on your phone, instant confirmation')],
+                      mobile_money: [DeviceMobile, t('checkout.mobile'), t('checkout.mobile.sub')],
+                      bank_transfer: [Bank, tr('Virement bancaire', 'Bank transfer'), tr(`Stock réservé ${methods.bank_transfer_hold_hours} h, commande validée à réception des fonds`, `Stock held ${methods.bank_transfer_hold_hours}h, order confirmed when funds arrive`)],
+                      stripe: [CreditCard, t('checkout.card'), t('checkout.card.sub')],
+                    };
+                    const [Icon, title, sub] = META[m];
+                    return (
+                      <label key={m} className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-colors ${
+                        formData.payment_method === m ? 'border-accent bg-accent/5' : 'border-slate-200'}`}>
+                        <input type="radio" name="payment_method" value={m} checked={formData.payment_method === m}
+                          onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })} className="w-4 h-4 text-accent" />
+                        <Icon className="w-6 h-6 text-slate-600" />
+                        <div><p className="font-medium">{title}</p><p className="text-sm text-slate-500">{sub}</p></div>
+                      </label>
+                    );
+                  })}
+                  {methods?.bank_transfer && total < methods.bank_transfer_min_xaf && (
+                    <p className="text-xs text-slate-400">{tr(`Virement bancaire possible à partir de ${formatPrice(methods.bank_transfer_min_xaf)}.`, `Bank transfer available from ${formatPrice(methods.bank_transfer_min_xaf)}.`)}</p>
+                  )}
                 </div>
               </div>
 
@@ -434,7 +485,7 @@ const CheckoutPage = () => {
                 type="submit"
                 size="lg"
                 className="w-full bg-accent hover:bg-accent-hover"
-                disabled={loading || quoting || !quote || undeliverable}
+                disabled={loading || !formData.payment_method || (!payOrderId && (quoting || !quote || undeliverable))}
                 data-testid="submit-order"
               >
                 {loading ? t('checkout.processing') : t('checkout.submit')}
@@ -448,7 +499,7 @@ const CheckoutPage = () => {
               <h2 className="font-heading font-bold text-lg mb-4">{t('cart.summary')}</h2>
               
               <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
-                {cart.items.map((item) => (
+                {(payOrder ? payOrder.items : cart.items).map((item) => (
                   <div key={item.product_id} className="flex gap-3">
                     <div className="w-12 h-12 bg-slate-100 rounded overflow-hidden flex-shrink-0">
                       {item.product_image && (
@@ -467,11 +518,13 @@ const CheckoutPage = () => {
               <div className="border-t pt-4 space-y-2">
                 <div className="flex justify-between text-sm text-slate-600">
                   <span>{t('cart.subtotal')}</span>
-                  <span>{formatPrice(quote?.subtotal ?? cart.total)}</span>
+                  <span>{formatPrice(payOrder ? payOrder.subtotal : (quote?.subtotal ?? cart.total))}</span>
                 </div>
                 <div className="flex justify-between text-sm text-slate-600" data-testid="delivery-fee">
                   <span>{t('delivery.fee')}{quote?.city && !undeliverable ? ` (${quote.city})` : ''}</span>
-                  {quoting ? (
+                  {payOrder ? (
+                    <span>{formatPrice(payOrder.delivery_fee)}</span>
+                  ) : quoting ? (
                     <Spinner className="w-4 h-4 animate-spin text-slate-400" />
                   ) : quote?.deliverable ? (
                     <span>{formatPrice(quote.delivery_total)}</span>
@@ -533,7 +586,49 @@ const CheckoutPage = () => {
             </DialogDescription>
           </DialogHeader>
           
-          {!mobileMoneyTransaction ? (
+          {formData.payment_method === 'notchpay' && npTx ? (
+            <div className="space-y-4 pt-4 text-center">
+              {npTx.failed || npTx.timeout ? (
+                <>
+                  <XCircle className="w-12 h-12 mx-auto text-red-500" weight="fill" />
+                  <p className="text-sm text-slate-600">{npTx.failed
+                    ? tr("Le paiement n'a pas abouti (refusé ou expiré). Vous n'avez pas été débité.", 'The payment did not go through. You were not charged.')
+                    : tr("Pas encore de confirmation de l'opérateur. Si vous avez validé, la commande apparaîtra sous peu dans votre tableau de bord.", 'No confirmation yet. If you approved it, the order will appear in your dashboard shortly.')}</p>
+                  <Button className="w-full" onClick={() => setNpTx(null)}>{tr('Réessayer', 'Try again')}</Button>
+                </>
+              ) : (
+                <>
+                  <Spinner className="w-12 h-12 mx-auto text-accent animate-spin" />
+                  <p className="font-semibold">{tr('Validez sur votre téléphone', 'Approve on your phone')}</p>
+                  <p className="text-sm text-slate-600">{npTx.message}</p>
+                  <p className="text-xl font-bold text-primary">{formatPrice(npTx.amount)}</p>
+                  <p className="text-xs text-slate-400">{tr('Cette page se met à jour toute seule.', 'This page updates by itself.')}</p>
+                </>
+              )}
+            </div>
+          ) : formData.payment_method === 'notchpay' ? (
+            <div className="space-y-4 pt-4">
+              <div className="grid grid-cols-2 gap-2">
+                {['MTN', 'Orange'].map((n) => (
+                  <button key={n} type="button" onClick={() => setMobileMoneyData({ ...mobileMoneyData, network: n })}
+                    className={`border rounded-lg p-3 text-sm font-medium ${mobileMoneyData.network === n ? 'border-accent bg-accent/5' : 'border-slate-200'}`}>
+                    {n === 'MTN' ? 'MTN MoMo' : 'Orange Money'}</button>
+                ))}
+              </div>
+              <div>
+                <Label>{t('checkout.momo.phone.label')}</Label>
+                <Input value={mobileMoneyData.phone_number} inputMode="tel" placeholder="6XX XXX XXX"
+                  onChange={(e) => setMobileMoneyData({ ...mobileMoneyData, phone_number: e.target.value })} />
+              </div>
+              <div className="bg-slate-50 rounded-lg p-4">
+                <p className="text-sm text-slate-600">{t('checkout.momo.amount')}</p>
+                <p className="text-2xl font-heading font-bold text-primary">{formatPrice(total)}</p>
+              </div>
+              <Button className="w-full bg-accent hover:bg-accent-hover" onClick={handleNotchPay}
+                disabled={loading || mobileMoneyData.phone_number.replace(/\D/g, '').length < 9}>
+                {loading ? t('checkout.momo.sending') : tr('Recevoir la demande de paiement', 'Send payment request')}</Button>
+            </div>
+          ) : !mobileMoneyTransaction ? (
             <div className="space-y-4 pt-4">
               <div>
                 <Label>{t('checkout.momo.operator')}</Label>
@@ -598,6 +693,32 @@ const CheckoutPage = () => {
               >
                 Compris, retour au tableau de bord
               </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Virement bancaire */}
+      <Dialog open={!!bankTx} onOpenChange={(o) => { if (!o) { setBankTx(null); navigate('/dashboard'); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tr('Instructions de virement', 'Transfer instructions')}</DialogTitle>
+            <DialogDescription>{tr('Le stock est réservé. La commande part chez le fournisseur dès réception des fonds.', 'Stock is reserved. The order goes to the supplier once funds arrive.')}</DialogDescription>
+          </DialogHeader>
+          {bankTx && (
+            <div className="space-y-3 text-sm">
+              <div className="bg-slate-50 rounded-lg p-4 space-y-1">
+                <p><span className="text-slate-500">{tr('Banque', 'Bank')} :</span> {bankTx.bank.name}</p>
+                <p><span className="text-slate-500">{tr('Titulaire', 'Account holder')} :</span> {bankTx.bank.holder}</p>
+                <p><span className="text-slate-500">{tr('Compte', 'Account')} :</span> <span className="font-mono">{bankTx.bank.account_number}</span></p>
+                {bankTx.bank.swift && <p><span className="text-slate-500">SWIFT :</span> {bankTx.bank.swift}</p>}
+              </div>
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <p className="text-amber-800">{tr('Montant exact', 'Exact amount')} : <strong>{formatPrice(bankTx.amount)}</strong></p>
+                <p className="text-amber-800">{tr('Référence à indiquer', 'Reference to use')} : <strong className="font-mono">{bankTx.reference}</strong></p>
+                {bankTx.expires_at && <p className="text-xs text-amber-700 mt-1">{tr('Réservation valable jusqu\'au', 'Reservation valid until')} {new Date(bankTx.expires_at).toLocaleString()}</p>}
+              </div>
+              <Button className="w-full" onClick={() => { setBankTx(null); navigate('/dashboard'); }}>{tr('Compris', 'Got it')}</Button>
             </div>
           )}
         </DialogContent>

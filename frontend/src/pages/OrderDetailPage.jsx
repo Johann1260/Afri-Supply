@@ -2,18 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   CaretLeft, Package, Truck, CheckCircle, Clock, XCircle,
-  CreditCard, MapPin, FileText, Star, Receipt, MapTrifold
+  CreditCard, MapPin, FileText, Receipt, MapTrifold
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
-import { Textarea } from '../components/ui/textarea';
-import { Label } from '../components/ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
-import { ordersAPI, supplierAPI } from '../lib/api';
+import { ordersAPI } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { formatPrice, formatDate, getStatusColor, getStatusLabel, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
+import OrderActions from '../components/orders/OrderActions';
+import { useTr } from '../lib/tr';
 
 const ORDER_STEPS = ['pending','confirmed','processing','quality_check','shipped','in_transit','delivered','completed'];
 
@@ -110,6 +109,7 @@ const TrackingTimeline = ({ events }) => {
 // ── Page principale ────────────────────────────────────────────────────────────
 const OrderDetailPage = () => {
   const { t, localizeAnon } = useLocale();
+  const tr = useTr();
   const { id }   = useParams();
   const navigate  = useNavigate();
   const { user }  = useAuth();
@@ -118,18 +118,7 @@ const OrderDetailPage = () => {
   const [tracking, setTracking] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [ratingOpen, setRatingOpen]     = useState(false);
-  const [supplierRating, setSupplierRating] = useState(0);
-  const [ratingData, setRatingData]     = useState({ communication_rating: 0, quality_rating: 0, delivery_rating: 0, comment: '' });
-  const [ratingLoading, setRatingLoading] = useState(false);
-  const [alreadyRated, setAlreadyRated] = useState(false);
-
-  const [disputeOpen, setDisputeOpen]   = useState(false);
-  const [disputeReason, setDisputeReason] = useState('');
-  const [disputeLoading, setDisputeLoading] = useState(false);
-
-  useEffect(() => {
-    const load = async () => {
+  const load = React.useCallback(async () => {
       try {
         const [orderRes, trackingRes] = await Promise.allSettled([
           ordersAPI.getById(id),
@@ -139,40 +128,9 @@ const OrderDetailPage = () => {
         else { toast.error(t('orders.notFound')); navigate('/dashboard'); }
         if (trackingRes.status === 'fulfilled') setTracking(trackingRes.value.data || []);
       } finally { setLoading(false); }
-    };
-    load();
   }, [id, navigate]);
-
-  const handleSubmitRating = async () => {
-    if (!supplierRating || !ratingData.communication_rating || !ratingData.quality_rating || !ratingData.delivery_rating) {
-      toast.error(t('orders.rate.ratingRequired')); return;
-    }
-    setRatingLoading(true);
-    try {
-      await supplierAPI.rateSupplier(order.supplier_id, {
-        supplier_id: order.supplier_id, order_id: order.id,
-        rating: supplierRating, ...ratingData,
-      });
-      toast.success(t('orders.rate.success'));
-      setAlreadyRated(true); setRatingOpen(false);
-    } catch (err) {
-      toast.error(err.response?.data?.detail || t('orders.rate.error'));
-    } finally { setRatingLoading(false); }
-  };
-
-  const StarRow = ({ label, value, onChange }) => (
-    <div className="flex items-center justify-between">
-      <span className="text-sm text-slate-600 w-36">{label}</span>
-      <div className="flex gap-1">
-        {[1,2,3,4,5].map((s) => (
-          <button key={s} type="button" onClick={() => onChange(s)}>
-            <Star className={`w-6 h-6 ${s <= value ? 'text-yellow-500' : 'text-slate-200'}`}
-              weight={s <= value ? 'fill' : 'regular'} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  useEffect(() => { load(); }, [load]);
+  const reload = load;
 
   if (loading) return (
     <Layout>
@@ -325,13 +283,6 @@ const OrderDetailPage = () => {
               <Link to={`/messages/${order.supplier_id}`} className="text-xs text-accent hover:underline mt-1 block">
                 {t('orders.detail.contact')}
               </Link>
-              {order.status === 'delivered' && isMyOrder && (
-                <Button variant="outline" size="sm" className="mt-3 w-full text-xs"
-                  onClick={() => setRatingOpen(true)} disabled={alreadyRated}>
-                  <Star className="w-3.5 h-3.5 mr-1.5" weight={alreadyRated ? 'fill' : 'regular'} />
-                  {alreadyRated ? t('orders.rate.done') : t('orders.rate.title')}
-                </Button>
-              )}
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5">
@@ -340,235 +291,62 @@ const OrderDetailPage = () => {
                 <h2 className="font-semibold text-sm text-slate-700">{t('orders.detail.payment')}</h2>
               </div>
               <p className="text-sm text-slate-600 capitalize">
-                {order.payment_method === 'stripe' ? t('payment.method.card') : t('payment.method.momo')}
+                {{ stripe: t('payment.method.card'), notchpay: 'Mobile Money', bank_transfer: tr('Virement bancaire', 'Bank transfer'), rfq: tr('Devis', 'Quote') }[order.payment_method] || t('payment.method.momo')}
               </p>
               <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.payment_status)}`}>
                 {order.payment_status === 'paid' ? t('payment.status.paid') : t('payment.status.pending')}
               </span>
             </div>
 
-            {order.payment_status !== 'paid' && !isCancelled && isMyOrder && (
-              <Button className="w-full bg-accent hover:bg-accent-hover" onClick={() => navigate('/checkout')}>
-                {t('orders.detail.retry')}
-              </Button>
-            )}
-
-            {/* Trade Assurance */}
-            {order.payment_status === 'paid' && isMyOrder && !order.trade_assurance && order.status !== 'completed' && order.status !== 'cancelled' && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-5">
-                <div className="flex items-center gap-2 mb-2">
-                  <h2 className="font-semibold text-sm text-blue-800">{t('ta.title')}</h2>
-                </div>
-                <p className="text-xs text-blue-700 mb-3">{t('ta.desc')}</p>
-                <Button size="sm" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs"
-                  onClick={async () => {
-                    try {
-                      const { tradeAssuranceAPI } = await import('../lib/api');
-                      await tradeAssuranceAPI.create({ order_id: order.id });
-                      toast.success(t('ta.activated'));
-                      window.location.reload();
-                    } catch (e) { toast.error(e.response?.data?.detail || t('dispute.error')); }
-                  }}>
-                  Activer la protection
-                </Button>
-              </div>
-            )}
-
             {order.trade_assurance && (
-              <div className={`border rounded-xl p-5 ${order.ta_status === 'held' ? 'bg-blue-50 border-blue-200' : order.ta_status === 'released' ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
-                <div className="flex items-center gap-2 mb-2">
-                  <h2 className="font-semibold text-sm">{t('ta.title')}</h2>
-                </div>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(order.ta_status || 'held')}`}>
-                  {getStatusLabel(order.ta_status || 'held')}
-                </span>
-                {order.ta_status === 'held' && isMyOrder && order.status === 'delivered' && (
-                  <div className="mt-3 space-y-2">
-                    <Button size="sm" className="w-full bg-green-600 hover:bg-green-700 text-white text-xs"
-                      onClick={async () => {
-                        try {
-                          const { tradeAssuranceAPI } = await import('../lib/api');
-                          const taRes = await tradeAssuranceAPI.get(order.id);
-                          await tradeAssuranceAPI.confirmDelivery(taRes.data.id);
-                          toast.success(t('ta.deliveryConfirmed'));
-                          window.location.reload();
-                        } catch (e) { toast.error(e.response?.data?.detail || t('dispute.error')); }
-                      }}>
-                      {t('ta.confirmDelivery')}
-                    </Button>
-                    <Button size="sm" variant="outline" className="w-full text-orange-600 border-orange-300 text-xs"
-                      onClick={() => { setDisputeReason(''); setDisputeOpen(true); }}>
-                      {t('ta.openDispute')}
-                    </Button>
-                  </div>
-                )}
+              <div className={`border rounded-xl p-4 ${order.ta_status === 'held' ? 'bg-blue-50 border-blue-200' : order.ta_status === 'released' ? 'bg-green-50 border-green-200' : 'bg-orange-50 border-orange-200'}`}>
+                <h2 className="font-semibold text-sm">{t('ta.title')}</h2>
+                <p className="text-xs text-slate-600 mt-1">
+                  {order.ta_status === 'held'
+                    ? tr("Le paiement est bloqué chez AfriSupply jusqu'à la réception conforme.", 'Payment is held by AfriSupply until the goods are received.')
+                    : order.ta_status === 'released' ? tr('Paiement versé au fournisseur.', 'Payment released to the supplier.')
+                    : getStatusLabel(order.ta_status)}
+                </p>
               </div>
             )}
 
-            {/* Supplier status actions */}
-            {!isMyOrder && !isCancelled && order.status !== 'completed' && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
-                <h2 className="font-semibold text-sm text-slate-700 mb-3">{t('order.actions.supplier')}</h2>
-                <div className="space-y-2">
-                  {/* Frais de livraison : modifiables seulement sur une commande non payée (devis) ;
-                      une commande payée a déjà réglé la livraison au tarif affiché. */}
-                  {order.payment_status !== 'paid' && order.payment_status !== 'refunded' && (
-                  <div className="mb-3">
-                    <label className="text-xs text-slate-500 block mb-1">{t('order.actions.feeLabel')}</label>
-                    <div className="flex gap-2">
-                      <input type="number" min="0" defaultValue={order.delivery_fee || 0} id={`fee-${order.id}`}
-                        className="flex-1 h-8 px-2 border border-slate-200 rounded text-sm" />
-                      <Button size="sm" variant="outline" className="text-xs h-8" onClick={async () => {
-                        const fee = parseFloat(document.getElementById(`fee-${order.id}`).value) || 0;
-                        try {
-                          await ordersAPI.setDeliveryFee(order.id, fee);
-                          toast.success(t('order.actions.feeUpdated'));
-                          window.location.reload();
-                        } catch (e) { toast.error(e.response?.data?.detail || t('dispute.error')); }
-                      }}>{t('order.actions.setFee')}</Button>
-                    </div>
-                  </div>
-                  )}
-                  {order.status === 'pending' && (
-                    <Button size="sm" className="w-full text-xs" onClick={async () => {
-                      try { await ordersAPI.updateStatus(order.id, 'confirmed'); window.location.reload(); }
-                      catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                    }}>{t('order.actions.confirm')}</Button>
-                  )}
-                  {order.status === 'confirmed' && (
-                    <Button size="sm" className="w-full text-xs" onClick={async () => {
-                      try { await ordersAPI.updateStatus(order.id, 'processing'); window.location.reload(); }
-                      catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                    }}>{t('order.actions.process')}</Button>
-                  )}
-                  {order.status === 'processing' && (
-                    <>
-                      <Button size="sm" className="w-full text-xs" onClick={async () => {
-                        try { await ordersAPI.updateStatus(order.id, 'quality_check'); window.location.reload(); }
-                        catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                      }}>{t('order.actions.qualityCheck')}</Button>
-                      <Button size="sm" variant="outline" className="w-full text-xs" onClick={async () => {
-                        try { await ordersAPI.updateStatus(order.id, 'shipped'); window.location.reload(); }
-                        catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                      }}>{t('order.actions.ship')}</Button>
-                    </>
-                  )}
-                  {order.status === 'quality_check' && (
-                    <Button size="sm" className="w-full text-xs" onClick={async () => {
-                      try { await ordersAPI.updateStatus(order.id, 'shipped'); window.location.reload(); }
-                      catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                    }}>{t('order.actions.ship')}</Button>
-                  )}
-                  {order.status === 'shipped' && (
-                    <Button size="sm" className="w-full text-xs" onClick={async () => {
-                      try { await ordersAPI.updateStatus(order.id, 'in_transit'); window.location.reload(); }
-                      catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                    }}>En transit</Button>
-                  )}
-                  {(order.status === 'shipped' || order.status === 'in_transit') && (
-                    <Button size="sm" variant="outline" className="w-full text-xs" onClick={async () => {
-                      try { await ordersAPI.updateStatus(order.id, 'delivered'); window.location.reload(); }
-                      catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                    }}>{t('order.actions.deliver')}</Button>
-                  )}
-                </div>
+            {(order.carrier || order.tracking_number) && (
+              <div className="bg-white border border-slate-200 rounded-xl p-4 text-sm">
+                <p className="text-slate-500 text-xs">{tr('Transporteur', 'Carrier')}</p>
+                <p className="font-medium">{order.carrier}{order.tracking_number ? ` · ${order.tracking_number}` : ''}</p>
               </div>
             )}
 
-            {/* Buyer: confirm completed */}
-            {isMyOrder && order.status === 'delivered' && !order.trade_assurance && (
-              <Button size="sm" className="w-full bg-green-600 hover:bg-green-700 text-white"
-                onClick={async () => {
-                  try { await ordersAPI.updateStatus(order.id, 'completed'); window.location.reload(); }
-                  catch (e) { toast.error(e.response?.data?.detail || t('common.error')); }
-                }}>
-                {t('ta.confirmDelivery')}
-              </Button>
+            {(order.cancel_reason || order.refunded_amount > 0 || (order.reception_status && order.reception_status !== 'conforming')) && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-1">
+                {order.cancel_reason && <p>{tr("Motif d'annulation", 'Cancellation reason')} : {order.cancel_reason}</p>}
+                {order.refunded_amount > 0 && <p>{tr('Remboursé', 'Refunded')} : <strong>{formatPrice(order.refunded_amount)}</strong></p>}
+                {order.reception_status && order.reception_status !== 'conforming' && (
+                  <p>{tr('Réclamation à la réception', 'Claim at receipt')} : {order.reception_note}</p>)}
+              </div>
+            )}
+
+            <OrderActions order={order} isBuyer={isMyOrder} onChanged={reload} />
+
+            {/* Frais de livraison : seulement sur une commande issue d'un devis et pas encore payée */}
+            {!isMyOrder && order.payment_status === 'pending' && order.status === 'pending' && (
+              <div className="bg-white border border-slate-200 rounded-xl p-4">
+                <label className="text-xs text-slate-500 block mb-1">{t('order.actions.feeLabel')}</label>
+                <div className="flex gap-2">
+                  <input type="number" min="0" defaultValue={order.delivery_fee || 0} id={`fee-${order.id}`}
+                    className="flex-1 h-8 px-2 border border-slate-200 rounded text-sm" />
+                  <Button size="sm" variant="outline" className="text-xs h-8" onClick={async () => {
+                    const fee = parseFloat(document.getElementById(`fee-${order.id}`).value) || 0;
+                    try { await ordersAPI.setDeliveryFee(order.id, fee); toast.success(t('order.actions.feeUpdated')); reload(); }
+                    catch (e) { toast.error(e.response?.data?.detail || t('dispute.error')); }
+                  }}>{t('order.actions.setFee')}</Button>
+                </div>
+              </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Dialog litige Trade Assurance */}
-      <Dialog open={disputeOpen} onOpenChange={setDisputeOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('dispute.title')}</DialogTitle>
-            <DialogDescription>{t('dispute.desc')}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 pt-2">
-            <Label htmlFor="dispute-reason">{t('dispute.reason')}</Label>
-            <Textarea
-              id="dispute-reason"
-              value={disputeReason}
-              onChange={(e) => setDisputeReason(e.target.value)}
-              {...{placeholder: t('dispute.reason.ph')}}
-              rows={4}
-              className="mt-1"
-            />
-            <div className="flex gap-3 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => setDisputeOpen(false)} disabled={disputeLoading}>
-                Annuler
-              </Button>
-              <Button
-                className="flex-1 bg-orange-600 hover:bg-orange-700 text-white"
-                disabled={!disputeReason.trim() || disputeLoading}
-                onClick={async () => {
-                  setDisputeLoading(true);
-                  try {
-                    const { tradeAssuranceAPI } = await import('../lib/api');
-                    const taRes = await tradeAssuranceAPI.get(order.id);
-                    await tradeAssuranceAPI.openDispute(taRes.data.id, { reason: disputeReason, description: disputeReason });
-                    toast.success(t('ta.disputeOpened'));
-                    setDisputeOpen(false);
-                    window.location.reload();
-                  } catch (e) {
-                    toast.error(e.response?.data?.detail || t('dispute.error'));
-                  } finally {
-                    setDisputeLoading(false);
-                  }
-                }}
-              >
-                {disputeLoading ? t('dispute.sending') : t('dispute.confirm')}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog notation fournisseur */}
-      <Dialog open={ratingOpen} onOpenChange={setRatingOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('orders.rate.supplier')} {localizeAnon(order?.supplier_name)}</DialogTitle>
-            <DialogDescription>{t('orders.rate.community')}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 pt-2">
-            <StarRow label={t('rating.global')} value={supplierRating} onChange={setSupplierRating} />
-            <div className="border-t pt-4 space-y-3">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('orders.rate.criteria')}</p>
-              <StarRow label={t('rating.communication')}   value={ratingData.communication_rating} onChange={(v) => setRatingData((p) => ({ ...p, communication_rating: v }))} />
-              <StarRow label={t('rating.quality')} value={ratingData.quality_rating}       onChange={(v) => setRatingData((p) => ({ ...p, quality_rating: v }))} />
-              <StarRow label={t('rating.delivery')}   value={ratingData.delivery_rating}      onChange={(v) => setRatingData((p) => ({ ...p, delivery_rating: v }))} />
-            </div>
-            <div>
-              <Label htmlFor="sup-comment">{t('orders.rate.comment')}</Label>
-              <Textarea id="sup-comment" value={ratingData.comment}
-                onChange={(e) => setRatingData((p) => ({ ...p, comment: e.target.value }))}
-                {...{placeholder: t('orders.rate.comment.ph')}} rows={3} className="mt-1" />
-            </div>
-            <div className="flex gap-3 pt-2">
-              <Button variant="outline" className="flex-1" onClick={() => setRatingOpen(false)} disabled={ratingLoading}>
-                Annuler
-              </Button>
-              <Button className="flex-1 bg-accent hover:bg-accent-hover" onClick={handleSubmitRating}
-                disabled={ratingLoading || !supplierRating || !ratingData.communication_rating || !ratingData.quality_rating || !ratingData.delivery_rating}>
-                {ratingLoading ? t('orders.rate.sending') : t('orders.rate.send')}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </Layout>
   );
 };

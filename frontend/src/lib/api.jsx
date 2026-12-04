@@ -418,3 +418,84 @@ export const refundsAPI = {
   list:     (status = 'pending')   => api.get('/admin/refunds', { params: { status } }),
   complete: (id, reference, method) => api.post(`/admin/refunds/${id}/complete`, { reference, method }),
 };
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CHAÎNE DE COMMANDE, PAIEMENTS, FINANCES, SOURCING (backend phases 1–4)
+// ═══════════════════════════════════════════════════════════════════════════════
+export const orderFlowAPI = {
+  accept:   (id)               => api.post(`/orders/${id}/accept`),
+  cancel:   (id, reason)       => api.post(`/orders/${id}/cancel`, { reason }),
+  stockout: (id, lines)        => api.post(`/orders/${id}/stockout`, { lines }),
+  ship:     (id, data)         => api.post(`/orders/${id}/ship`, data),
+  deliver:  (id, code)         => api.post(`/orders/${id}/deliver`, { code }),
+  receive:  (id, status, note) => api.post(`/orders/${id}/receive`, { status, note }),
+  reorder:  (id)               => api.post(`/orders/${id}/reorder`),
+};
+
+export const checkoutAPI = {
+  methods:        ()     => api.get('/checkout/methods'),
+  notchpay:       (data) => api.post('/checkout/notchpay', data),
+  notchpayStatus: (txId) => api.get(`/checkout/notchpay/${txId}`),
+  bankTransfer:   (data) => api.post('/checkout/bank-transfer', data),
+  momo:           (data) => api.post('/checkout/mobile-money', data),
+};
+
+export const phoneAPI = {
+  send:          ()             => api.post('/auth/phone/send'),
+  verify:        (code)         => api.post('/auth/phone/verify', { code }),
+  forgot:        (phone)        => api.post('/auth/forgot-password-sms', { phone }),
+  reset:         (data)         => api.post('/auth/reset-password-sms', data),
+};
+
+export const reviewsV2API = {
+  create:          (data)       => api.post('/reviews', data),
+  reply:           (id, reply)  => api.post(`/reviews/${id}/reply`, { reply }),
+  supplierSummary: (supplierId) => api.get(`/reviews/suppliers/${supplierId}/summary`),
+  reportProduct:   (productId, data) => api.post(`/products/${productId}/report`, data),
+};
+
+export const financeAPI = {
+  mine:            ()      => api.get('/suppliers/me/finance'),
+  statementUrl:    (month) => `${API_URL}/api/suppliers/me/statement?month=${month}`,
+  statement:       (month) => api.get('/suppliers/me/statement', { params: { month }, responseType: 'blob' }),
+  setPayoutDetails:(data)  => api.put('/suppliers/me/payout-details', data),
+  onboarding:      ()      => api.get('/supplier/onboarding'),
+};
+
+export const adminFinanceAPI = {
+  commission:        ()          => api.get('/admin/finance/commission'),
+  setCommission:     (rate)      => api.put('/admin/finance/commission', { rate }),
+  setCategoryRate:   (id, rate)  => api.put(`/admin/finance/commission/categories/${id}`, { rate }),
+  summary:           ()          => api.get('/admin/finance/summary'),
+  payouts:           ()          => api.get('/admin/payouts'),
+  batches:           ()          => api.get('/admin/payout-batches'),
+  createBatch:       (ids)       => api.post('/admin/payout-batches', { payout_ids: ids }),
+  approveBatch:      (id)        => api.post(`/admin/payout-batches/${id}/approve`),
+  markBatchPaid:     (id, reference) => api.post(`/admin/payout-batches/${id}/paid`, { reference }),
+  cancelBatch:       (id)        => api.post(`/admin/payout-batches/${id}/cancel`),
+  pendingTransfers:  ()          => api.get('/admin/payment-transactions/pending-transfers'),
+  confirmTransfer:   (id, reference) => api.post(`/checkout/bank-transfer/${id}/confirm`, { reference }),
+  cancelOrder:       (id, reason) => api.post(`/admin/orders/${id}/cancel`, { reason }),
+  rejectUser:        (id, reason) => api.put(`/admin/users/${id}/reject`, { reason }),
+  requestInfo:       (id, reason) => api.put(`/admin/users/${id}/request-info`, { reason }),
+  rejectProduct:     (id, reason) => api.put(`/admin/products/${id}/reject`, { reason }),
+  hideProduct:       (id, reason) => api.put(`/admin/products/${id}/hide`, { reason }),
+  productReports:    (status = 'open') => api.get('/admin/product-reports', { params: { status } }),
+  dismissReport:     (id)        => api.put(`/admin/product-reports/${id}/dismiss`),
+};
+
+export const sourcingAPI = {
+  create:        (data)          => api.post('/rfq/lots', data),
+  details:       (id)            => api.get(`/rfq/${id}/details`),
+  invitedMine:   ()              => api.get('/rfq/invited/mine'),
+  decline:       (id)            => api.post(`/rfq/${id}/decline`),
+  ask:           (id, text)      => api.post(`/rfq/${id}/questions`, { text }),
+  answer:        (qid, text)     => api.post(`/rfq/questions/${qid}/answer`, { text }),
+  quote:         (id, data)      => api.post(`/rfq/${id}/lot-quote`, data),
+  comparison:    (id, params)    => api.get(`/rfq/${id}/comparison`, { params }),
+  comparisonPdf: (id)            => api.get(`/rfq/${id}/comparison.pdf`, { responseType: 'blob' }),
+  award:         (id, awards)    => api.post(`/rfq/${id}/award`, { awards }),
+  adminList:     (params)        => api.get('/admin/sourcing', { params }),
+  adminCandidates:(id)           => api.get(`/admin/sourcing/${id}/candidates`),
+  adminUpdate:   (id, data)      => api.put(`/admin/sourcing/${id}`, data),
+};

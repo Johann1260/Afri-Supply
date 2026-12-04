@@ -11,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Skeleton } from "../components/ui/skeleton";
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "../components/ui/pagination";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../components/ui/alert-dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 // FIX : imports groupés, plus de const entre imports
 import { ordersAPI, productsAPI, supplierAPI, rfqAPI, storefrontAPI, badgesAPI } from "../lib/api";
 import { formatPrice, formatDate, getStatusColor, getStatusLabel, getImageUrl } from "../lib/utils";
@@ -24,14 +23,6 @@ import { Label } from "../components/ui/label";
 import ProductApprovalBadge from "../components/products/ProductApprovalBadge";
 import DeliveryRatesCard from "../components/supplier/DeliveryRatesCard";
 
-const SUPPLIER_STATUSES = [
-  { value: "pending",    label: "En attente"    },
-  { value: "confirmed",  label: "Confirmée"     },
-  { value: "processing", label: "En traitement" },
-  { value: "shipped",    label: "Expédiée"      },
-  { value: "delivered",  label: "Livrée"        },
-  { value: "cancelled",  label: "Annulée"       },
-];
 
 export default function DashboardSupplier() {
   const { isSupplier } = useAuth();
@@ -46,7 +37,6 @@ export default function DashboardSupplier() {
   const [error, setError]     = useState(null);
   const [deleteTarget, setDeleteTarget]   = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  const [updatingStatus, setUpdatingStatus] = useState({});
   const [currentPage, setCurrentPage]     = useState(1);
   const [storefront, setStorefront]       = useState({});
   const [badges, setBadges]               = useState([]);
@@ -94,16 +84,6 @@ export default function DashboardSupplier() {
       setProducts((p) => p.filter((x) => x.id !== deleteTarget));
     } catch { toast.error(t('dash.supplier.deleteError')); }
     finally { setDeleteLoading(false); setDeleteTarget(null); }
-  };
-
-  const handleUpdateStatus = async (orderId, newStatus) => {
-    setUpdatingStatus((p) => ({ ...p, [orderId]: true }));
-    try {
-      await ordersAPI.updateStatus(orderId, newStatus);
-      setOrders((p) => p.map((o) => o.id === orderId ? { ...o, status: newStatus } : o));
-      toast.success(`Statut : ${getStatusLabel(newStatus)}`);
-    } catch { toast.error(t('dash.supplier.updateError')); }
-    finally { setUpdatingStatus((p) => ({ ...p, [orderId]: false })); }
   };
 
   const totalPages = Math.max(1, Math.ceil(products.length / itemsPerPage));
@@ -237,21 +217,13 @@ export default function DashboardSupplier() {
                             <td className="px-4 py-4 text-sm">{localizeAnon(order.buyer_name)}</td>
                             <td className="px-4 py-4 font-medium">{formatPrice(order.total)}</td>
                             <td className="px-4 py-4">
-                              <Select
-                                value={order.status}
-                                onValueChange={(val) => handleUpdateStatus(order.id, val)}
-                                disabled={updatingStatus[order.id] || order.status === "delivered" || order.status === "cancelled"}
-                              >
-                                <SelectTrigger className={`w-40 h-8 text-xs ${getStatusColor(order.status)}`}>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {SUPPLIER_STATUSES.map((s) => (
-                                    <SelectItem key={s.value} value={s.value} className="text-xs">{s.label}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              {updatingStatus[order.id] && <p className="text-xs text-slate-400 mt-1">{t('dash.supplier.updating')}</p>}
+                              <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(order.status)}`}>{getStatusLabel(order.status)}</span>
+                              {(order.actions || []).some((x) => ['accept', 'ship', 'deliver'].includes(x)) && (
+                                <Link to={`/orders/${order.id}`} className="block text-xs text-accent font-medium mt-1 hover:underline">
+                                  {{ accept: 'À accepter', ship: 'À expédier', deliver: 'À livrer' }[['accept', 'ship', 'deliver'].find((x) => order.actions.includes(x))]} →
+                                </Link>
+                              )}
+                              {order.is_late && <p className="text-xs text-orange-600 mt-1">En retard</p>}
                             </td>
                             <td className="px-4 py-4">
                               <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(order.payment_status)}`}>
