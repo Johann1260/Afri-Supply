@@ -121,6 +121,10 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
 
         {s.account_status === 'pending_review' && (
           <div className="flex gap-2 flex-shrink-0 pt-1">
+            <button onClick={() => onReject(s.id, 'info')} disabled={loadingId === s.id}
+              className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
+              Demander des infos
+            </button>
             <button onClick={() => onReject(s.id)} disabled={loadingId === s.id}
               className="flex items-center gap-1.5 px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
               <XCircle className="w-4 h-4" />{t('admin.reject')}

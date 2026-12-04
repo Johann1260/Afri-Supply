@@ -20,6 +20,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { formatPrice, formatDate, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
+import { PriceBlock, ReportProduct, ReviewExtras, unitPriceFor } from '../components/products/ProductPricing';
 
 const ProductDetailPage = () => {
   const { id } = useParams();
@@ -310,12 +311,7 @@ const ProductDetailPage = () => {
             </>)}
 
             {/* Price */}
-            <div className="mb-6">
-              <p className="font-heading font-bold text-3xl text-primary">{formatPrice(product.price)}</p>
-              <p className="text-slate-500 mt-1">
-                {t('products.price')} / {product.unit} • {t('products.minOrder')} {product.min_order_quantity} {product.unit}s
-              </p>
-            </div>
+            <PriceBlock product={product} quantity={quantity} t={t} />
 
             {/* Stock */}
             <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium mb-6 ${
@@ -336,7 +332,7 @@ const ProductDetailPage = () => {
                 <button onClick={() => setQuantity(Math.min(product.stock_quantity, quantity + 1))}
                   className="p-3 hover:bg-slate-50" data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
               </div>
-              <span className="text-slate-500">= {formatPrice(product.price * quantity)}</span>
+              <span className="text-slate-500">= {formatPrice(unitPriceFor(product, quantity) * quantity)}</span>
             </div>
 
             {/* Actions */}
@@ -506,12 +502,14 @@ const ProductDetailPage = () => {
                         ))}
                       </div>
                       {review.comment && <p className="text-slate-600">{review.comment}</p>}
+                      <ReviewExtras review={review} onReplied={(r) => setReviews((rs) => rs.map((x) => (x.id === r.id ? r : x)))} />
                     </div>
                   ))}
                 </div>
               ) : (
                 <p className="text-slate-500">{t('product.reviews.empty')}</p>
               )}
+              <div className="mt-8"><ReportProduct productId={product.id} /></div>
             </TabsContent>
           </Tabs>
         </div>

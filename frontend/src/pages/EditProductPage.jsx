@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ProductExtraFields, { emptyExtras, extrasFromProduct, appendExtras } from '../components/products/ProductExtraFields';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, X } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
@@ -72,6 +73,7 @@ export default function EditProductPage() {
     min_order_quantity: '1', stock_quantity: '0',
     category_id: '', specifications: '{}', is_available: true,
   });
+  const [extras, setExtras] = useState(emptyExtras);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -93,6 +95,7 @@ export default function EditProductPage() {
           is_available: p.is_available !== false,
         });
         setExistingImages(p.images || []);
+        setExtras(extrasFromProduct(p));
         setCategories(catRes.data || []);
       } catch (err) {
         toast.error(t('product.form.notFound'));
@@ -144,6 +147,7 @@ export default function EditProductPage() {
       form.append('specifications', formData.specifications || '{}');
       form.append('is_available', formData.is_available);
       form.append('existing_images', JSON.stringify(existingImages || []));
+      appendExtras(form, extras, { edit: true });
       imageFiles.forEach((file) => form.append('images', file));
       await productsAPI.update(id, form);
       toast.success(t('product.form.updated'));
@@ -243,6 +247,8 @@ export default function EditProductPage() {
                   t={t}
                 />
               </div>
+
+              <ProductExtraFields value={extras} onChange={setExtras} basePrice={formData.price} />
 
               {existingImages.length > 0 && (
                 <div>

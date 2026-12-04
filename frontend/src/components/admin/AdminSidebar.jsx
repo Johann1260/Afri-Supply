@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users, Package, ShoppingCart, ShieldWarning, Buildings, ChartBar,
-  FileText, Newspaper, List, Wallet, SignOut, Bell, ArrowLeft, X,
+  FileText, Newspaper, List, Wallet, SignOut, Bell, ArrowLeft, X, Bank, Scales, MagnifyingGlass, Flag,
 } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 
@@ -12,6 +12,10 @@ const TABS = [
   { id: 'products',   icon: Package,       labelKey: 'admin.tab.products' },
   { id: 'users',      icon: Users,         labelKey: 'admin.tab.users' },
   { id: 'orders',     icon: ShoppingCart,  labelKey: 'admin.tab.orders' },
+  { id: 'finance',    icon: Bank,          label: ['Finances', 'Finance'] },
+  { id: 'disputes',   icon: Scales,        label: ['Litiges', 'Disputes'],  badgeKey: 'disputes' },
+  { id: 'sourcing',   icon: MagnifyingGlass, label: ['Sourcing', 'Sourcing'] },
+  { id: 'reports',    icon: Flag,          label: ['Signalements', 'Reports'] },
   { id: 'momo',       icon: Wallet,        labelKey: 'admin.tab.momo',       badgeKey: 'momo' },
   { id: 'bypass',     icon: ShieldWarning, labelKey: 'admin.tab.bypass' },
   { id: 'escrow',     icon: ShieldWarning, labelKey: 'admin.tab.escrow' },
@@ -21,7 +25,7 @@ const TABS = [
 ];
 
 const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) => {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 py-5 border-b border-white/10 flex items-start justify-between gap-2">
@@ -36,7 +40,7 @@ const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) 
         )}
       </div>
       <nav className="flex-1 py-3 overflow-y-auto">
-        {TABS.map(({ id, icon: Icon, labelKey, badgeKey }) => {
+        {TABS.map(({ id, icon: Icon, labelKey, label, badgeKey }) => {
           const count = badgeKey ? (badges[badgeKey] || 0) : 0;
           return (
             <button
@@ -47,7 +51,7 @@ const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) 
               }`}
             >
               <Icon className="w-4 h-4 flex-shrink-0" weight={active === id ? 'fill' : 'regular'} />
-              <span className="flex-1 text-left">{t(labelKey)}</span>
+              <span className="flex-1 text-left">{label ? (locale === 'en' ? label[1] : label[0]) : t(labelKey)}</span>
               {count > 0 && (
                 <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
                   {count}

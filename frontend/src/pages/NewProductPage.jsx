@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import ProductExtraFields, { emptyExtras, extrasFromProduct, appendExtras } from '../components/products/ProductExtraFields';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, X } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
@@ -98,6 +99,7 @@ export default function NewProductPage() {
     min_order_quantity: '1', stock_quantity: '0',
     category_id: '', specifications: '{}', is_available: true,
   });
+  const [extras, setExtras] = useState(emptyExtras);
 
   useEffect(() => {
     categoriesAPI.getAll()
@@ -141,6 +143,7 @@ export default function NewProductPage() {
       form.append('category_id', formData.category_id);
       form.append('specifications', formData.specifications || '{}');
       form.append('is_available', formData.is_available);
+      appendExtras(form, extras);
       imageFiles.forEach((f) => form.append('images', f));
 
       const res = await productsAPI.create(form);
@@ -226,6 +229,8 @@ export default function NewProductPage() {
                   t={t}
                 />
               </div>
+
+              <ProductExtraFields value={extras} onChange={setExtras} basePrice={formData.price} />
 
               <div>
                 <Label>{t('product.form.imagesLabel')}</Label>

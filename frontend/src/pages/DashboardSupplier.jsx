@@ -8,6 +8,7 @@ import { Layout } from "../components/layout";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import SupplierFinance from "../components/supplier/SupplierFinance";
 import SupplierInvitations from "../components/supplier/SupplierInvitations";
+import OnboardingChecklist from "../components/supplier/OnboardingChecklist";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Skeleton } from "../components/ui/skeleton";
@@ -31,6 +32,7 @@ export default function DashboardSupplier() {
   const { t, localizeAnon, locale } = useLocale();
   const navigate         = useNavigate();
 
+  const [dashTab, setDashTab] = useState("orders");
   const [orders, setOrders]   = useState([]);
   const [products, setProducts] = useState([]);
   const [rfqs, setRfqs]       = useState([]);
@@ -165,7 +167,9 @@ export default function DashboardSupplier() {
           ))}
         </div>
 
-        <Tabs defaultValue="orders" className="space-y-6">
+        <OnboardingChecklist onGoTab={setDashTab} />
+
+        <Tabs value={dashTab} onValueChange={setDashTab} className="space-y-6">
           <TabsList className="max-w-full overflow-x-auto justify-start">
             <TabsTrigger value="orders">
               {t('dash.supplier.orders')}

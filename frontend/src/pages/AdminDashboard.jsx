@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { adminAPI, adminMgmtAPI } from '../lib/api';
+import { adminAPI, adminMgmtAPI, adminFinanceAPI } from '../lib/api';
 import { toast } from 'sonner';
 
 import AdminSidebar, { TABS } from '../components/admin/AdminSidebar';
@@ -18,6 +18,10 @@ import EscrowTab       from '../components/admin/EscrowTab';
 import ActualitesTab   from '../components/admin/ActualitesTab';
 import AdminsTab       from '../components/admin/AdminsTab';
 import LogsTab         from '../components/admin/LogsTab';
+import FinanceTab      from '../components/admin/FinanceTab';
+import DisputesTab     from '../components/admin/DisputesTab';
+import SourcingTab     from '../components/admin/SourcingTab';
+import ReportsTab      from '../components/admin/ReportsTab';
 
 export default function AdminDashboard() {
   const { user, isAdmin, loading: authLoading, logout } = useAuth();
@@ -44,6 +48,7 @@ export default function AdminDashboard() {
 
   const badges = {
     suppliers: suppliers.filter(s => s.account_status === 'pending_review').length,
+    disputes: disputes.filter(x => x.status === 'open').length,
     momo: momo.length,
   };
 
@@ -94,9 +99,19 @@ export default function AdminDashboard() {
     finally { setActionId(null); }
   }, [t]);
 
-  const handleRejectSupplier = useCallback(async (id) => {
+  const handleRejectSupplier = useCallback(async (id, mode = 'reject') => {
+    const reason = window.prompt(mode === 'info'
+      ? 'Quelles informations ou pièces manquent ? (envoyé au fournisseur)'
+      : 'Motif du refus (envoyé au fournisseur)');
+    if (!reason || !reason.trim()) return;
     setActionId(id);
-    try { await adminAPI.rejectSupplier(id); toast.success(t('admin.reject')); setSuppliers(p => p.filter(s => s.id !== id)); }
+    if (mode === 'info') {
+      try { await adminFinanceAPI.requestInfo(id, reason.trim()); toast.success('Demande envoyée au fournisseur'); }
+      catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+      finally { setActionId(null); }
+      return;
+    }
+    try { await adminFinanceAPI.rejectUser(id, reason.trim()); toast.success(t('admin.reject')); setSuppliers(p => p.filter(s => s.id !== id)); }
     catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
     finally { setActionId(null); }
   }, [t]);
@@ -130,8 +145,10 @@ export default function AdminDashboard() {
   }, [t]);
 
   const handleRejectProduct = useCallback(async (id) => {
+    const reason = window.prompt('Motif du refus (envoyé au fournisseur)');
+    if (!reason || !reason.trim()) return;
     setActionId(id);
-    try { await adminAPI.rejectProduct(id); toast.success(t('admin.products.reject')); setProducts(p => p.filter(x => x.id !== id)); }
+    try { await adminFinanceAPI.rejectProduct(id, reason.trim()); toast.success(t('admin.products.reject')); setProducts(p => p.filter(x => x.id !== id)); }
     catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
     finally { setActionId(null); }
   }, [t]);
@@ -156,6 +173,10 @@ export default function AdminDashboard() {
         {tab === 'products'   && <ProductsTab products={products} onApprove={handleApproveProduct} onReject={handleRejectProduct} actionId={actionId} loading={dataLoading} />}
         {tab === 'orders'     && <OrdersTab orders={orders} loading={dataLoading} />}
         {tab === 'users'      && <UsersTab users={users} loading={dataLoading} onRefreshUsers={fetchAll} />}
+        {tab === 'finance'    && <FinanceTab />}
+        {tab === 'disputes'   && <DisputesTab />}
+        {tab === 'sourcing'   && <SourcingTab />}
+        {tab === 'reports'    && <ReportsTab />}
         {tab === 'momo'       && <MobileMoneyTab items={momo} loading={dataLoading} onConfirm={handleConfirmMomo} confirmingId={actionId} />}
         {tab === 'bypass'     && <BypassTab attempts={bypass} loading={dataLoading} />}
         {tab === 'escrow'     && <EscrowTab escrows={escrows} disputes={disputes} loading={dataLoading} />}
