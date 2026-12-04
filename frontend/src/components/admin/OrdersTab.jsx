@@ -35,7 +35,30 @@ const OrdersTab = ({ orders, loading }) => {
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile : une carte par commande */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {loading ? [...Array(5)].map((_, i) => (
+            <div key={i} className="p-4 space-y-2"><div className="h-4 bg-slate-100 rounded w-1/2 animate-pulse" /><div className="h-3 bg-slate-100 rounded w-2/3 animate-pulse" /></div>
+          )) : paginated.length === 0 ? (
+            <p className="px-4 py-12 text-center text-slate-400 text-sm">Aucune commande</p>
+          ) : paginated.map((o) => (
+            <div key={o.id} className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-xs text-slate-700 font-medium break-all">{o.order_number}</p>
+                <p className="text-sm font-semibold text-slate-900 whitespace-nowrap">{formatPrice(o.total)}</p>
+              </div>
+              <p className="text-xs text-slate-500 break-words">{localizeAnon(o.buyer_name)} → {localizeAnon(o.supplier_name)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(o.status)}`}>{getStatusLabel(o.status)}</span>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(o.payment_status)}`}>
+                  {o.payment_status === 'paid' ? t('admin.orders.paid') : t('admin.orders.pending')}
+                </span>
+                <span className="text-xs text-slate-400 ml-auto">{formatDate(o.created_at)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>

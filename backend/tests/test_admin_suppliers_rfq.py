@@ -138,3 +138,36 @@ class TestBlog:
         r = await client.get("/api/blog")
         assert r.status_code == 200
         assert "posts" in r.json()
+
+    async def test_admin_manages_posts_with_cover(self, client, admin, buyer):
+        """L'onglet Actualités de l'admin gère les articles du blog public, brouillons et couverture compris."""
+        h = admin["headers"]
+        r = await client.post("/api/blog", headers=h, json={"title": "Brouillon", "content": "x",
+                                                             "cover_image": "javascript:alert(1)"})
+        assert r.status_code == 422                                  # URL de couverture refusée
+        r = await client.post("/api/blog", headers=h, json={"title": "Brouillon", "content": "x"})
+        assert r.status_code == 200
+        pid = r.json()["id"]
+        drafts = (await client.get("/api/blog", headers=h, params={"published": False, "limit": 50})).json()["posts"]
+        assert pid in [p["id"] for p in drafts]
+        public = (await client.get("/api/blog", params={"published": False, "limit": 50})).json()["posts"]
+        assert pid not in [p["id"] for p in public]                  # un visiteur ne voit pas les brouillons
+
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+        files = {"file": ("couv.png", png, "image/png")}
+        assert (await client.post(f"/api/blog/{pid}/cover", headers=buyer["headers"], files=files)).status_code == 403
+        r = await client.post(f"/api/blog/{pid}/cover", headers=h, files=files)
+        assert r.status_code == 200 and r.json()["cover_image"]
+        r = await client.post(f"/api/blog/{pid}/cover", headers=h,
+                              files={"file": ("x.pdf", b"%PDF-1.4", "application/pdf")})
+        assert r.status_code == 400
+
+
+class TestAdminLists:
+    async def test_admin_can_list_up_to_500_users(self, client, admin, supplier):
+        """L'admin charge jusqu'à 500 comptes : au-delà de 200 la requête échouait et
+        l'onglet Fournisseurs n'affichait plus les fournisseurs vérifiés."""
+        r = await client.get("/api/admin/users", headers=admin["headers"], params={"user_type": "supplier", "limit": 500})
+        assert r.status_code == 200
+        assert supplier["id"] in [u["id"] for u in r.json()]
+        assert (await client.get("/api/admin/users", headers=admin["headers"], params={"limit": 501})).status_code == 422

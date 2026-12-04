@@ -51,7 +51,7 @@ def _admin_user_view(user: User) -> dict:
 
 @router.get("/users")
 async def get_users(u: dict = Depends(require_perm("view_users")), skip: int = Query(0, ge=0),
-                    limit: int = Query(50, ge=1, le=200), user_type: str = None, account_status: str = None,
+                    limit: int = Query(50, ge=1, le=500), user_type: str = None, account_status: str = None,
                     session: AsyncSession = Depends(get_session)):
     conds = []
     if user_type: conds.append(User.user_type == user_type)

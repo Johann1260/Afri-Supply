@@ -17,13 +17,15 @@ class ReviewReply(BaseModel):
 class BlogPostCreate(BaseModel):
     title: str; title_en: Optional[str]=None
     content: str; content_en: Optional[str]=None
-    excerpt: Optional[str]=None; cover_image: Optional[str]=None
+    excerpt: Optional[str]=None
+    cover_image: Optional[str] = Field(None, max_length=500, pattern=r"^(https://|/uploads/)")
     tags: List[str] = []; is_published: bool = False
 
 class BlogPostUpdate(BaseModel):
     title: Optional[str]=None; title_en: Optional[str]=None
     content: Optional[str]=None; content_en: Optional[str]=None
-    excerpt: Optional[str]=None; cover_image: Optional[str]=None
+    excerpt: Optional[str]=None
+    cover_image: Optional[str] = Field(None, max_length=500, pattern=r"^(https://|/uploads/)")
     tags: Optional[List[str]]=None; is_published: Optional[bool]=None
 
 class CategoryCreate(BaseModel):

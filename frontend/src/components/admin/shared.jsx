@@ -4,6 +4,13 @@ import { useLocale } from '../../context/LocaleContext';
 
 export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
+// Couverture d'article : URL absolue (Supabase/Unsplash) ou fichier local « /uploads/… » servi par l'API.
+export const coverSrc = (p) => {
+  const u = p?.cover_image || p?.image_url;
+  if (!u) return null;
+  return u.startsWith('/') ? `${BACKEND_URL}${u}` : u;
+};
+
 export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend }) => {
   const colorMap = {
     primary: { bg: 'bg-primary/10', text: 'text-primary' },
@@ -26,7 +33,7 @@ export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend })
           </span>
         )}
       </div>
-      <p className="text-lg sm:text-2xl font-bold text-slate-900 break-words leading-tight">{value}</p>
+      <p className="text-base sm:text-2xl font-bold text-slate-900 break-words leading-tight">{value}</p>
       <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{label}</p>
     </div>
   );

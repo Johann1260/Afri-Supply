@@ -1,4 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import re
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +12,7 @@ from db.session import get_session
 from dependencies import get_current_user_optional, require_perm
 from models.admin_role import has_permission
 from models.common import BlogPostCreate, BlogPostUpdate
+from services import storage_service as storage
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
@@ -75,3 +80,34 @@ async def delete_post(post_id: str, u: dict = Depends(require_perm("manage_actua
         await session.delete(post)
         await session.commit()
     return {"message": "Article supprimé"}
+
+_COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_COVER_MAX = 8 * 1024 * 1024
+
+@router.post("/{post_id}/cover")
+async def upload_cover(post_id: str, file: UploadFile = File(...), u: dict = Depends(require_perm("manage_actualites")),
+                       session: AsyncSession = Depends(get_session)):
+    """Image de couverture d'un article : remplace la précédente (qui est supprimée du stockage)."""
+    pid = parse_uuid(post_id)
+    post = await session.get(BlogPost, pid) if pid else None
+    if not post: raise HTTPException(404, "Article non trouvé")
+    ct = file.content_type or ""
+    if ct not in _COVER_TYPES:
+        raise HTTPException(400, "Image JPEG, PNG ou WebP attendue")
+    raw = await file.read()
+    if len(raw) > _COVER_MAX:
+        raise HTTPException(413, "Image trop volumineuse (max 8 Mo)")
+    ext = re.sub(r"[^.a-z0-9]", "", Path(file.filename).suffix.lower())[:6] if file.filename else ""
+    try:
+        url = await storage.upload_media(raw, f"{uuid.uuid4().hex}{ext}", ct, f"blog/{post.id}")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except storage.StorageError as e:
+        raise HTTPException(502, str(e))
+    old = post.cover_image
+    post.cover_image = url
+    await session.commit()
+    await session.refresh(post)
+    if old and old != url:
+        await storage.delete_public([old])   # ne touche que nos propres fichiers
+    return await _post_dict(session, post)

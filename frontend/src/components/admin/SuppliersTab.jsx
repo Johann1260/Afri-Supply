@@ -39,8 +39,16 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
 
-  const pending  = suppliers.filter(s => s.account_status === 'pending_review');
-  const approved = suppliers.filter(s => s.account_status === 'active');
+  const [filter, setFilter] = React.useState('pending');
+  const [q, setQ] = React.useState('');
+  const groups = {
+    pending:  suppliers.filter(s => s.account_status === 'pending_review'),
+    active:   suppliers.filter(s => s.account_status === 'active'),
+    other:    suppliers.filter(s => !['pending_review', 'active'].includes(s.account_status)),
+  };
+  const needle = q.trim().toLowerCase();
+  const shown = groups[filter].filter(s => !needle || [s.company_name, s.full_name, s.email, s.city, s.nui, s.anonymous_id]
+    .some(v => v?.toLowerCase().includes(needle)));
 
   const handleBadge = async (supplierId, badge, action) => {
     setBadgingId(supplierId + badge);
@@ -49,15 +57,15 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
   };
 
   const SupplierCard = ({ s }) => (
-    <div className="bg-white border border-slate-200 rounded-xl p-6">
-      <div className="flex items-start gap-4">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center flex-shrink-0">
+    <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
+      <div className="flex flex-col md:flex-row md:items-start gap-4">
+        <div className="hidden sm:flex w-12 h-12 bg-primary/10 rounded-xl items-center justify-center flex-shrink-0">
           <Buildings className="w-6 h-6 text-primary" weight="duotone" />
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <div>
-              <h3 className="font-bold text-slate-900">{s.company_name || s.full_name}</h3>
+              <h3 className="font-bold text-slate-900 break-words">{s.company_name || s.full_name}</h3>
               {s.anonymous_id && (
                 <p className="text-xs font-mono text-teal-600 mt-0.5">
                   {s.anonymous_id}
@@ -66,7 +74,7 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
             </div>
             <StatusBadge status={s.account_status} />
           </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1 mt-2 text-xs text-slate-500">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 mt-2 text-xs text-slate-500 [&>span]:min-w-0 [&>span]:break-all">
             {s.email && <span className="flex items-center gap-1"><Envelope className="w-3 h-3" />{s.email}</span>}
             {s.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" />{s.phone}</span>}
             {s.city  && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{s.city}, {s.country}</span>}
@@ -120,17 +128,17 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
         </div>
 
         {s.account_status === 'pending_review' && (
-          <div className="flex gap-2 flex-shrink-0 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 md:flex md:flex-col lg:flex-row gap-2 flex-shrink-0 pt-1">
             <button onClick={() => onReject(s.id, 'info')} disabled={loadingId === s.id}
               className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
               Demander des infos
             </button>
             <button onClick={() => onReject(s.id)} disabled={loadingId === s.id}
-              className="flex items-center gap-1.5 px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
+              className="flex items-center justify-center gap-1.5 px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
               <XCircle className="w-4 h-4" />{t('admin.reject')}
             </button>
             <button onClick={() => onApprove(s.id)} disabled={loadingId === s.id}
-              className="flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
+              className="flex items-center justify-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-40">
               <CheckCircle className="w-4 h-4" />{loadingId === s.id ? t('admin.suppliers.processing') : t('admin.approve')}
             </button>
           </div>
@@ -139,32 +147,33 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge }) =>
     </div>
   );
 
-  return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">{t('admin.suppliers.pending_title')}</h2>
-          <span className="px-3 py-1 bg-amber-100 text-amber-700 text-sm font-semibold rounded-full">
-            {pending.length} {pending.length !== 1 ? t('admin.suppliers.files') : t('admin.suppliers.file')}
-          </span>
-        </div>
-        {pending.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-            <CheckCircle className="w-10 h-10 mx-auto text-green-400 mb-3" weight="fill" />
-            <p className="font-semibold text-slate-600">{t('admin.suppliers.no_pending')}</p>
-          </div>
-        ) : pending.map(s => <SupplierCard key={s.id} s={s} />)}
-      </div>
+  const TABS = [
+    ['pending', 'En attente', 'bg-amber-100 text-amber-700'],
+    ['active',  'Vérifiés', 'bg-green-100 text-green-700'],
+    ['other',   'Autres', 'bg-slate-100 text-slate-600'],
+  ];
 
-      {approved.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">{t('admin.suppliers.approved_title')}</h2>
-            <span className="px-3 py-1 bg-green-100 text-green-700 text-sm font-semibold rounded-full">{approved.length}</span>
-          </div>
-          {approved.map(s => <SupplierCard key={s.id} s={s} />)}
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1" role="tablist">
+        {TABS.map(([k, label, tone]) => (
+          <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
+            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border whitespace-nowrap transition-colors ${filter === k
+              ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'}`}>
+            {label}
+            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${filter === k ? 'bg-white/20 text-white' : tone}`}>{groups[k].length}</span>
+          </button>
+        ))}
+      </div>
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher (nom, e-mail, ville, NUI)…"
+        className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-primary bg-white" />
+
+      {shown.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
+          <CheckCircle className="w-10 h-10 mx-auto text-green-400 mb-3" weight="fill" />
+          <p className="font-semibold text-slate-600">{filter === 'pending' && !needle ? t('admin.suppliers.no_pending') : 'Aucun fournisseur'}</p>
         </div>
-      )}
+      ) : shown.map(s => <SupplierCard key={s.id} s={s} />)}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { ArrowRight, ArrowLeft, BookOpen, Clock, Eye } from '@phosphor-icons/rea
 import { Layout } from '../components/layout';
 import { blogAPI } from '../lib/api';
 import { formatDate } from '../lib/utils';
+import { coverSrc } from '../components/admin/shared';
 
 const BlogDetail = ({ postId }) => {
   const { t } = useLocale();
@@ -57,9 +58,9 @@ const BlogDetail = ({ postId }) => {
         <span className="flex items-center gap-1"><Eye className="w-4 h-4" />{post.views || 0} vues</span>
         {post.author_name && <span className="text-slate-500 font-medium">Par {post.author_name}</span>}
       </div>
-      {post.image_url && (
+      {coverSrc(post) && (
         <div className="aspect-video rounded-xl overflow-hidden mb-8">
-          <img src={post.image_url} alt={post.title} className="w-full h-full object-cover" />
+          <img src={coverSrc(post)} alt={post.title} className="w-full h-full object-cover" />
         </div>
       )}
       <div className="prose prose-slate max-w-none">
@@ -122,8 +123,8 @@ const BlogList = () => {
           {featured && (
             <Link to={`/blog/${featured.id}`} className="group grid md:grid-cols-2 gap-8 bg-white border border-slate-200 rounded-2xl overflow-hidden mb-12 hover:shadow-lg transition-shadow">
               <div className="aspect-video md:aspect-auto bg-slate-100 overflow-hidden">
-                {featured.image_url
-                  ? <img src={featured.image_url} alt={featured.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                {coverSrc(featured)
+                  ? <img src={coverSrc(featured)} alt={featured.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   : <div className="w-full h-full flex items-center justify-center"><BookOpen className="w-16 h-16 text-slate-300" /></div>
                 }
               </div>
@@ -146,8 +147,8 @@ const BlogList = () => {
               {rest.map((post) => (
                 <Link key={post.id} to={`/blog/${post.id}`} className="group bg-white border border-slate-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow">
                   <div className="aspect-video bg-slate-100 overflow-hidden">
-                    {post.image_url
-                      ? <img src={post.image_url} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    {coverSrc(post)
+                      ? <img src={coverSrc(post)} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       : <div className="w-full h-full flex items-center justify-center"><BookOpen className="w-10 h-10 text-slate-300" /></div>
                     }
                   </div>
