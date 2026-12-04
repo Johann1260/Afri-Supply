@@ -21,6 +21,15 @@ Comparaison du site en production (version du 4 décembre 2026, commit en cours)
 - **B7.6 Export comptable CSV / Excel** — export CSV (« ; », UTF-8, s'ouvre dans Excel) : vendeur, acheteur, NIU, RCCM, HT, TVA, TTC, remboursé (fait)
 - **B7.7 NIU / RCCM sur les factures** — NIU et RCCM du vendeur affichés sur chaque facture de la liste et dans l'export (fait)
 
+## Règle absolue : coordonnées
+
+Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après des milliers de commandes :
+- messages contenant un téléphone, un e-mail, un lien ou une invitation à sortir de la plateforme : bloqués, toujours ;
+- textes libres (fiche produit, boutique, RFQ, devis, avis, adresse et notes de commande, suivi, litiges) : téléphones, e-mails et liens remplacés par « [coordonnées masquées] » à l'écriture, quel que soit le chemin (API, admin, script) ;
+- identités anonymes (« Partenaire-XXXXXX ») dans la boutique, les fiches et le PDF produit ;
+- pièces jointes : seulement avec l'équipe AfriSupply ;
+- la facture garde les mentions légales obligatoires (raison sociale, ville, NIU, RCCM), sans téléphone, e-mail ni adresse ; l'adresse de livraison reste visible du fournisseur pour livrer, numéros masqués.
+
 ## Par flux
 
 | Flux | Étapes | Cible complète | Lancement | Évolution | |
@@ -166,7 +175,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit en cours)
 
 - 🟡 B8.1 Fil rattaché au produit / devis / commande
 - ✅ B8.2 Envoi avec détection des coordonnées
-- ✅ B8.3 Pièces jointes
+- ✅ B8.3 Pièces jointes (avec l'équipe AfriSupply uniquement : un fichier peut porter des coordonnées)
 - ✅ B8.4 Marquer comme résolu
 
 ### F1 Onboarding fournisseur

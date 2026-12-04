@@ -275,7 +275,7 @@ const MessagesPage = () => {
         product_id: firstContact && aboutProduct ? aboutProduct : undefined });
       const sent = res.data;
       if (sent?.is_system_warning) {
-        toast.error('Message bloqué : les coordonnées ne peuvent pas être échangées avant une commande.');
+        toast.error('Message bloqué : les coordonnées ne peuvent jamais être échangées sur AfriSupply.');
       }
       if (sent?.id) setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
       fetchConversations();
@@ -449,26 +449,14 @@ const MessagesPage = () => {
                   )}
                 </div>
 
-                {/* ── Bannière statut contact ─────────────────────────────── */}
-                {contactUnlocked ? (
-                  <div className="bg-green-50 border-b border-green-200 px-4 py-2.5 flex items-center gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-green-800">{t('contact.unlocked')}</p>
-                      <p className="text-xs text-green-700">
-                        {t('contact.unlocked.msg')}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-amber-800">{t('contact.locked')}</p>
-                      <p className="text-xs text-amber-700">
-                        Les coordonnées sont partagées automatiquement après votre premier paiement.
-                      </p>
-                    </div>
-                  </div>
-                )}
+                {/* ── Coordonnées : jamais partagées, quel que soit l'historique de commandes ── */}
+                <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5">
+                  <p className="text-sm font-semibold text-slate-800">Coordonnées protégées</p>
+                  <p className="text-xs text-slate-600">
+                    Téléphone, e-mail et adresse ne sont jamais échangés entre acheteur et fournisseur. Tout passe par
+                    AfriSupply : paiement sous séquestre, suivi de livraison et litiges.
+                  </p>
+                </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
                   {messages.map((msg) => {
                     const isSystem = msg.sender_id === 'system' || msg.is_system;
@@ -518,7 +506,8 @@ const MessagesPage = () => {
                   </div>
                 )}
                 <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-200 flex gap-2">
-                  {contactUnlocked && (
+                  {/* Pièces jointes : seulement avec l'équipe AfriSupply (un fichier pourrait porter des coordonnées) */}
+                  {(user?.user_type === 'admin' || partnerId === 'system') && (
                     <>
                       <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" onChange={sendFile} />
                       <Button type="button" variant="outline" disabled={sending} onClick={() => fileRef.current?.click()}

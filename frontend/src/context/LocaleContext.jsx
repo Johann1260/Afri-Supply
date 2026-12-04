@@ -365,15 +365,15 @@ const T = {
     'sheet.specs.value':    'Valeur',
 
     // ── Contact & Anti-bypass ─────────────────────────────────────────────────
-    'contact.unlocked':         'Contact débloqué',
-    'contact.unlocked.msg':     'Messagerie activée — vous pouvez communiquer en toute sécurité.',
+    'contact.unlocked':         'Coordonnées protégées',
+    'contact.unlocked.msg':     'Les échanges passent toujours par AfriSupply.',
     'contact.locked':           'Contact anonymisé',
-    'contact.locked.msg':       'Les coordonnées sont partagées automatiquement après votre premier paiement.',
+    'contact.locked.msg':       'Les coordonnées ne sont jamais partagées : tout passe par AfriSupply.',
     'contact.anonymous':        'Fournisseur vérifié AfriSupply',
-    'contact.unlock.hint':      'Coordonnées débloquées après votre premier paiement',
+    'contact.unlock.hint':      'Coordonnées toujours protégées par AfriSupply',
     'contact.bypass.blocked':   'AfriSupply — Message bloqué',
-    'contact.bypass.error':     'Votre demande contient des coordonnées personnelles. Retirez-les — les contacts sont partagés automatiquement après paiement.',
-    'contact.rfq.disclaimer':   'Protection AfriSupply : Ne partagez pas vos coordonnées dans ce formulaire. Les contacts sont échangés automatiquement après confirmation du paiement.',
+    'contact.bypass.error':     'Votre demande contient des coordonnées personnelles. Retirez-les : les échanges passent toujours par AfriSupply.',
+    'contact.rfq.disclaimer':   'Protection AfriSupply : ne partagez pas vos coordonnées. Acheteurs et fournisseurs échangent uniquement via AfriSupply, avant comme après le paiement.',
     'contact.ws.toofast':       'Trop de messages. Patientez quelques secondes.',
 
     // ── WhatsApp & Layout ─────────────────────────────────────────────────────
@@ -1577,15 +1577,15 @@ const T = {
     'sheet.specs.value':    'Value',
 
     // ── Contact & Anti-bypass ─────────────────────────────────────────────────
-    'contact.unlocked':         'Contact unlocked',
-    'contact.unlocked.msg':     'Messaging activated — you can communicate safely.',
+    'contact.unlocked':         'Contact details protected',
+    'contact.unlocked.msg':     'All exchanges go through AfriSupply.',
     'contact.locked':           'Anonymous contact',
-    'contact.locked.msg':       'Contact details are shared automatically after your first payment.',
+    'contact.locked.msg':       'Contact details are never shared: everything goes through AfriSupply.',
     'contact.anonymous':        'Verified AfriSupply Supplier',
-    'contact.unlock.hint':      'Contact details unlocked after your first payment',
+    'contact.unlock.hint':      'Contact details always protected by AfriSupply',
     'contact.bypass.blocked':   'AfriSupply — Message blocked',
-    'contact.bypass.error':     'Your request contains personal contact details. Remove them — contacts are shared automatically after payment.',
-    'contact.rfq.disclaimer':   'AfriSupply Protection: Do not share contact details in this form. Contacts are exchanged automatically after payment confirmation.',
+    'contact.bypass.error':     'Your request contains personal contact details. Remove them: all exchanges go through AfriSupply.',
+    'contact.rfq.disclaimer':   'AfriSupply Protection: do not share contact details. Buyers and suppliers only communicate through AfriSupply, before and after payment.',
     'contact.ws.toofast':       'Too many messages. Please wait a few seconds.',
 
     // ── WhatsApp & Layout ─────────────────────────────────────────────────────

@@ -296,13 +296,8 @@ async def get_product_sheet(request: Request, product_id: str, u: dict = Depends
     sup_row = await session.get(User, product_row.supplier_id)
     supplier = row_to_dict(sup_row, exclude=("password_hash", "email_verification_token",
                                              "password_reset_token", "email_change_token")) if sup_row else {}
-    unlocked = False
-    if u:
-        paid = (await session.execute(select(Order.id).where(
-            Order.buyer_id == parse_uuid(u["id"]), Order.supplier_id == product_row.supplier_id,
-            Order.payment_status == "paid").limit(1))).first()
-        unlocked = paid is not None
-    pdf_bytes = await generate_product_pdf(product, supplier, unlocked)
+    # Identité réelle du fournisseur jamais révélée, même après commande : identifiant anonyme seulement
+    pdf_bytes = await generate_product_pdf(product, supplier, False)
     safe = re.sub(r"[^a-zA-Z0-9_-]", "_", product.get("name",""))[:40]
     fname = f"AfriSupply_{safe}_{product['id'][:8].upper()}.pdf"
     return Response(content=pdf_bytes, media_type="application/pdf",

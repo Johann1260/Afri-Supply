@@ -36,7 +36,7 @@ const SellPage = () => {
     [tr('Et si le client conteste ?', 'What if the customer disputes?'),
      tr("L'équipe examine les preuves des deux côtés (photos, code de réception, échanges) et décide : versement, remboursement partiel ou total.", 'The team reviews both sides (photos, delivery code, messages) and decides: payout, partial or full refund.')],
     [tr('Puis-je contacter les clients directement ?', 'Can I contact customers directly?'),
-     tr("La messagerie AfriSupply sert à tout organiser. Les coordonnées ne sont pas échangées avant la commande : c'est ce qui protège votre paiement et vos clients.", 'AfriSupply messaging covers everything. Contact details are not exchanged before an order: that is what protects your payment and your customers.')],
+     tr("La messagerie AfriSupply sert à tout organiser. Les coordonnées ne sont jamais échangées, ni avant ni après la commande : c'est ce qui protège votre paiement et vos clients.", 'AfriSupply messaging covers everything. Contact details are never exchanged, before or after an order: that is what protects your payment and your customers.')],
     [tr('Je ne suis pas assujetti à la TVA', 'I am not VAT-registered'),
      tr('Vos factures indiquent « TVA non applicable ». Si vous êtes assujetti, la TVA (19,25 %) apparaît sur chaque facture.', 'Your invoices say "VAT not applicable". If you are registered, VAT (19.25%) is shown on each invoice.')],
   ];

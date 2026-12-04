@@ -12,7 +12,7 @@ from slowapi.util import get_remote_address
 from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import ConversationFlag, Message
+from db.models import ConversationFlag, Message, User
 from db.serialize import parse_uuid
 from db.session import get_session
 from dependencies import get_current_user
@@ -47,10 +47,14 @@ async def send_message(request: Request, msg: MessageCreate, u: dict = Depends(g
 async def send_attachment(request: Request, receiver_id: str = Form(...), content: Optional[str] = Form(None),
                           file: UploadFile = File(...), u: dict = Depends(get_current_user),
                           session: AsyncSession = Depends(get_session)):
-    """Photo ou PDF joint (B8.3). Réservé aux conversations adossées à une commande payée :
-    avant paiement, un fichier servirait à échanger des coordonnées hors plateforme."""
-    if u.get("user_type") != "admin" and not await ms.has_paid_order(session, u["id"], receiver_id):
-        raise HTTPException(403, "Pièces jointes disponibles après une commande payée avec ce partenaire")
+    """Photo ou PDF joint, uniquement avec l'équipe AfriSupply : entre acheteur et fournisseur,
+    un fichier (carte de visite, en-tête de facture) ferait passer des coordonnées, ce qui
+    est interdit quel que soit l'historique de commandes. Les documents commerciaux passent
+    par les documents de commande, contrôlés par la plateforme."""
+    rid = parse_uuid(receiver_id)
+    receiver = await session.get(User, rid) if rid else None
+    if u.get("user_type") != "admin" and not (receiver and receiver.user_type == "admin"):
+        raise HTTPException(403, "Les pièces jointes ne sont possibles qu'avec l'équipe AfriSupply")
     data = await file.read()
     name = Path(file.filename or "fichier").name[:120]
     try:

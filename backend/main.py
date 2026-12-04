@@ -18,6 +18,7 @@ from database import get_redis, close_connections
 from db.session import dispose_engine, get_sessionmaker
 from sqlalchemy import select, text, update
 from middleware.security import SecurityHeadersMiddleware
+import db.contact_guard  # noqa: F401  (masquage des coordonnées dans les textes libres)
 from routers import auth, products, orders, cart, payments, rfq, messages, notifications, suppliers, admin, blog, categories, favorites, websocket, reviews, otp
 from routers import quotations, admin_management, realtime, delivery, finance, sourcing, admin_ops, disputes, addresses, trade_documents
 

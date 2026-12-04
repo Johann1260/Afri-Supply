@@ -76,22 +76,57 @@ async def test_supplier_performance(client, supplier, buyer, product, make_order
     assert (await client.get("/api/supplier/performance", headers=buyer["headers"])).status_code == 403
 
 
-async def test_attachment_needs_paid_order(client, buyer, supplier, product, make_order, make_user):
+async def test_attachment_never_between_buyer_and_supplier(client, buyer, supplier, admin, product, make_order, make_user):
+    """Un fichier peut porter des coordonnées : jamais entre acheteur et fournisseur, même après commande."""
     files = {"file": ("plan.png", PNG, "image/png")}
-    r = await client.post("/api/messages/attachment", headers=buyer["headers"],
-                          data={"receiver_id": supplier["id"]}, files=files)
-    assert r.status_code == 403
     await make_order(buyer, product)
     r = await client.post("/api/messages/attachment", headers=buyer["headers"],
                           data={"receiver_id": supplier["id"], "content": "Voici le plan"}, files=files)
+    assert r.status_code == 403
+    # avec l'équipe AfriSupply, oui
+    r = await client.post("/api/messages/attachment", headers=admin["headers"],
+                          data={"receiver_id": buyer["id"], "content": "Votre facture"}, files=files)
     assert r.status_code == 200, r.text
     m = r.json()
-    assert m["attachment_name"] == "plan.png" and m["content"] == "Voici le plan"
-    got = await client.get(f"/api/messages/attachment/{m['id']}", headers=supplier["headers"])
-    assert got.status_code == 200 and got.content.startswith(b"\x89PNG")
+    got = await client.get(f"/api/messages/attachment/{m['id']}", headers=buyer["headers"])
+    assert got.status_code == 200 and got.content.startswith(PNG[:8])
     stranger = await make_user("buyer")
     assert (await client.get(f"/api/messages/attachment/{m['id']}",
                              headers=stranger["headers"])).status_code == 404
+
+
+async def test_contacts_never_shared_even_after_orders(client, buyer, supplier, product, make_order):
+    """Règle absolue : aucune coordonnée ne circule, quel que soit le nombre de commandes payées."""
+    for _ in range(3):
+        await make_order(buyer, product)
+    r = await client.post("/api/messages", headers=buyer["headers"],
+                          json={"receiver_id": supplier["id"], "content": "Mon numéro : 699 12 34 56"})
+    assert r.json()["is_system_warning"] is True
+    got = (await client.get(f"/api/messages/{buyer['id']}", headers=supplier["headers"])).json()["messages"]
+    assert not any("699" in m["content"] for m in got)
+    # fiche produit : le fournisseur ne peut pas y glisser un téléphone ou un e-mail
+    r = await client.put(f"/api/products/{product['id']}", headers=supplier["headers"],
+                         data={"description": "Qualité pro. Appelez 677 11 22 33 ou ventes@exemple.cm"})
+    assert r.status_code == 200, r.text
+    desc = (await client.get(f"/api/products/{product['id']}")).json()["description"]
+    assert "677" not in desc and "@" not in desc and "[coordonnées masquées]" in desc
+    # boutique publique : identité réelle et contacts jamais exposés
+    store = (await client.get(f"/api/store/{supplier['id']}", headers=buyer["headers"])).json()["supplier"]
+    assert store["phone"] is None and store["email"] is None and store["company_name"].startswith("Partenaire-")
+
+
+async def test_order_free_text_masked(client, buyer, product, make_order):
+    from db.models import Order
+    from db.session import get_sessionmaker
+    order = await make_order(buyer, product)
+    async with get_sessionmaker()() as s:
+        o = await s.get(Order, __import__("uuid").UUID(order["id"]))
+        o.shipping_address = "Rue 12, Akwa — appeler le +237 6 99 00 11 22"
+        o.notes = "écrire à acheteur@gmail.com"
+        await s.commit()
+        await s.refresh(o)
+        assert "699" not in o.shipping_address.replace(" ", "") and "@" not in o.notes
+        assert o.shipping_address.startswith("Rue 12, Akwa")
 
 
 async def test_conversation_resolved_reopens_on_new_message(client, buyer, supplier, product, make_order):

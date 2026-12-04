@@ -61,7 +61,7 @@
 - Blocage automatique des numéros de téléphone, WhatsApp, emails, liens externes
 - Détection et blocage des phrases de contournement
 - Anonymisation des contacts (nom entreprise anonymisé : “Entreprise XXR033”)
-- Contact réel débloqué **uniquement après commande payée**
+- **Règle absolue (décembre 2026) : aucune coordonnée n'est jamais échangée entre acheteur et fournisseur, quel que soit le nombre de commandes.** Téléphones, e-mails et liens sont bloqués dans les messages et masqués dans tous les textes libres (fiche produit, boutique, RFQ, devis, avis, commande, litige) ; pièces jointes uniquement avec l'équipe AfriSupply.
 
 **Paiement**
 - Paiement obligatoire via la plateforme (escrow)
@@ -118,7 +118,7 @@
 **Prochaines étapes recommandées pour Claude :**
 - Implémenter en priorité le filtrage intelligent du chat
 - Mettre en place l’anonymisation des contacts
-- Verrouiller le déblocage après paiement
+- ~~Verrouiller le déblocage après paiement~~ → remplacé : aucun déblocage, jamais
 - Renforcer les RFQ anonymisées
 
 Tu peux maintenant copier-coller ce fichier entier dans Claude Code.

@@ -34,6 +34,26 @@ def detect_bypass(text: str) -> bool:
     norm = _normalize(text)
     return any(p.search(norm) for p in _COMPILED)
 
+# ── Masquage dans les textes libres (fiches, devis, avis, adresses…) ─────────
+# Plus étroit que detect_bypass : un texte métier contient des prix et des dates,
+# on ne masque que ce qui ressemble vraiment à une coordonnée.
+_MASK = "[coordonnées masquées]"
+_MASK_PATTERNS = [re.compile(p) for p in (
+    r'(?:\+|00)\s?\d[\d\s.\-]{7,16}\d',                         # +237 6.. / 00 33 ..
+    r'(?<![\d.,])(?:237[\s.\-]?)?[62](?:[\s.\-]?\d){8}(?![\d.,])',    # mobiles et fixes camerounais
+    r'[a-zA-Z0-9._%+\-]+\s*@\s*[a-zA-Z0-9.\-]+\s*\.\s*[a-zA-Z]{2,}',
+    r'(?i)\b[\w.%+-]+\s*[(\[{<]?\s*(?:at|arobase|chez)\s*[)\]}>]?\s*[\w-]+\s*[(\[{<]?\s*(?:dot|point)\s*[)\]}>]?\s*[a-z]{2,4}\b',
+    r'(?i)https?://\S+|www\.[a-z0-9\-]+\.[a-z]{2,}\S*|(?:wa\.me|t\.me)/\S*',
+)]
+
+def mask_contacts(text):
+    """Remplace téléphones, e-mails et liens par « [coordonnées masquées] ». None et non-texte : inchangés."""
+    if not isinstance(text, str) or not text:
+        return text
+    for p in _MASK_PATTERNS:
+        text = p.sub(_MASK, text)
+    return text
+
 _ANON_PREFIX = {"fr": "Partenaire", "en": "Partner"}
 
 def generate_anonymous_id(user_id: str) -> str:
