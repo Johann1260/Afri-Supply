@@ -1,52 +1,74 @@
 # AfriSupply — état actuel face au logigramme cible
 
-Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux et 21 clics universels).
+Comparaison du site en production (version du 4 décembre 2026, commit `b5974cd`) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
 
-**Méthode.** Chaque étape du logigramme reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes que vous avez écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont marquées « reportée » : elles comptent dans le taux **cible complète** mais pas dans le taux **périmètre de lancement**.
+**Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `343827b`).
 
 ## En bref
 
-| | Étapes | Cible complète | Périmètre de lancement |
+| | Étapes | Cible complète | Lancement (avant → maintenant) |
 |---|---:|---:|---:|
-| I Entrer | 17 | 76 % | 81 % |
-| II Acheter | 56 | 62 % | 70 % |
-| III Vendre | 45 | 78 % | 88 % |
-| IV Administrer | 42 | 67 % | 68 % |
-| Clics universels | 21 | 71 % | 71 % |
-| **Total** | **181** | **69 %** | **75 %** |
+| I Entrer | 17 | 82 % | 81 % → **88 %** (+7) |
+| II Acheter | 56 | 72 % | 70 % → **83 %** (+13) |
+| III Vendre | 45 | 79 % | 88 % → **89 %** (+1) |
+| IV Administrer | 42 | 69 % | 68 % → **71 %** (+3) |
+| Clics universels | 21 | 76 % | 71 % → **76 %** (+5) |
+| **Total** | **181** | **75 %** | 75 % → **81 %** (+6) |
+
+## Ce qui a changé depuis le dernier relevé
+
+- **C3.4 Retour à la dernière page visitée** — retour à la page consultée (fait)
+- **B1.6 Cocher « Comparer »** — case « Comparer » sur chaque carte (fait)
+- **B1.7 Comparateur flottant** — barre flottante et page /compare (4 produits) (fait)
+- **B1.9 Onglet « Promotions »** — onglet Promotions + filtre (fait)
+- **B6.8 Prolonger la date limite** — bouton Prolonger, fournisseurs prévenus (fait)
+- **B8.3 Pièces jointes** — photo ou PDF, après commande payée (fait)
+- **B8.4 Marquer comme résolu** — bouton Résolu, rouvert par un nouveau message (fait)
+- **F6.4 Onglet Performance (vues, taux de gain)** — onglet Performance (acceptation, délais, litiges, devis) ; vues et taux de gain manquent (partiel)
+- **A3.7 Relancer à J+2** — relance automatique unique à J+2 (fait)
+- **U.18 Partager le lien** — bouton Partager (fiche produit, demande de devis) (fait)
 
 ## Par flux
 
-| Flux | Étapes | Cible complète | Lancement | |
-|---|---:|---:|---:|---|
-| C1 Découvrir et s'orienter | 7 | 79 % | 79 % | ████████░░ |
-| C2 Créer un compte | 5 | 70 % | 88 % | █████████░ |
-| C3 Se connecter | 5 | 80 % | 80 % | ████████░░ |
-| B1 Rechercher et explorer | 9 | 44 % | 44 % | ████░░░░░░ |
-| B2 Fiche produit | 7 | 79 % | 79 % | ████████░░ |
-| B3 Panier et paiement protégé | 7 | 50 % | 70 % | ███████░░░ |
-| B4 Suivre, réceptionner, évaluer | 7 | 100 % | 100 % | ██████████ |
-| B5 Décrire un besoin | 7 | 64 % | 75 % | ████████░░ |
-| B6 Comparer et attribuer | 8 | 88 % | 88 % | █████████░ |
-| B7 Compte entreprise | 7 | 21 % | 50 % | █████░░░░░ |
-| B8 Messagerie | 4 | 38 % | 38 % | ████░░░░░░ |
-| F1 Onboarding fournisseur | 7 | 93 % | 93 % | █████████░ |
-| F2 Publier ses produits | 10 | 80 % | 89 % | █████████░ |
-| F3 Promotions et visibilité | 7 | 36 % | 83 % | ████████░░ |
-| F4 Répondre aux devis | 6 | 83 % | 83 % | ████████░░ |
-| F5 Exécuter une commande | 7 | 86 % | 86 % | █████████░ |
-| F6 Finances et boutique | 8 | 88 % | 88 % | █████████░ |
-| A1 Vérifier les fournisseurs | 7 | 93 % | 93 % | █████████░ |
-| A2 Modérer le catalogue | 6 | 75 % | 90 % | █████████░ |
-| A3 Traiter un sourcing | 10 | 50 % | 50 % | █████░░░░░ |
-| A4 Paiements et séquestre | 7 | 57 % | 57 % | ██████░░░░ |
-| A5 Arbitrer un litige | 4 | 75 % | 75 % | ████████░░ |
-| A6 Piloter et paramétrer | 8 | 62 % | 62 % | ██████░░░░ |
-| U Clics universels | 21 | 71 % | 71 % | ███████░░░ |
+| Flux | Étapes | Cible complète | Lancement | Évolution | |
+|---|---:|---:|---:|---:|---|
+| C1 Découvrir et s'orienter | 7 | 79 % | 79 % | = | ████████░░ |
+| C2 Créer un compte | 5 | 70 % | 88 % | = | █████████░ |
+| C3 Se connecter | 5 | 100 % | 100 % | +20 | ██████████ |
+| B1 Rechercher et explorer | 9 | 78 % | 78 % | +34 | ████████░░ |
+| B2 Fiche produit | 7 | 79 % | 79 % | = | ████████░░ |
+| B3 Panier et paiement protégé | 7 | 50 % | 70 % | = | ███████░░░ |
+| B4 Suivre, réceptionner, évaluer | 7 | 100 % | 100 % | = | ██████████ |
+| B5 Décrire un besoin | 7 | 64 % | 75 % | = | ████████░░ |
+| B6 Comparer et attribuer | 8 | 100 % | 100 % | +12 | ██████████ |
+| B7 Compte entreprise | 7 | 21 % | 50 % | = | █████░░░░░ |
+| B8 Messagerie | 4 | 88 % | 88 % | +50 | █████████░ |
+| F1 Onboarding fournisseur | 7 | 93 % | 93 % | = | █████████░ |
+| F2 Publier ses produits | 10 | 80 % | 89 % | = | █████████░ |
+| F3 Promotions et visibilité | 7 | 36 % | 83 % | = | ████████░░ |
+| F4 Répondre aux devis | 6 | 83 % | 83 % | = | ████████░░ |
+| F5 Exécuter une commande | 7 | 86 % | 86 % | = | █████████░ |
+| F6 Finances et boutique | 8 | 94 % | 94 % | +6 | █████████░ |
+| A1 Vérifier les fournisseurs | 7 | 93 % | 93 % | = | █████████░ |
+| A2 Modérer le catalogue | 6 | 75 % | 90 % | = | █████████░ |
+| A3 Traiter un sourcing | 10 | 60 % | 60 % | +10 | ██████░░░░ |
+| A4 Paiements et séquestre | 7 | 57 % | 57 % | = | ██████░░░░ |
+| A5 Arbitrer un litige | 4 | 75 % | 75 % | = | ████████░░ |
+| A6 Piloter et paramétrer | 8 | 62 % | 62 % | = | ██████░░░░ |
+| U Clics universels | 21 | 76 % | 76 % | +5 | ████████░░ |
+
+## Flux les plus en retard (lancement)
+
+- **B7 Compte entreprise** — 50 %. Manque : étapes partielles seulement.
+- **A4 Paiements et séquestre** — 57 %. Manque : Écarts de rapprochement; Résoudre un écart.
+- **A3 Traiter un sourcing** — 60 %. Manque : Planifier un appel; Rédiger la recommandation.
+- **A6 Piloter et paramétrer** — 62 %. Manque : Détail par famille / ville / période; Publier la grille (préavis 30 j).
+- **B3 Panier et paiement protégé** — 70 %. Manque : Carnet d'adresses et créneau.
+- **B5 Décrire un besoin** — 75 %. Manque : étapes partielles seulement.
 
 ## Détail des étapes
 
-✅ fait · 🟡 partiel · ❌ manquant · ⏸ reporté
+✅ fait · 🟡 partiel · ❌ manquant · ⏸ reporté · 🆕 nouveau depuis le dernier relevé
 
 ### C1 Découvrir et s'orienter
 
@@ -71,7 +93,7 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - ✅ C3.1 Connexion e-mail ou téléphone
 - ✅ C3.2 Mot de passe
 - ✅ C3.3 Verrouillage après échecs
-- ❌ C3.4 Retour à la dernière page visitée
+- ✅ C3.4 Retour à la dernière page visitée 🆕
 - ✅ C3.5 Mot de passe oublié par SMS ou e-mail
 
 ### B1 Rechercher et explorer
@@ -81,10 +103,10 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - 🟡 B1.3 Filtres techniques (norme, dimension)
 - 🟡 B1.4 Tri pertinence / prix livré / délai / note
 - ✅ B1.5 Liste de résultats
-- ❌ B1.6 Cocher « Comparer »
-- ❌ B1.7 Comparateur flottant
+- ✅ B1.6 Cocher « Comparer » 🆕
+- ✅ B1.7 Comparateur flottant 🆕
 - ✅ B1.8 Favori
-- ❌ B1.9 Onglet « Promotions »
+- ✅ B1.9 Onglet « Promotions » 🆕
 
 ### B2 Fiche produit
 
@@ -135,7 +157,7 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - ✅ B6.5 Attribuer par lot
 - ✅ B6.6 Détail d'un devis
 - ✅ B6.7 Export PDF pour le comité d'achat
-- ❌ B6.8 Prolonger la date limite
+- ✅ B6.8 Prolonger la date limite 🆕
 
 ### B7 Compte entreprise
 
@@ -151,8 +173,8 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 
 - 🟡 B8.1 Fil rattaché au produit / devis / commande
 - ✅ B8.2 Envoi avec détection des coordonnées
-- ❌ B8.3 Pièces jointes
-- ❌ B8.4 Marquer comme résolu
+- ✅ B8.3 Pièces jointes 🆕
+- ✅ B8.4 Marquer comme résolu 🆕
 
 ### F1 Onboarding fournisseur
 
@@ -211,7 +233,7 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - ✅ F6.1 Onglet Finances (séquestré, à verser, versé)
 - ✅ F6.2 Relevé mensuel PDF
 - ✅ F6.3 Coordonnées de versement
-- ❌ F6.4 Onglet Performance (vues, taux de gain)
+- 🟡 F6.4 Onglet Performance (vues, taux de gain) 🆕
 - ✅ F6.5 Répondre aux avis
 - ✅ F6.6 Personnaliser la boutique
 - ✅ F6.7 Publier la boutique
@@ -244,7 +266,7 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - 🟡 A3.4 Découper en lots
 - ✅ A3.5 Sélectionner 5–8 fournisseurs
 - ✅ A3.6 Consulter
-- ❌ A3.7 Relancer à J+2
+- ✅ A3.7 Relancer à J+2 🆕
 - 🟡 A3.8 Normaliser et annoter le comparatif
 - ❌ A3.9 Rédiger la recommandation
 - 🟡 A3.10 Publier à l'acheteur
@@ -296,7 +318,7 @@ Comparaison du site en production (version du 4 décembre 2026) avec *AfriSupply
 - ✅ U.15 Pagination
 - 🟡 U.16 Exporter
 - ✅ U.17 Télécharger PDF
-- ❌ U.18 Partager le lien
+- ✅ U.18 Partager le lien 🆕
 - 🟡 U.19 Signaler (produit, message, avis)
 - ✅ U.20 CGU / confidentialité / tarifs
 - ❌ U.21 Choix des canaux de notification
