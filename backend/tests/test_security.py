@@ -106,8 +106,20 @@ class TestBlockedAccounts:
         u = await make_user("buyer", account_status="deleted")
         assert (await client.get("/api/auth/me", headers=u["headers"])).status_code == 403
 
-    async def test_pending_review_supplier_cannot_create_product(self, client, make_user, category):
+    async def test_pending_review_supplier_product_stays_private(self, client, make_user, category, admin):
+        """Un fournisseur en vérification prépare son catalogue, mais rien n'est public avant son approbation."""
         s = await make_user("supplier", account_status="pending_review")
+        r = await client.post("/api/products", headers=s["headers"],
+                              data={"name": "Tube", "price": "1000", "category_id": category["id"]})
+        assert r.status_code == 200, r.text
+        pid = r.json()["id"]
+        assert (await client.get(f"/api/products/{pid}")).status_code == 404
+        assert all(p["id"] != pid for p in (await client.get("/api/products")).json())
+        r = await client.put(f"/api/admin/products/{pid}/approve", headers=admin["headers"])
+        assert r.status_code == 409  # dossier fournisseur d'abord
+
+    async def test_unverified_supplier_cannot_create_product(self, client, make_user, category):
+        s = await make_user("supplier", account_status="rejected")
         r = await client.post("/api/products", headers=s["headers"],
                               data={"name": "Tube", "price": "1000", "category_id": category["id"]})
         assert r.status_code == 403

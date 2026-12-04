@@ -84,12 +84,12 @@ class TestOrders:
     async def test_status_transitions(self, client, buyer, supplier, product, make_order):
         order = await make_order(buyer, product)
         oid = order["id"]
-        r = await client.put(f"/api/orders/{oid}/status", headers=buyer["headers"], params={"status": "confirmed"})
-        assert r.status_code == 403
-        r = await client.put(f"/api/orders/{oid}/status", headers=supplier["headers"], params={"status": "shipped"})
+        assert (await client.post(f"/api/orders/{oid}/accept", headers=buyer["headers"])).status_code == 403
+        r = await client.post(f"/api/orders/{oid}/ship", headers=supplier["headers"], json={"carrier": "Test"})
         assert r.status_code == 400  # pending → shipped interdit
         r = await client.put(f"/api/orders/{oid}/status", headers=supplier["headers"], params={"status": "confirmed"})
-        assert r.status_code == 200
+        assert r.status_code == 400  # l'ancienne route ne sert plus aux étapes guidées
+        assert (await client.post(f"/api/orders/{oid}/accept", headers=supplier["headers"])).status_code == 200
         r = await client.get(f"/api/orders/{oid}/tracking", headers=buyer["headers"])
         assert r.status_code == 200 and len(r.json()) >= 1
 

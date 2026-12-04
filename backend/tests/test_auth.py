@@ -15,7 +15,8 @@ class TestRegister:
     async def test_register_success(self, client, db_ready):
         email = _email()
         r = await client.post("/api/auth/register", json={
-            "email": email, "password": "Test1234!", "full_name": "New User", "user_type": "buyer"})
+            "email": email, "password": "Test1234!", "full_name": "New User", "user_type": "buyer",
+            "phone": f"+2376{uuid.uuid4().int % 10**8:08d}"})
         assert r.status_code == 200, r.text
         data = r.json()
         assert "access_token" in data
@@ -27,7 +28,8 @@ class TestRegister:
 
     async def test_register_duplicate_case_insensitive(self, client, buyer):
         r = await client.post("/api/auth/register", json={
-            "email": buyer["email"].upper(), "password": "Test1234!", "full_name": "Dup", "user_type": "buyer"})
+            "email": buyer["email"].upper(), "password": "Test1234!", "full_name": "Dup", "user_type": "buyer",
+            "phone": f"+2376{uuid.uuid4().int % 10**8:08d}"})
         assert r.status_code == 400
         assert "déjà utilisé" in r.json()["detail"]
 

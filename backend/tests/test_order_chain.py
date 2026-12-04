@@ -59,9 +59,15 @@ class TestOrderChain:
     async def test_escrow_window_starts_at_delivery(self, client, buyer, admin, supplier, product):
         o = await _paid_order(client, buyer, admin, product, 3, supplier)
         h = supplier["headers"]
-        for st in ("confirmed", "processing", "shipped", "delivered"):
-            r = await client.put(f"/api/orders/{o['id']}/status", headers=h, params={"status": st})
-            assert r.status_code == 200, (st, r.text)
+        assert (await client.post(f"/api/orders/{o['id']}/accept", headers=h)).status_code == 200
+        r = await client.post(f"/api/orders/{o['id']}/ship", headers=h, json={"carrier": "Transporteur test"})
+        assert r.status_code == 200, r.text
+        async with get_sessionmaker()() as s:
+            code = (await s.get(Order, uuid.UUID(o["id"]))).delivery_code
+        bad = "000000" if code != "000000" else "111111"
+        assert (await client.post(f"/api/orders/{o['id']}/deliver", headers=h, json={"code": bad})).status_code == 400
+        r = await client.post(f"/api/orders/{o['id']}/deliver", headers=h, json={"code": code})
+        assert r.status_code == 200, r.text
         ta = await _ta(o["id"])
         assert ta.hold_until > datetime.now(timezone.utc) + timedelta(days=1)
         async with get_sessionmaker()() as s:
@@ -73,7 +79,7 @@ class TestOrderChain:
 
     async def test_supplier_cancel_refunds_and_restocks(self, client, buyer, admin, supplier, product):
         o = await _paid_order(client, buyer, admin, product, 4, supplier)
-        r = await client.put(f"/api/orders/{o['id']}/status", headers=supplier["headers"], params={"status": "cancelled"})
+        r = await client.post(f"/api/orders/{o['id']}/cancel", headers=supplier["headers"], json={"reason": "Rupture de stock"})
         assert r.status_code == 200, r.text
         async with get_sessionmaker()() as s:
             order = await s.get(Order, uuid.UUID(o["id"]))

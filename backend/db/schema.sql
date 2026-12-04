@@ -521,7 +521,7 @@ create index admin_logs_created_idx on public.admin_logs (created_at desc);
 create table public.otp_codes (                       -- repli quand Redis est indisponible
   user_id    uuid not null references public.users(id) on delete cascade,
   purpose    text not null check (purpose in
-               ('verify_email','change_email','reset_password','login_2fa','order_confirm')),
+               ('verify_email','verify_phone','change_email','reset_password','login_2fa','order_confirm')),
   code_hash  text not null,                            -- ne plus stocker le code en clair
   attempts   smallint not null default 0 check (attempts <= 10),
   expires_at timestamptz not null,
