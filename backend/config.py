@@ -51,6 +51,21 @@ class Settings(BaseSettings):
     twilio_phone_number: str = ""
     twilio_whatsapp_number: str = ""
 
+    # Notch Pay (Mobile Money MTN / Orange confirmé automatiquement). Sans clé : confirmation
+    # manuelle du Mobile Money par un admin.
+    notchpay_public_key: str = ""
+    notchpay_private_key: str = ""          # en-tête X-Grant (opérations sensibles)
+    notchpay_webhook_secret: str = ""       # vérifie x-notch-signature
+    notchpay_base_url: str = "https://api.notchpay.co"
+
+    # Virement bancaire : réservé aux commandes d'au moins ce montant, stock réservé 72 h
+    bank_transfer_min_xaf: int = 500_000
+    bank_transfer_hold_hours: int = 72
+    bank_name: str = ""
+    bank_account_holder: str = "AfriSupply"
+    bank_account_number: str = ""           # RIB / IBAN du compte séquestre
+    bank_swift: str = ""
+
     # Trade Assurance
     escrow_hold_days: int = 14
 
@@ -77,6 +92,14 @@ class Settings(BaseSettings):
     @property
     def realtime_enabled(self) -> bool:
         return bool(self.storage_enabled and self.supabase_jwt_secret and self.supabase_anon_key)
+
+    @property
+    def notchpay_enabled(self) -> bool:
+        return bool(self.notchpay_public_key)
+
+    @property
+    def bank_transfer_enabled(self) -> bool:
+        return bool(self.bank_name and self.bank_account_number)
 
     @property
     def is_prod(self) -> bool:

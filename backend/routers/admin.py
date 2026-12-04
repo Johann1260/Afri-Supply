@@ -305,6 +305,16 @@ async def list_pending_momo(u: dict = Depends(require_perm("manage_momo")), sess
         out.append(d)
     return out
 
+@router.get("/payment-transactions/pending-transfers")
+async def list_pending_transfers(u: dict = Depends(require_perm("manage_momo")), session: AsyncSession = Depends(get_session)):
+    """Virements bancaires annoncés, en attente de réception sur le compte séquestre."""
+    rows = (await session.execute(select(PaymentTransaction, User.email, User.full_name, User.company_name)
+            .join(User, User.id == PaymentTransaction.user_id)
+            .where(PaymentTransaction.payment_type == "bank_transfer", PaymentTransaction.status == "pending")
+            .order_by(PaymentTransaction.expires_at).limit(200))).all()
+    return [{**row_to_dict(tx), "amount": float(tx.amount_xaf), "reference": f"AFS-{str(tx.id)[:8].upper()}",
+             "buyer_email": e, "buyer_name": c or n} for tx, e, n, c in rows]
+
 @router.get("/refunds")
 async def list_refunds(status: str = Query("pending", pattern="^(pending|completed)$"),
                        u: dict = Depends(require_perm("manage_escrow")), session: AsyncSession = Depends(get_session)):

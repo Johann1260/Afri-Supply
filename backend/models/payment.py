@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional
 
 class CheckoutRequest(BaseModel):
@@ -13,6 +13,20 @@ class MobileMoneyRequest(BaseModel):
     phone_number: str
     network: str
     country_code: str = "CM"
+    shipping_address: Optional[str] = None
+    shipping_city: Optional[str] = None
+    shipping_country: Optional[str] = None
+    notes: Optional[str] = None
+
+class NotchPayRequest(BaseModel):
+    phone_number: str = Field(..., pattern=r"^\+?237[0-9]{9}$")
+    network: str = Field(..., pattern="^(MTN|Orange)$")
+    shipping_address: Optional[str] = None
+    shipping_city: Optional[str] = None
+    shipping_country: Optional[str] = None
+    notes: Optional[str] = None
+
+class BankTransferRequest(BaseModel):
     shipping_address: Optional[str] = None
     shipping_city: Optional[str] = None
     shipping_country: Optional[str] = None

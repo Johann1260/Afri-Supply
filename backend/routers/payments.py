@@ -12,13 +12,14 @@ from db.models import CartItem, Dispute, Order, OrderItem, PaymentTransaction, P
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, require_perm
-from models.payment import CheckoutRequest, MobileMoneyRequest
+from models.payment import BankTransferRequest, CheckoutRequest, MobileMoneyRequest, NotchPayRequest
 from models.trade_assurance import TradeAssuranceCreate, DisputeCreate
 from services.admin_log_service import log_action as _log
 from services.email_service import send_email
 from services.notification_service import add_notification
 from services import delivery_service as delivery
 from services import order_service as order_svc
+from services import notchpay_service as notchpay
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -106,14 +107,16 @@ async def _create_orders_from_snapshot(session: AsyncSession, tx: PaymentTransac
     supplier_items: dict = {}
     stock_errors: list[str] = []
     shortfall = Decimal("0")
+    reserved = bool(tx.stock_reserved)  # virement : stock déjà retiré à l'initiation
     for pid, quantity in qty_map.items():
         p = prods.get(pid)
-        if not p or p.stock_quantity < quantity:
+        if not p or (not reserved and p.stock_quantity < quantity):
             name = p.name if p else next((i["locked_name"] for i in snapshot if parse_uuid(i["product_id"]) == pid), str(pid))
             stock_errors.append(f"{name} ({quantity})")
             shortfall += price_lock[pid] * quantity
             continue
-        p.stock_quantity -= quantity
+        if not reserved:
+            p.stock_quantity -= quantity
         # Prix verrouillé au moment du paiement (évite toute divergence montant payé ↔ commande)
         supplier_items.setdefault(p.supplier_id, []).append(OrderItem(
             product_id=p.id, product_name=p.name, product_image=(p.images or [None])[0],
@@ -333,6 +336,186 @@ async def confirm_mobile_money(transaction_id: str, admin: dict = Depends(requir
             pass
     return {"message": "Paiement confirmé", "status": "completed",
             "order_ids": [str(o.id) for o in orders]}
+
+# ── Notch Pay : Mobile Money confirmé automatiquement ────────────────────────
+@router.get("/checkout/methods")
+async def checkout_methods():
+    """Moyens de paiement disponibles (l'interface n'affiche que ceux-ci)."""
+    return {"notchpay": settings.notchpay_enabled, "mobile_money_manual": True,
+            "card": bool(settings.stripe_api_key), "bank_transfer": settings.bank_transfer_enabled,
+            "bank_transfer_min_xaf": settings.bank_transfer_min_xaf,
+            "bank_transfer_hold_hours": settings.bank_transfer_hold_hours}
+
+async def _finalize_notchpay(session: AsyncSession, tx_id) -> tuple[PaymentTransaction | None, list[Order]]:
+    """Relit le paiement chez Notch Pay et, s'il est payé du bon montant, crée les commandes.
+    Idempotent : verrou de ligne + seule la transition initiated → paid crée des commandes."""
+    tx = (await session.execute(select(PaymentTransaction).where(
+        PaymentTransaction.id == tx_id, PaymentTransaction.payment_type == "notchpay").with_for_update())
+        ).scalar_one_or_none()
+    if not tx or tx.status != "initiated":
+        return tx, []
+    info = await notchpay.fetch(str(tx.id))
+    if info["status"] in ("failed", "canceled", "cancelled", "expired", "rejected"):
+        tx.status = "failed"
+        await session.commit()
+        return tx, []
+    if info["status"] != "complete":
+        return tx, []
+    try:
+        amount_ok = Decimal(str(info["amount"])) == tx.amount_xaf and info["currency"] in ("XAF", "")
+    except Exception:
+        amount_ok = False
+    if not amount_ok:
+        logger.error(f"Notch Pay : montant incohérent pour {tx.id} ({info})")
+        tx.status = "needs_review"
+        await session.commit()
+        return tx, []
+    tx.status, tx.paid_at = "paid", _now()
+    orders = await _create_orders_from_snapshot(session, tx, "notchpay")
+    await session.commit()
+    await _email_suppliers(session, orders)
+    return tx, orders
+
+@router.post("/checkout/notchpay")
+@_limiter.limit("5/minute")
+async def notchpay_checkout(data: NotchPayRequest, request: Request, u: dict = Depends(get_current_user),
+                            session: AsyncSession = Depends(get_session)):
+    """Paiement MTN / Orange Money : la demande arrive sur le téléphone, l'acheteur valide avec son
+    code secret, la commande est créée dès la confirmation de l'opérateur."""
+    if not settings.notchpay_enabled:
+        raise HTTPException(503, "Paiement Mobile Money automatique indisponible : utilisez le Mobile Money manuel")
+    if data.network not in notchpay.CHANNELS:
+        raise HTTPException(400, "Réseau : MTN ou Orange")
+    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    tx = PaymentTransaction(user_id=parse_uuid(u["id"]), payment_type="notchpay", status="initiated",
+        amount_xaf=q["total"], phone_number=data.phone_number, network=data.network,
+        cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True,
+        shipping_address=data.shipping_address, shipping_city=data.shipping_city,
+        shipping_country=data.shipping_country, notes=data.notes)
+    session.add(tx)
+    await session.flush()
+    try:
+        init = await notchpay.initialize(reference=str(tx.id), amount=q["total"], email=u["email"],
+            phone=data.phone_number, network=data.network,
+            callback=f"{settings.frontend_url}/checkout?notchpay={tx.id}",
+            description=f"Commande AfriSupply {str(tx.id)[:8].upper()}")
+        tx.provider_reference = init["provider_reference"]
+        await notchpay.charge(str(tx.id), data.network, data.phone_number)
+    except notchpay.NotchPayError as e:
+        await session.rollback()
+        raise HTTPException(502, f"Paiement non lancé : {e}")
+    await session.commit()
+    return {"transaction_id": str(tx.id), "status": "initiated", "amount": float(tx.amount_xaf),
+            "authorization_url": init.get("authorization_url"),
+            "message": "Validez le paiement sur votre téléphone avec votre code secret Mobile Money."}
+
+@router.get("/checkout/notchpay/{transaction_id}")
+async def notchpay_status(transaction_id: str, u: dict = Depends(get_current_user),
+                          session: AsyncSession = Depends(get_session)):
+    """Sondé par la page de paiement : vérifie chez Notch Pay et crée les commandes si c'est payé."""
+    tid = parse_uuid(transaction_id)
+    tx = await session.get(PaymentTransaction, tid) if tid else None
+    if not tx or str(tx.user_id) != u["id"] or tx.payment_type != "notchpay":
+        raise HTTPException(404, "Transaction inconnue")
+    if tx.status == "initiated":
+        try:
+            tx, _ = await _finalize_notchpay(session, tid)
+        except notchpay.NotchPayError:
+            pass  # réessai au prochain sondage ou au webhook
+    order_ids = (await session.execute(select(Order.id).where(Order.payment_transaction_id == tid))).scalars().all()
+    return {"status": tx.status, "order_ids": [str(i) for i in order_ids]}
+
+@router.post("/webhook/notchpay")
+async def notchpay_webhook(request: Request, session: AsyncSession = Depends(get_session)):
+    payload = await request.body()
+    if not notchpay.valid_signature(payload, request.headers.get("x-notch-signature")):
+        raise HTTPException(400, "Signature invalide")
+    try:
+        import json
+        event = json.loads(payload)
+    except ValueError:
+        raise HTTPException(400, "Corps invalide")
+    data = event.get("data") or {}
+    ref = parse_uuid(data.get("merchant_reference") or data.get("reference") or "")
+    if ref and str(event.get("type", "")).startswith("payment."):
+        try:
+            await _finalize_notchpay(session, ref)  # l'état est relu chez Notch Pay, jamais pris du webhook
+        except notchpay.NotchPayError:
+            raise HTTPException(503, "Vérification impossible, réessayez")  # Notch Pay rejouera
+    return {"status": "ok"}
+
+# ── Virement bancaire (gros montants) ───────────────────────────────────────
+def _transfer_out(tx: PaymentTransaction) -> dict:
+    return {"transaction_id": str(tx.id), "status": tx.status, "amount": float(tx.amount_xaf),
+            "reference": f"AFS-{str(tx.id)[:8].upper()}",
+            "expires_at": tx.expires_at.isoformat() if tx.expires_at else None,
+            "bank": {"name": settings.bank_name, "holder": settings.bank_account_holder,
+                     "account_number": settings.bank_account_number, "swift": settings.bank_swift}}
+
+@router.post("/checkout/bank-transfer")
+@_limiter.limit("5/minute")
+async def bank_transfer_checkout(data: BankTransferRequest, request: Request, u: dict = Depends(get_current_user),
+                                 session: AsyncSession = Depends(get_session)):
+    """Commandes d'au moins 500 000 XAF : le stock est réservé 72 h en attendant le virement."""
+    if not settings.bank_transfer_enabled:
+        raise HTTPException(503, "Virement bancaire indisponible pour le moment")
+    uid = parse_uuid(u["id"])
+    pending = (await session.execute(select(PaymentTransaction).where(
+        PaymentTransaction.user_id == uid, PaymentTransaction.payment_type == "bank_transfer",
+        PaymentTransaction.status == "pending"))).scalars().first()
+    if pending:
+        return _transfer_out(pending)
+    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    if q["total"] < settings.bank_transfer_min_xaf:
+        raise HTTPException(400, f"Virement réservé aux commandes d'au moins {settings.bank_transfer_min_xaf:,} XAF")
+    # Réservation du stock (verrou, ordre stable) : retiré maintenant, rendu si le virement n'arrive pas
+    qty: dict = {}
+    for i in cart_snapshot:
+        qty[parse_uuid(i["product_id"])] = qty.get(parse_uuid(i["product_id"]), 0) + int(i["quantity"])
+    prods = (await session.execute(select(Product).where(Product.id.in_(list(qty))).order_by(Product.id)
+                                   .with_for_update())).scalars().all()
+    for p in prods:
+        if p.stock_quantity < qty[p.id]:
+            raise HTTPException(409, f"Stock insuffisant pour {p.name}")
+        p.stock_quantity -= qty[p.id]
+    tx = PaymentTransaction(user_id=uid, payment_type="bank_transfer", status="pending", amount_xaf=q["total"],
+        cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True, stock_reserved=True,
+        expires_at=_now() + timedelta(hours=settings.bank_transfer_hold_hours),
+        shipping_address=data.shipping_address, shipping_city=data.shipping_city,
+        shipping_country=data.shipping_country, notes=data.notes)
+    session.add(tx)
+    await session.commit()
+    await session.refresh(tx)
+    return _transfer_out(tx)
+
+@router.post("/checkout/bank-transfer/{transaction_id}/confirm")
+async def confirm_bank_transfer(transaction_id: str, data: dict, admin: dict = Depends(require_perm("manage_momo")),
+                                session: AsyncSession = Depends(get_session)):
+    """Admin : virement reçu sur le compte séquestre (référence bancaire obligatoire)."""
+    ref = str(data.get("reference") or "").strip()
+    if len(ref) < 3: raise HTTPException(400, "Référence du virement requise")
+    tid = parse_uuid(transaction_id)
+    tx = (await session.execute(select(PaymentTransaction).where(PaymentTransaction.id == tid,
+          PaymentTransaction.payment_type == "bank_transfer").with_for_update())).scalar_one_or_none() if tid else None
+    if not tx: raise HTTPException(404, "Virement non trouvé")
+    if tx.status != "pending": raise HTTPException(400, f"Virement déjà traité ({tx.status})")
+    tx.status, tx.completed_at, tx.confirmed_by = "completed", _now(), parse_uuid(admin["id"])
+    tx.provider_reference = ref[:120]
+    orders = await _create_orders_from_snapshot(session, tx, "bank_transfer")
+    add_notification(session, tx.user_id, "order", "Virement reçu",
+                     f"Votre virement de {tx.amount_xaf:,.0f} XAF est reçu : vos commandes sont transmises aux fournisseurs.")
+    await _log(admin["id"], admin.get("full_name", "Admin"), "confirm_transfer",
+               f"Virement {transaction_id} reçu, réf. {ref}", "payment", transaction_id, session=session)
+    await session.commit()
+    await _email_suppliers(session, orders)
+    return {"message": "Virement confirmé", "order_ids": [str(o.id) for o in orders]}
+
+@router.get("/checkout/bank-transfer/pending")
+async def my_pending_transfer(u: dict = Depends(get_current_user), session: AsyncSession = Depends(get_session)):
+    tx = (await session.execute(select(PaymentTransaction).where(
+        PaymentTransaction.user_id == parse_uuid(u["id"]), PaymentTransaction.payment_type == "bank_transfer",
+        PaymentTransaction.status == "pending"))).scalars().first()
+    return _transfer_out(tx) if tx else None
 
 # ── Trade Assurance (Escrow) ─────────────────────────────────────────────────
 async def _get_ta(session: AsyncSession, ta_id: str, lock: bool = False) -> TradeAssurance:

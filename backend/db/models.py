@@ -177,6 +177,9 @@ class PaymentTransaction(Base):
     shipping_country: Mapped[Optional[str]]
     notes: Mapped[Optional[str]]
     confirmed_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    provider_reference: Mapped[Optional[str]]   # migration 0006 : référence Notch Pay
+    expires_at: Mapped[Optional[datetime]]      # virement : réservation de stock jusqu'à
+    stock_reserved: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     paid_at: Mapped[Optional[datetime]]
     completed_at: Mapped[Optional[datetime]]
