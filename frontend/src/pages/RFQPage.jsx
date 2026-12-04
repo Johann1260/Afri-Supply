@@ -369,7 +369,7 @@ export default function RFQPage() {
   const [total, setTotal] = useState(0);
 
   const [showCreate, setShowCreate] = useState(false);
-  const [showLots, setShowLots] = useState(false);
+  const [showLots, setShowLots] = useState(() => new URLSearchParams(window.location.search).get('draft') === '1');
   const [quoteTarget, setQuoteTarget] = useState(null);
 
   const LIMIT = 20;
@@ -394,7 +394,7 @@ export default function RFQPage() {
     }
   }, [page, statusFilter, isSupplier]);
 
-  useEffect(() => { fetchRfqs(); }, [fetchRfqs]);
+  useEffect(() => { if (user) fetchRfqs(); else setLoading(false); }, [fetchRfqs, user]);
 
   const filtered = rfqs.filter(r => {
     if (!search) return true;
@@ -417,6 +417,11 @@ export default function RFQPage() {
               {isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
             </p>
           </div>
+          {!user && (
+            <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
+              <Plus size={16} className="mr-1" /> {locale === 'en' ? 'Prepare a request' : 'Préparer une demande (sans compte)'}
+            </Button>
+          )}
           {isBuyer && (
             <div className="flex gap-2 flex-wrap">
               <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">

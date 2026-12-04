@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Package, CheckCircle, XCircle } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatPrice, formatDate } from '../../lib/utils';
-import { adminAPI } from '../../lib/api';
+import { adminAPI, extrasAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { Skeleton } from '../ui/skeleton';
 import { BACKEND_URL } from './shared';
@@ -76,7 +76,26 @@ const OrphanProductsPanel = () => {
   );
 };
 
+/** A2.1 : fiche de revue — score de qualité, éléments manquants, doublons probables (même fournisseur ou non). */
+const ReviewSheet = ({ productId }) => {
+  const [r, setR] = React.useState(null);
+  React.useEffect(() => { extrasAPI.productReview(productId).then((x) => setR(x.data)).catch(() => setR({ error: true })); }, [productId]);
+  if (!r) return <p className="text-xs text-slate-400">Analyse…</p>;
+  if (r.error) return <p className="text-xs text-red-500">Revue indisponible</p>;
+  const tone = r.score >= 75 ? 'text-emerald-700 bg-emerald-50' : r.score >= 50 ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50';
+  return (
+    <div className="mt-2 text-xs space-y-1" data-testid="review-sheet">
+      <span className={`inline-block px-2 py-0.5 rounded-full font-semibold ${tone}`}>Qualité {r.score}/100</span>
+      {r.missing?.length > 0 && <p className="text-slate-500">À compléter : {r.missing.join(' · ')}</p>}
+      {r.duplicates?.length > 0 && (
+        <p className="text-amber-700">Doublons possibles : {r.duplicates.map((d) => `${d.name} (${d.similarity} %${d.same_supplier ? ', même fournisseur' : ''})`).join(' · ')}</p>
+      )}
+    </div>
+  );
+};
+
 const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
+  const [reviewing, setReviewing] = React.useState(null);
   const { t } = useLocale();
   const [filter, setFilter] = useState('pending');
   const filtered = React.useMemo(() => products.filter(p => {
@@ -133,7 +152,9 @@ const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
                 <div className="flex gap-2 mt-1 text-[11px] text-slate-400">
                   <span className="font-mono">{p.id?.slice(0, 8).toUpperCase()}</span>
                   <span>· {formatDate(p.created_at)}</span>
+                  <button type="button" className="underline text-primary" onClick={() => setReviewing(reviewing === p.id ? null : p.id)}>Fiche de revue</button>
                 </div>
+                {reviewing === p.id && <ReviewSheet productId={p.id} />}
               </div>
               <div className="flex gap-2 shrink-0">
                 {!p.is_approved && (

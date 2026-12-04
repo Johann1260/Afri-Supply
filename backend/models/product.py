@@ -26,6 +26,7 @@ class ProductOut(BaseModel):
     category_id: Optional[str]=None; category_name: Optional[str]=None
     supplier_id: str; supplier_name: Optional[str]=None
     supplier_company: Optional[str]=None
+    supplier_vat_registered: bool = False
     price: float; unit: str; min_order_quantity: int; stock_quantity: int
     specifications: Optional[Dict[str,Any]]=None
     images: List[str] = []

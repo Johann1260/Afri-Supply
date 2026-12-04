@@ -15,6 +15,8 @@ import UsersTab        from '../components/admin/UsersTab';
 import MobileMoneyTab  from '../components/admin/MobileMoneyTab';
 import BypassTab       from '../components/admin/BypassTab';
 import EscrowTab       from '../components/admin/EscrowTab';
+import RefundsSection  from '../components/admin/RefundsSection';
+import CategoryAttributesTab from '../components/admin/CategoryAttributesTab';
 import ActualitesTab   from '../components/admin/ActualitesTab';
 import AdminsTab       from '../components/admin/AdminsTab';
 import LogsTab         from '../components/admin/LogsTab';
@@ -170,7 +172,8 @@ export default function AdminDashboard() {
       </header>
       <main className="flex-1 min-w-0 p-4 sm:p-6">
         {tab === 'overview'   && <AdminOverview stats={stats} />}
-        {tab === 'suppliers'  && <SuppliersTab suppliers={suppliers} onApprove={handleApproveSupplier} onReject={handleRejectSupplier} loadingId={actionId} onBadge={handleBadge} />}
+        {tab === 'suppliers'  && <SuppliersTab suppliers={suppliers} onApprove={handleApproveSupplier} onReject={handleRejectSupplier} loadingId={actionId} onBadge={handleBadge}
+          onVerified={(id) => setSuppliers(p => p.map(s => s.id === id ? { ...s, is_approved: true, account_status: 'active' } : s))} />}
         {tab === 'products'   && <ProductsTab products={products} onApprove={handleApproveProduct} onReject={handleRejectProduct} actionId={actionId} loading={dataLoading} />}
         {tab === 'orders'     && <OrdersTab orders={orders} loading={dataLoading} />}
         {tab === 'users'      && <UsersTab users={users} loading={dataLoading} onRefreshUsers={fetchAll} />}
@@ -182,6 +185,8 @@ export default function AdminDashboard() {
         {tab === 'momo'       && <MobileMoneyTab items={momo} loading={dataLoading} onConfirm={handleConfirmMomo} confirmingId={actionId} />}
         {tab === 'bypass'     && <BypassTab attempts={bypass} loading={dataLoading} />}
         {tab === 'escrow'     && <EscrowTab escrows={escrows} disputes={disputes} loading={dataLoading} />}
+        {tab === 'refunds'    && <RefundsSection />}
+        {tab === 'families'   && <CategoryAttributesTab />}
         {tab === 'actualites' && <ActualitesTab />}
         {tab === 'admins'     && <AdminsTab currentAdminId={user?.id} />}
         {tab === 'logs'       && <LogsTab />}

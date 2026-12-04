@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { adminFinanceAPI } from '../../lib/api';
+import { adminFinanceAPI, extrasAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
@@ -121,6 +121,12 @@ const FinanceTab = () => {
                   <Button size="sm" disabled={busy} onClick={() => act(() => adminFinanceAPI.approveBatch(b.id), tr('Lot approuvé', 'Batch approved'))}>{tr('Approuver', 'Approve')}</Button>)}
                 {b.status === 'draft' && b.created_by === user?.id && <span className="text-xs text-slate-400">{tr('En attente d\'un second admin', 'Awaiting a second admin')}</span>}
                 {b.status === 'approved' && (<>
+                  {/* A4.6 : virements Mobile Money envoyés par l'API Notch Pay ; les virements bancaires restent manuels */}
+                  <Button size="sm" variant="outline" disabled={busy}
+                          onClick={() => { if (window.confirm(tr('Envoyer maintenant les versements Mobile Money de ce lot ?', 'Send the Mobile Money payouts of this batch now?'))) act(() => extrasAPI.sendPayoutBatch(b.id), tr('Virements envoyés', 'Transfers sent')); }}>
+                    {tr('Envoyer (Mobile Money)', 'Send (Mobile Money)')}</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => extrasAPI.syncPayoutBatch(b.id), tr('Statuts mis à jour', 'Statuses updated'))}>
+                    {tr('Vérifier les virements', 'Check transfers')}</Button>
                   <Input className="w-48" placeholder={tr('Réf. du paiement', 'Payment reference')} value={refs[b.id] || ''} onChange={(e) => setRefs({ ...refs, [b.id]: e.target.value })} />
                   <Button size="sm" disabled={busy || (refs[b.id] || '').trim().length < 3} onClick={() => act(() => adminFinanceAPI.markBatchPaid(b.id, refs[b.id].trim()), tr('Lot marqué payé', 'Batch marked paid'))}>{tr('Marquer payé', 'Mark paid')}</Button>
                 </>)}

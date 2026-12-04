@@ -13,6 +13,7 @@ import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import ShareButton from '../common/ShareButton';
+import RfqAttachments from './RfqAttachments';
 
 const MODES = { standard: ['Ouverte à tous', 'Open to all'], express: ['Express (fournisseurs invités)', 'Express (invited suppliers)'], accompanied: ['Sourcing accompagné', 'Assisted sourcing'] };
 
@@ -130,6 +131,8 @@ const LotRFQView = ({ rfqId }) => {
           </div>
         )}
 
+        <RfqAttachments rfqId={rfqId} buyerId={d.buyer_id} />
+
         {/* Lots */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <table className="w-full text-sm">
@@ -143,7 +146,9 @@ const LotRFQView = ({ rfqId }) => {
                 <tr key={l.id} className="align-top">
                   <td className="px-4 py-3 font-medium">{l.position}. {l.title}{l.target_price ? <p className="text-xs text-slate-400 font-normal">{tr('Prix cible', 'Target')} {formatPrice(l.target_price)}</p> : null}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{l.quantity} {l.unit}</td>
-                  <td className="px-4 py-3 text-slate-500 hidden sm:table-cell whitespace-pre-line">{l.specifications || '—'}</td>
+                  <td className="px-4 py-3 text-slate-500 hidden sm:table-cell whitespace-pre-line">{l.specifications || (!l.grade && !(l.certificates || []).length ? '—' : '')}
+                    {l.grade && <span className="block text-xs text-slate-700">{tr('Nuance', 'Grade')} : {l.grade}</span>}
+                    {(l.certificates || []).length > 0 && <span className="block text-xs text-slate-700">{tr('Certificats', 'Certificates')} : {l.certificates.join(', ')}</span>}</td>
                   {d.can_quote && (
                     <td className="px-4 py-3 space-y-1 min-w-[160px]">
                       <Input type="number" min="0" placeholder="XAF" value={quote.lines[l.id]?.unit_price ?? ''}
@@ -257,7 +262,8 @@ const LotRFQView = ({ rfqId }) => {
                             ? <input type="radio" name={`lot-${lot.id}`} checked={choice[lot.id] === o.quotation_id} onChange={() => setChoice({ ...choice, [lot.id]: o.quotation_id })} />
                             : o.awarded && <Trophy className="w-4 h-4 text-green-600" weight="fill" />}</td>
                           <td>{o.supplier}{i === 0 && <span className="ml-1 text-[10px] bg-accent/10 text-accent px-1 rounded">{tr('meilleur score', 'top')}</span>}
-                            {!o.compliant && <span className="block text-orange-600 flex items-center gap-1"><Warning className="w-3 h-3" />{o.note || tr('Écart déclaré', 'Variant')}</span>}</td>
+                            {!o.compliant && <span className="block text-orange-600 flex items-center gap-1"><Warning className="w-3 h-3" />{o.note || tr('Écart déclaré', 'Variant')}</span>}
+                            {o.admin_note && <span className="block text-xs text-emerald-700">AfriSupply : {o.admin_note}</span>}</td>
                           <td className="text-right">{formatPrice(o.unit_price)}</td><td className="text-right">{formatPrice(o.total)}</td>
                           <td className="text-right">{o.delivery_time_days} j</td><td className="text-right">{o.rating || '—'}</td>
                           <td className="text-right font-semibold">{o.score}</td>

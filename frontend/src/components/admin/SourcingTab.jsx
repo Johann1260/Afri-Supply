@@ -10,6 +10,70 @@ import { toast } from 'sonner';
 const STEPS = [['new', 'Nouvelle', 'New'], ['qualifying', 'Qualification', 'Qualifying'], ['sourcing', 'Recherche', 'Sourcing'],
   ['quotes_ready', 'Devis reçus', 'Quotes in'], ['closed', 'Close', 'Closed']];
 
+/** A3.3 / A3.4 / A3.8 : fiche de besoin modifiable, découpage en lots (avant tout devis) et notes de l'équipe
+ * sur chaque devis, visibles de l'acheteur dans le comparatif. */
+const NL = String.fromCharCode(10);
+const NeedSheet = ({ rfqId, onSaved }) => {
+  const tr = useTr();
+  const [d, setD] = useState(null);
+  const [f, setF] = useState(null);
+  const [lotsText, setLotsText] = useState('');
+  const [cmp, setCmp] = useState(null);
+  const [notes, setNotes] = useState({});
+  const load = useCallback(async () => {
+    try {
+      const r = await sourcingAPI.details(rfqId); setD(r.data);
+      setF({ title: r.data.title || '', description: r.data.description || '', delivery_location: r.data.delivery_location || '',
+             delivery_deadline: (r.data.delivery_deadline || '').slice(0, 10) });
+      setLotsText((r.data.lots || []).map((l) => [l.title, l.quantity, l.unit, l.grade || ''].join(' | ')).join(NL));
+    } catch { setD(null); }
+    try { const c = await sourcingAPI.comparison(rfqId, {}); setCmp(c.data); } catch { setCmp(null); }
+  }, [rfqId]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (body, ok) => {
+    try { await sourcingAPI.adminUpdate(rfqId, body); toast.success(ok); load(); onSaved?.(); }
+    catch (e) { toast.error(apiError(e, tr('Mise à jour impossible', 'Update failed'))); }
+  };
+  if (!d || !f) return <p className="text-slate-400 text-sm">…</p>;
+  const offers = (cmp?.lots || []).flatMap((l) => l.offers.map((o) => ({ ...o, lot: l.title })));
+  const quotes = [...new Map(offers.map((o) => [o.quotation_id, o])).values()];
+  const parseLots = () => lotsText.split(NL).map((line) => line.split('|').map((x) => x.trim())).filter((p) => p[0])
+    .map(([title, qty, unit, grade]) => ({ title, quantity: parseInt(qty, 10) || 1, unit: unit || 'unité', grade: grade || null }));
+  return (
+    <div className="space-y-3 border-b pb-3" data-testid="need-sheet">
+      <p className="text-xs font-semibold text-slate-600 uppercase">{tr('Fiche de besoin', 'Need sheet')}</p>
+      <div className="grid md:grid-cols-2 gap-2">
+        <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={tr('Intitulé', 'Title')} />
+        <Input value={f.delivery_location} onChange={(e) => setF({ ...f, delivery_location: e.target.value })} placeholder={tr('Lieu de livraison', 'Delivery place')} />
+        <Input type="date" value={f.delivery_deadline} onChange={(e) => setF({ ...f, delivery_deadline: e.target.value })} />
+      </div>
+      <Textarea rows={3} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={tr('Contexte, contraintes, exigences', 'Context and requirements')} />
+      <Button size="sm" variant="outline" onClick={() => save({ ...f, delivery_deadline: f.delivery_deadline || null }, tr('Fiche mise à jour', 'Sheet updated'))}>{tr('Enregistrer la fiche', 'Save sheet')}</Button>
+      <div>
+        <p className="text-xs text-slate-500 mb-1">{tr('Lots — une ligne par lot : désignation | quantité | unité | nuance', 'Lots — one per line: title | qty | unit | grade')}</p>
+        <Textarea rows={4} value={lotsText} onChange={(e) => setLotsText(e.target.value)} disabled={quotes.length > 0} />
+        {quotes.length > 0
+          ? <p className="text-xs text-slate-400 mt-1">{tr('Des devis sont arrivés : le découpage ne peut plus changer.', 'Quotes received: lots are locked.')}</p>
+          : <Button size="sm" variant="outline" className="mt-2" onClick={() => save({ lots: parseLots() }, tr('Lots enregistrés', 'Lots saved'))}>{tr('Enregistrer les lots', 'Save lots')}</Button>}
+      </div>
+      {quotes.length > 0 && (
+        <div>
+          <p className="text-xs text-slate-500 mb-1">{tr("Notes de l'équipe sur les devis (visibles de l'acheteur)", 'Team notes on quotes (visible to buyer)')}</p>
+          {quotes.map((q) => (
+            <div key={q.quotation_id} className="flex gap-2 items-center mb-1">
+              <span className="text-xs w-40 truncate">{q.supplier} · {q.delivery_time_days} j</span>
+              <Input value={notes[q.quotation_id] ?? q.admin_note ?? ''} onChange={(e) => setNotes({ ...notes, [q.quotation_id]: e.target.value })}
+                     placeholder={tr('Ex. conforme, délai réaliste, prix livré le plus bas', 'e.g. compliant, realistic lead time')} />
+            </div>
+          ))}
+          <Button size="sm" variant="outline" onClick={() => save({ annotations: Object.entries(notes).map(([quotation_id, note]) => ({ quotation_id, note })) }, tr('Notes enregistrées', 'Notes saved'))}
+                  disabled={!Object.keys(notes).length}>{tr('Enregistrer les notes', 'Save notes')}</Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** Sourcing accompagné : file des demandes, prise en charge, invitation de fournisseurs qualifiés. */
 const SourcingTab = () => {
   const tr = useTr();
@@ -51,6 +115,7 @@ const SourcingTab = () => {
           </div>
           {openId === r.id && (
             <div className="mt-3 border-t pt-3 text-sm space-y-3">
+              <NeedSheet rfqId={r.id} onSaved={load} />
               <div className="grid md:grid-cols-2 gap-3">
                 <div>
                   <p className="text-xs text-slate-500 mb-1">{tr("Appel de qualification avec l'acheteur", 'Qualification call with buyer')}</p>

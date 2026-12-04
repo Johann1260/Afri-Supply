@@ -20,7 +20,7 @@ from sqlalchemy import select, text, update
 from middleware.security import SecurityHeadersMiddleware
 import db.contact_guard  # noqa: F401  (masquage des coordonnées dans les textes libres)
 from routers import auth, products, orders, cart, payments, rfq, messages, notifications, suppliers, admin, blog, categories, favorites, websocket, reviews, otp
-from routers import quotations, admin_management, realtime, delivery, finance, sourcing, admin_ops, disputes, addresses, trade_documents
+from routers import quotations, admin_management, realtime, delivery, finance, sourcing, admin_ops, disputes, addresses, trade_documents, extras
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -180,6 +180,7 @@ app.include_router(admin_ops.router,    prefix=PREFIX)
 app.include_router(disputes.router,     prefix=PREFIX)
 app.include_router(addresses.router,    prefix=PREFIX)
 app.include_router(trade_documents.router, prefix=PREFIX)
+app.include_router(extras.router,       prefix=PREFIX)
 app.include_router(websocket.router)
 # Même sitemap à l'adresse attendue par les moteurs de recherche (le site et l'API partagent le domaine)
 app.add_api_route("/sitemap.xml", categories.sitemap, methods=["GET"], include_in_schema=False)

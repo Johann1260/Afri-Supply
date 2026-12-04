@@ -11,7 +11,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { authAPI, categoriesAPI, productsAPI } from '../lib/api';
+import { authAPI, categoriesAPI, productsAPI, supplierAPI } from '../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -56,6 +56,17 @@ const StepProfile = ({ data, onChange, t }) => (
         placeholder={t('onboarding.profile.bioPh')}
         rows={4}
       />
+    </div>
+    <div>
+      <Label htmlFor="capacity">Capacité de production / livraison</Label>
+      <Input
+        id="capacity"
+        value={data.capacity}
+        maxLength={300}
+        onChange={(e) => onChange('capacity', e.target.value)}
+        placeholder="Ex. 500 tonnes/mois, 2 camions 10 t, stock permanent à Douala"
+      />
+      <p className="text-xs text-slate-500 mt-1">Elle aide l'équipe à vous inviter sur les demandes à votre mesure.</p>
     </div>
     <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
       {t('onboarding.profile.tip')}
@@ -228,6 +239,7 @@ export default function SupplierOnboardingPage() {
     phone: user?.phone || '',
     city: user?.city || '',
     bio: '',
+    capacity: '',
   });
   const [docFiles, setDocFiles] = useState([]);
   const [productData, setProductData] = useState({
@@ -247,6 +259,9 @@ export default function SupplierOnboardingPage() {
     try {
       await authAPI.updateMe({ company_name: profileData.company_name, phone: profileData.phone, city: profileData.city });
     } catch { /* non-bloquant */ }
+    if (profileData.capacity.trim()) {
+      try { await supplierAPI.updateProfile({ capacity: profileData.capacity.trim() }); } catch { /* non-bloquant */ }
+    }
     setLoading(false);
     setStep(2);
   };

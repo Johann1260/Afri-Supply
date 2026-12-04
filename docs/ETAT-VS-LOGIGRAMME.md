@@ -4,6 +4,30 @@ Comparaison du site en production (version du 4 décembre 2026, commit en cours)
 
 **Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `727541f`).
 
+## Mise à jour du 5 décembre 2026 — étapes partielles terminées
+
+30 étapes 🟡 passent à ✅ (migration `0016_flowchart_partials`). Le tableau ci-dessous reprend le relevé du 4 décembre.
+Sur le périmètre de lancement, il reste **4 étapes partielles** :
+
+- C1.1 accueil en moins de 2 s en 3G : pas encore mesuré ;
+- U.11 annuler : manque sur quelques formulaires ;
+- U.16 exporter : manque hors finances ;
+- U.19 signaler : fait pour les produits et les messages ; côté avis, le serveur est prêt mais le bouton manque.
+
+Ce qui a changé :
+
+- **Panier.** Prix réservé 24 h. Panier groupé par fournisseur, avec HT, TVA et livraison par ville.
+- **Catalogue et fiches.** Filtres par norme et par attribut. Fil d'Ariane, TVA détaillée et variantes sur la fiche produit.
+- **Revue et promotions.** Une fiche dont le contenu change repasse en revue ; prix, stock et promotion n'y repassent pas. Une promotion après une hausse de prix se compare au prix d'avant la hausse (30 jours).
+- **Fournisseurs.** NIU contrôlé à l'inscription (format, déjà inscrit). Liste de contrôle KYC obligatoire pour approuver. Capacité renseignée dès l'onboarding.
+- **Demandes de devis.** Brouillon gardé sans compte. Désignations proposées depuis le catalogue. Nuance et certificats par lot. Plans relus par l'équipe avant d'être visibles des fournisseurs.
+- **Messagerie.** Fil rattaché à la commande ou à la demande. Bouton « Signaler » sur les messages ; modération dans l'onglet Signalements.
+- **Admin.**
+  - Fiche de revue produit (score, doublons) et attributs par famille.
+  - Fiche de besoin modifiable, découpage en lots, notes de l'équipe sur les devis (visibles de l'acheteur).
+  - Virements Mobile Money par l'API Notch Pay, onglet Remboursements, nouveaux indicateurs (revenu, volume sur 30 jours, liquidité des demandes de devis).
+- **Partout.** Recherche globale (produits, demandes, commandes) et bouton WhatsApp qui cite la page consultée.
+
 ## En bref
 
 | | Étapes | Cible complète | Lancement (avant → maintenant) |
@@ -77,16 +101,16 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 - 🟡 C1.1 Accueil rapide (< 2 s en 3G)
 - ✅ C1.2 Recherche avec autocomplétion
 - ✅ C1.3 Choisir une famille
-- 🟡 C1.4 « Décrire mon besoin » (brouillon sans compte)
+- ✅ C1.4 « Décrire mon besoin » (brouillon sans compte)
 - ✅ C1.5 Page « Vendre sur AfriSupply »
-- 🟡 C1.6 Bouton WhatsApp prérempli selon la page
+- ✅ C1.6 Bouton WhatsApp prérempli selon la page
 - ✅ C1.7 Bascule FR / EN
 
 ### C2 Créer un compte
 
 - ✅ C2.1 Rôle unique acheteur ou fournisseur
 - ✅ C2.2 Entreprise, nom, e-mail, téléphone
-- 🟡 C2.3 Création + détection NIU déjà inscrit
+- ✅ C2.3 Création + détection NIU déjà inscrit
 - ✅ C2.4 Code SMS
 - ⏸ C2.5 « Rejoindre mon entreprise »
 
@@ -102,7 +126,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 - ✅ B1.1 Ville de livraison → prix livré
 - ✅ B1.2 Filtre famille
-- 🟡 B1.3 Filtres techniques (norme, dimension)
+- ✅ B1.3 Filtres techniques (norme, dimension)
 - ✅ B1.4 Tri pertinence / prix livré / délai / note
 - ✅ B1.5 Liste de résultats
 - ✅ B1.6 Cocher « Comparer »
@@ -113,16 +137,16 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 ### B2 Fiche produit
 
 - ✅ B2.1 Galerie photos
-- 🟡 B2.2 Palier de prix, MOQ, stock, HT/TVA
-- 🟡 B2.3 Norme, fiche technique, variantes
+- ✅ B2.2 Palier de prix, MOQ, stock, HT/TVA
+- ✅ B2.3 Norme, fiche technique, variantes
 - ✅ B2.4 Contacter le fournisseur (fil masqué)
-- 🟡 B2.5 Ajouter au panier, prix réservé 24 h
+- ✅ B2.5 Ajouter au panier, prix réservé 24 h
 - ✅ B2.6 Demander un devis prérempli
 - ✅ B2.7 Voir la boutique du fournisseur
 
 ### B3 Panier et paiement protégé
 
-- 🟡 B3.1 Panier par fournisseur, HT, TVA, livraison
+- ✅ B3.1 Panier par fournisseur, HT, TVA, livraison
 - ✅ B3.2 « Commander » (contrôle livraison)
 - ✅ B3.3 Carnet d'adresses et créneau
 - ✅ B3.4 Mobile Money (Notch Pay)
@@ -142,11 +166,11 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 ### B5 Décrire un besoin
 
-- 🟡 B5.1 Désignation guidée par un référentiel
+- ✅ B5.1 Désignation guidée par un référentiel
 - ✅ B5.2 Plusieurs lignes / lots
-- 🟡 B5.3 Unités, nuances, certificats exigés
+- ✅ B5.3 Unités, nuances, certificats exigés
 - ✅ B5.4 Ville, date limite, date de livraison
-- 🟡 B5.5 Plans et pièces jointes
+- ✅ B5.5 Plans et pièces jointes
 - ✅ B5.6 Envoi ciblé à 5–8 fournisseurs
 - ⏸ B5.7 Formule « Express » payante
 
@@ -173,7 +197,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 ### B8 Messagerie
 
-- 🟡 B8.1 Fil rattaché au produit / devis / commande
+- ✅ B8.1 Fil rattaché au produit / devis / commande
 - ✅ B8.2 Envoi avec détection des coordonnées
 - ✅ B8.3 Pièces jointes (avec l'équipe AfriSupply uniquement : un fichier peut porter des coordonnées)
 - ✅ B8.4 Marquer comme résolu
@@ -182,7 +206,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 - ✅ F1.1 Profil entreprise
 - ✅ F1.2 Pièces justificatives
-- 🟡 F1.3 Familles et capacités
+- ✅ F1.3 Familles et capacités
 - ✅ F1.4 Zones de livraison
 - ✅ F1.5 Coordonnées de versement
 - ✅ F1.6 Premier produit
@@ -191,20 +215,20 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 ### F2 Publier ses produits
 
 - ⏸ F2.1 Partir du référentiel produit
-- 🟡 F2.2 Norme et attributs
+- ✅ F2.2 Norme et attributs
 - ✅ F2.3 Prix HT, paliers, MOQ
 - ✅ F2.4 Stock et délai
 - ✅ F2.5 Photos
 - ✅ F2.6 Fiches techniques PDF
 - ✅ F2.7 Soumettre à la revue
-- 🟡 F2.8 Modifier stock / prix sans nouvelle revue
+- ✅ F2.8 Modifier stock / prix sans nouvelle revue
 - ✅ F2.9 Liste « Mes produits »
 - ✅ F2.10 Statuts honnêtes (en revue, refusé + motif)
 
 ### F3 Promotions et visibilité
 
 - ✅ F3.1 Créer une promotion
-- 🟡 F3.2 Prix promo + dates (contrôle du prix d'origine)
+- ✅ F3.2 Prix promo + dates (contrôle du prix d'origine)
 - ✅ F3.3 Publier aux dates
 - ⏸ F3.4 Mise en avant payante
 - ⏸ F3.5 Paiement de l'emplacement
@@ -245,7 +269,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 - ✅ A1.1 Ouvrir un dossier
 - ✅ A1.2 Documents en lien sécurisé
-- 🟡 A1.3 Liste de contrôle RCCM / NIU
+- ✅ A1.3 Liste de contrôle RCCM / NIU
 - ✅ A1.4 Approuver (« Vérifié »)
 - ✅ A1.5 Refuser avec motif
 - ✅ A1.6 Demander un complément
@@ -253,7 +277,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 ### A2 Modérer le catalogue
 
-- 🟡 A2.1 Fiche en revue (score, doublons)
+- ✅ A2.1 Fiche en revue (score, doublons)
 - ✅ A2.2 Approuver
 - ✅ A2.3 Rejeter avec motif
 - ⏸ A2.4 Rattacher au référentiel
@@ -264,12 +288,12 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 - ✅ A3.1 Prendre en charge
 - ✅ A3.2 Planifier un appel
-- 🟡 A3.3 Compléter la fiche besoin
-- 🟡 A3.4 Découper en lots
+- ✅ A3.3 Compléter la fiche besoin
+- ✅ A3.4 Découper en lots
 - ✅ A3.5 Sélectionner 5–8 fournisseurs
 - ✅ A3.6 Consulter
 - ✅ A3.7 Relancer à J+2
-- 🟡 A3.8 Normaliser et annoter le comparatif
+- ✅ A3.8 Normaliser et annoter le comparatif
 - ✅ A3.9 Rédiger la recommandation
 - ✅ A3.10 Publier à l'acheteur
 
@@ -280,8 +304,8 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 - ✅ A4.3 Commandes payées / séquestre
 - ✅ A4.4 Préparer un lot de reversement
 - ✅ A4.5 1re signature
-- 🟡 A4.6 2e signature + ordres par API
-- 🟡 A4.7 Onglet remboursements
+- ✅ A4.6 2e signature + ordres par API
+- ✅ A4.7 Onglet remboursements
 
 ### A5 Arbitrer un litige
 
@@ -292,11 +316,11 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 ### A6 Piloter et paramétrer
 
-- 🟡 A6.1 Indicateurs (volume, revenu, liquidité RFQ)
+- ✅ A6.1 Indicateurs (volume, revenu, liquidité RFQ)
 - ✅ A6.2 Détail par famille / ville / période
 - ✅ A6.3 Commission par famille
 - ✅ A6.4 Publier la grille (préavis 30 j)
-- 🟡 A6.5 Familles et attributs
+- ✅ A6.5 Familles et attributs
 - ✅ A6.6 Alertes de contournement
 - ✅ A6.7 Suspendre un utilisateur
 - ✅ A6.8 Journal des actions admin
@@ -304,19 +328,19 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 ### U Clics universels
 
 - ✅ U.1 Logo → accueil
-- 🟡 U.2 Recherche globale (produits, RFQ, commandes)
+- ✅ U.2 Recherche globale (produits, RFQ, commandes)
 - ✅ U.3 Cloche notifications
 - ✅ U.4 Tout marquer comme lu
 - ✅ U.5 Messages
 - ✅ U.6 Panier
 - ✅ U.7 Menu profil
 - ✅ U.8 FR / EN
-- 🟡 U.9 WhatsApp prérempli
-- 🟡 U.10 Retour / fil d'Ariane
+- ✅ U.9 WhatsApp prérempli
+- ✅ U.10 Retour / fil d'Ariane
 - 🟡 U.11 Annuler
-- 🟡 U.12 Enregistrer le brouillon
+- ✅ U.12 Enregistrer le brouillon
 - ✅ U.13 Fermer
-- 🟡 U.14 Effacer les filtres
+- ✅ U.14 Effacer les filtres
 - ✅ U.15 Pagination
 - 🟡 U.16 Exporter
 - ✅ U.17 Télécharger PDF

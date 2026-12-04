@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import FileResponse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 import uuid, re
@@ -79,7 +79,19 @@ async def get_stats(u: dict = Depends(require_admin), session: AsyncSession = De
               .order_by(Order.created_at.desc()).limit(8))).all()
     recent_activity = [{"type": "order", "title": f"Commande {n}", "description": f"{st} — {t:,.0f} XAF",
                         "time": c.isoformat()} for n, st, t, c in recent]
+    # A6.1 : revenu de la plateforme (commissions) et liquidité des demandes de devis (90 jours)
+    since = _now() - timedelta(days=90)
+    commission = (await one(select(func.coalesce(func.sum(Order.commission_amount), 0)).where(
+        Order.payment_status == "paid", Order.status.not_in(("cancelled", "refunded"))))).scalar_one()
+    gmv_30 = (await one(select(func.coalesce(func.sum(Order.total), 0)).where(
+        Order.payment_status == "paid", Order.created_at >= _now() - timedelta(days=30)))).scalar_one()
+    rfq_n, rfq_quoted, rfq_quotes = (await one(select(
+        func.count(), func.count().filter(RFQ.quote_count > 0), func.coalesce(func.sum(RFQ.quote_count), 0))
+        .where(RFQ.created_at >= since))).one()
     return {
+        "platform_revenue": float(commission), "gmv_30d": float(gmv_30),
+        "rfq_90d": rfq_n, "rfq_liquidity": round(100 * rfq_quoted / rfq_n, 1) if rfq_n else None,
+        "quotes_per_rfq": round(rfq_quotes / rfq_n, 1) if rfq_n else None,
         "total_users": _uc(),
         "total_buyers": _uc(type_="buyer"),
         "total_suppliers": _uc(type_="supplier"),

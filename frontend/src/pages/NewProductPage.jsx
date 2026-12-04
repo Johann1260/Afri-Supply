@@ -14,6 +14,7 @@ import { getImageUrl } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
+import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
 
 const UNITS = ['unité', 'kg', 'tonne', 'm²', 'm'];
 
@@ -94,11 +95,15 @@ export default function NewProductPage() {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
 
-  const [formData, setFormData] = useState({
-    name: '', description: '', price: '', unit: 'unité',
-    min_order_quantity: '1', stock_quantity: '0',
-    category_id: '', specifications: '{}', is_available: true,
+  // U.12 : brouillon de fiche conservé dans le navigateur (hors photos)
+  const DRAFT_KEY = 'afs_product_draft';
+  const [formData, setFormData] = useState(() => {
+    const blank = { name: '', description: '', price: '', unit: 'unité',
+      min_order_quantity: '1', stock_quantity: '0', category_id: '', specifications: '{}', is_available: true };
+    try { return { ...blank, ...(JSON.parse(localStorage.getItem(DRAFT_KEY)) || {}) }; } catch { return blank; }
   });
+  useEffect(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(formData)); } catch { /* quota */ } }, [formData]);
+  const [specsVersion, setSpecsVersion] = useState(0);
   const [extras, setExtras] = useState(emptyExtras);
 
   useEffect(() => {
@@ -148,6 +153,7 @@ export default function NewProductPage() {
 
       const res = await productsAPI.create(form);
       toast.success(t('product.form.added'));
+      localStorage.removeItem(DRAFT_KEY);
       navigate(`/products/${res.data.id || res.data._id}`);
     } catch (err) {
       const detail = err.response?.data?.detail;
@@ -223,7 +229,10 @@ export default function NewProductPage() {
               <div>
                 <Label>{t('product.form.specsLabel')}</Label>
                 <p className="text-xs text-slate-500 mb-2">{t('product.form.specsDescEdit')}</p>
+                <CategoryAttributesHint categoryId={formData.category_id} specifications={formData.specifications}
+                  onApply={(v) => { setFormData((p) => ({ ...p, specifications: v })); setSpecsVersion((n) => n + 1); }} />
                 <SpecsBuilder
+                  key={specsVersion}
                   value={formData.specifications}
                   onChange={(v) => setFormData((p) => ({ ...p, specifications: v }))}
                   t={t}

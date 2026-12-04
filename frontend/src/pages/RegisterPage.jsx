@@ -53,6 +53,7 @@ const RegisterPage = () => {
     phone: '',
     country: '',
     city: '',
+    nui: '',
     user_type: searchParams.get('type') || 'buyer',
   });
 
@@ -74,6 +75,8 @@ const RegisterPage = () => {
       e.password = (e.password || '') + ' — 1 chiffre requis';
     if (formData.user_type === 'supplier' && !formData.company_name.trim())
       e.company_name = t('common.required');
+    if (formData.nui && !/^[A-Z]\d{12}[A-Z]$/.test(formData.nui.replace(/[\s.-]/g, '')))
+      e.nui = 'Format attendu : 1 lettre, 12 chiffres, 1 lettre (ex. M012345678901A)';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -84,7 +87,8 @@ const RegisterPage = () => {
     if (!validate()) return;
     setLoading(true);
     try {
-      const userData = await register(formData);
+      const { nui, ...rest } = formData;
+      const userData = await register(nui && rest.user_type === 'supplier' ? { ...rest, nui } : rest);
       setRegisteredEmail(formData.email);
       setRegisteredUserId(userData.id);
 
@@ -407,6 +411,21 @@ const RegisterPage = () => {
                       data-testid="register-company"
                     />
                     {errors.company_name && <p className="text-xs text-red-500 mt-1">{errors.company_name}</p>}
+                  </div>
+                )}
+                {formData.user_type === 'supplier' && (
+                  <div className="col-span-2">
+                    <Label htmlFor="nui">NIU (numéro d'identifiant unique) — facultatif</Label>
+                    <Input
+                      id="nui"
+                      value={formData.nui}
+                      onChange={(e) => setFormData({ ...formData, nui: e.target.value.toUpperCase() })}
+                      placeholder="M012345678901A"
+                      maxLength={20}
+                      data-testid="register-nui"
+                    />
+                    {errors.nui && <p className="text-xs text-red-500 mt-1">{errors.nui}</p>}
+                    <p className="text-xs text-slate-500 mt-1">Il permet de vérifier que votre entreprise n'est pas déjà inscrite.</p>
                   </div>
                 )}
 

@@ -34,17 +34,17 @@ async def test_address_book_keeps_one_default(client, buyer, make_user):
 async def test_delivery_slot_bounds():
     from models.payment import BankTransferRequest
     from routers.payments import _slot
-    ok = BankTransferRequest(delivery_date=date.today() + timedelta(days=3), delivery_window="morning")
+    ok = BankTransferRequest(delivery_date=datetime.now(timezone.utc).date() + timedelta(days=3), delivery_window="morning")
     assert _slot(ok)["delivery_window"] == "morning"
     with pytest.raises(HTTPException):
-        _slot(BankTransferRequest(delivery_date=date.today()))
+        _slot(BankTransferRequest(delivery_date=datetime.now(timezone.utc).date()))
     with pytest.raises(Exception):
         BankTransferRequest(delivery_window="night")
 
 
 async def test_supplier_marks_prepared_and_attaches_certificate(client, buyer, supplier, product, make_order,
                                                                 make_user):
-    o = await make_order(buyer, product, status="processing", delivery_date=date.today() + timedelta(days=4),
+    o = await make_order(buyer, product, status="processing", delivery_date=datetime.now(timezone.utc).date() + timedelta(days=4),
                          delivery_window="afternoon")
     d = (await client.get(f"/api/orders/{o['id']}", headers=supplier["headers"])).json()
     assert "prepared" in d["actions"] and d["delivery_window"] == "afternoon"

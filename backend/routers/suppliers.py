@@ -6,6 +6,8 @@ import re
 from sqlalchemy import Numeric, cast, false, func, literal, select, union_all
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from services.kyc_service import NIU_RE, normalize_nui
+from routers.auth import sanitize
 
 from datetime import datetime, timedelta, timezone
 
@@ -341,10 +343,15 @@ async def update_supplier_profile(data: dict, u: dict = Depends(require_supplier
     """Supplier updates their NUI and RC number for identity_verified badge."""
     allowed = {}
     if "nui" in data:
-        nui = str(data["nui"]).strip()[:50]
-        if not re.match(r'^[A-Z0-9\-\/]+$', nui, re.IGNORECASE):
-            raise HTTPException(400, "NUI invalide")
+        nui = normalize_nui(str(data["nui"])[:50])
+        if not nui or not NIU_RE.match(nui):
+            raise HTTPException(400, "NIU invalide : une lettre, 12 chiffres puis une lettre (ex. M012345678901A)")
+        if await session.scalar(select(User.id).where(func.upper(User.nui) == nui, User.id != parse_uuid(u["id"]),
+                                                      User.deleted_at.is_(None))):
+            raise HTTPException(409, "Ce NIU est déjà utilisé par un autre compte : contactez le support")
         allowed["nui"] = nui
+    if "capacity" in data:
+        allowed["capacity"] = sanitize(str(data["capacity"] or ""), 300) or None
     if "rc_number" in data:
         rc = str(data["rc_number"]).strip()[:100]
         if not re.match(r'^[A-Z0-9\-\/\s]+$', rc, re.IGNORECASE):
@@ -389,7 +396,7 @@ async def supplier_onboarding(u: dict = Depends(require_supplier), session: Asyn
             "account_status": user.account_status, "kyc_note": user.kyc_note,
             "documents_submitted_at": user.documents_submitted_at.isoformat() if user.documents_submitted_at else None,
             "phone_verified": user.phone_verified, "vat_registered": user.vat_registered,
-            "nui": user.nui, "rc_number": user.rc_number,
+            "nui": user.nui, "rc_number": user.rc_number, "capacity": user.capacity,
             "product_families": [str(x) for x in user.product_families or []]}
 
 # ── Badges ───────────────────────────────────────────────────────────────────

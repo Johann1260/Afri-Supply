@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { productsAPI, categoriesAPI } from '../lib/api';
 import { toast } from 'sonner';
+import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
 import { getImageUrl } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
@@ -68,6 +69,7 @@ export default function EditProductPage() {
   const [imagePreviews, setImagePreviews] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
 
+  const [specsVersion, setSpecsVersion] = useState(0);
   const [formData, setFormData] = useState({
     name: '', description: '', price: '', unit: 'unité',
     min_order_quantity: '1', stock_quantity: '0',
@@ -241,7 +243,10 @@ export default function EditProductPage() {
               <div>
                 <Label>{t('product.form.specsLabel')}</Label>
                 <p className="text-xs text-slate-500 mb-2">{t('product.form.specsDescEdit')}</p>
+                <CategoryAttributesHint categoryId={formData.category_id} specifications={formData.specifications}
+                  onApply={(v) => { setFormData((p) => ({ ...p, specifications: v })); setSpecsVersion((n) => n + 1); }} />
                 <SpecsBuilder
+                  key={specsVersion}
                   value={formData.specifications}
                   onChange={(v) => setFormData((p) => ({ ...p, specifications: v }))}
                   t={t}

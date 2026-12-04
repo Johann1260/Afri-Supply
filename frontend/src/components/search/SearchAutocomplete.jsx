@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MagnifyingGlass, Package, X, Clock } from '@phosphor-icons/react';
-import { productsAPI } from '../../lib/api';
+import { productsAPI, extrasAPI } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, formatPrice } from '../../lib/utils';
 import { useLocale } from '../../context/LocaleContext';
 
@@ -24,6 +25,8 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
   const { locale } = useLocale();
   const [query,   setQuery]   = useState('');
   const [results, setResults] = useState([]);
+  const [mine, setMine] = useState({ rfqs: [], orders: [] }); // U.2 : demandes et commandes de l'utilisateur
+  const { user } = useAuth();
   const [recent,  setRecent]  = useState(getRecent());
   const [loading, setLoading] = useState(false);
   const [open,    setOpen]    = useState(false);
@@ -31,17 +34,21 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
   const timer     = useRef(null);
 
   const search = useCallback(async (q) => {
-    if (!q || q.length < 2) { setResults([]); return; }
+    if (!q || q.length < 2) { setResults([]); setMine({ rfqs: [], orders: [] }); return; }
     setLoading(true);
     try {
-      const res = await productsAPI.search(q);
+      const [res, own] = await Promise.all([
+        productsAPI.search(q),
+        user ? extrasAPI.search(q).catch(() => null) : Promise.resolve(null),
+      ]);
       setResults(res.data?.slice(0, 6) || []);
+      setMine({ rfqs: own?.data?.rfqs || [], orders: own?.data?.orders || [] });
     } catch {
       setResults([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     clearTimeout(timer.current);
@@ -130,15 +137,31 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
                 <div className="px-4 py-8 text-center">
                   <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
                 </div>
-              ) : results.length === 0 ? (
+              ) : results.length === 0 && !mine.rfqs.length && !mine.orders.length ? (
                 <div className="px-4 py-6 text-center text-slate-400 text-sm">
                   Aucun résultat pour « {query} »
                 </div>
               ) : (
                 <>
+                  {[['orders', 'Mes commandes', (x) => `/orders/${x.id}`], ['rfqs', 'Demandes de devis', (x) => `/rfq/${x.id}`]].map(([k, label, to]) => mine[k].length > 0 && (
+                    <div key={k}>
+                      <p className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide border-b border-slate-100">{label}</p>
+                      {mine[k].map((x) => (
+                        <button key={x.id} onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => { setOpen(false); setQuery(''); navigate(to(x)); onClose?.(); }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 text-left border-b border-slate-50">
+                          <span className="text-xs font-mono text-slate-500">{x.number}</span>
+                          <span className="text-sm text-slate-800 truncate flex-1">{x.title || ''}</span>
+                          <span className="text-xs text-slate-400">{x.status}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  {results.length > 0 && (
                   <p className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide border-b border-slate-100">
                     Produits
                   </p>
+                  )}
                   {results.map((p) => (
                     <button
                       key={p.id}

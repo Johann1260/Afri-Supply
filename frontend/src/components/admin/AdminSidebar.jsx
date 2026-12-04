@@ -20,6 +20,8 @@ const TABS = [
   { id: 'momo',       icon: Wallet,        labelKey: 'admin.tab.momo',       badgeKey: 'momo' },
   { id: 'bypass',     icon: ShieldWarning, labelKey: 'admin.tab.bypass' },
   { id: 'escrow',     icon: ShieldWarning, labelKey: 'admin.tab.escrow' },
+  { id: 'refunds',    icon: Wallet,        label: ['Remboursements', 'Refunds'] },
+  { id: 'families',   icon: Package,       label: ['Attributs par famille', 'Category attributes'] },
   { id: 'actualites', icon: Newspaper,     labelKey: 'admin.tab.actualites' },
   { id: 'admins',     icon: Users,         labelKey: 'admin.tab.admins' },
   { id: 'logs',       icon: List,          labelKey: 'admin.tab.logs' },

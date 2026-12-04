@@ -32,7 +32,8 @@ def _get_lang(request) -> str:
 async def send_message(request: Request, msg: MessageCreate, u: dict = Depends(get_current_user),
                        session: AsyncSession = Depends(get_session)):
     try:
-        m, _ = await ms.send(session, u, msg.receiver_id, msg.content, msg.product_id, "contact_hors_plateforme")
+        m, _ = await ms.send(session, u, msg.receiver_id, msg.content, msg.product_id, "contact_hors_plateforme",
+                            order_id=msg.order_id, rfq_id=msg.rfq_id)
     except ms.MessageRefused as e:
         raise HTTPException(e.status, e.detail)
     await session.commit()

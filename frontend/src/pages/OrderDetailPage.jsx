@@ -282,7 +282,7 @@ const OrderDetailPage = () => {
                 <h2 className="font-semibold text-sm text-slate-700">{t('orders.detail.supplier')}</h2>
               </div>
               <p className="text-sm font-medium text-slate-900">{localizeAnon(order.supplier_name)}</p>
-              <Link to={`/messages/${order.supplier_id}`} className="text-xs text-accent hover:underline mt-1 block">
+              <Link to={`/messages/${order.supplier_id}?order=${order.id}`} className="text-xs text-accent hover:underline mt-1 block">
                 {t('orders.detail.contact')}
               </Link>
             </div>

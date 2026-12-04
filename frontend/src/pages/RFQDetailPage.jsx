@@ -271,7 +271,7 @@ export default function RFQDetailPage() {
 
   function handleMessage(supplierId) {
     if (!supplierId) return toast.error(t('rfq.detail.anonMsg'));
-    navigate(`/messages/${supplierId}`);
+    navigate(`/messages/${supplierId}?rfq=${rfqId}`);
   }
 
   if (loading) {

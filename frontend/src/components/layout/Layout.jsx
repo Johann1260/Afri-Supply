@@ -57,9 +57,10 @@ const useSEO = (pathname, locale) => {
 };
 
 // FIX CRITIQUE : WhatsAppButton utilise useLocale via hook correctement
+// C1.6 : le message pré-rempli cite la page consultée (produit, demande, commande) pour l'équipe support
 const WhatsAppButton = ({ t }) => (
   <a
-    href="https://wa.me/237656179221?text=Bonjour%2C%20j%27ai%20besoin%20d%27aide%20sur%20AfriSupply"
+    href={`https://wa.me/237656179221?text=${encodeURIComponent(`Bonjour, j'ai besoin d'aide sur AfriSupply. Page : ${typeof window !== 'undefined' ? window.location.href : ''}`)}`}
     target="_blank"
     rel="noopener noreferrer"
     aria-label={t('whatsapp.label')}

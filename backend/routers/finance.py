@@ -378,6 +378,67 @@ async def mark_batch_paid(batch_id: str, data: BatchPaid, u: dict = Depends(requ
     return row_to_dict(b)
 
 
+@router.post("/admin/payout-batches/{batch_id}/send")
+async def send_batch(batch_id: str, u: dict = Depends(require_perm("manage_escrow")),
+                     session: AsyncSession = Depends(get_session)):
+    """A4.6 : après la 2e signature, envoie les ordres Mobile Money par l'API Notch Pay.
+    Les versements par virement bancaire restent manuels (référence saisie avec « payé »)."""
+    from services import notchpay_service as notchpay
+    b = await _batch(session, batch_id)
+    if b.status != "approved": raise HTTPException(400, "Le lot doit d'abord être approuvé par un second administrateur")
+    sent, manual, failed = 0, 0, []
+    rows = (await session.execute(select(Payout, User).join(User, User.id == Payout.supplier_id)
+                                  .where(Payout.batch_id == b.id))).all()
+    for p, sup in rows:
+        if p.status in ("paid", "sent"):
+            continue
+        d = sup.payout_details or {}
+        if d.get("method") != "mobile_money" or not d.get("phone_number") or not d.get("network"):
+            manual += 1
+            continue
+        try:
+            await notchpay.transfer(reference=f"payout-{p.id}", amount=p.net, name=sup.company_name or sup.full_name,
+                                    phone=d["phone_number"], network=d["network"],
+                                    description=f"AfriSupply reversement commande {p.order_id}")
+            p.status = "sent"
+            sent += 1
+        except notchpay.NotchPayError as e:
+            failed.append(f"{sup.anonymous_id} : {e}")
+    await log_action(u["id"], u.get("full_name", "Admin"), "send_payout_batch",
+                     f"Lot {batch_id} : {sent} ordre(s) envoyé(s), {manual} manuel(s), {len(failed)} échec(s)",
+                     "payout_batch", batch_id, session=session)
+    await session.commit()
+    return {"sent": sent, "manual": manual, "failed": failed}
+
+
+@router.post("/admin/payout-batches/{batch_id}/sync")
+async def sync_batch(batch_id: str, u: dict = Depends(require_perm("manage_escrow")),
+                     session: AsyncSession = Depends(get_session)):
+    """Relève l'état des ordres envoyés ; le lot passe « payé » quand tout est versé."""
+    from services import notchpay_service as notchpay
+    b = await _batch(session, batch_id)
+    t = svc.now()
+    done = 0
+    for p in (await session.execute(select(Payout).where(Payout.batch_id == b.id, Payout.status == "sent"))).scalars():
+        try:
+            st = await notchpay.transfer_status(f"payout-{p.id}")
+        except notchpay.NotchPayError:
+            continue
+        if st in ("complete", "completed", "success"):
+            p.status, p.paid_at = "paid", t
+            done += 1
+            add_notification(session, p.supplier_id, "order", "Reversement effectué",
+                             f"{p.net:,.0f} XAF vous ont été versés par Mobile Money.", p.order_id)
+        elif st in ("failed", "canceled", "cancelled", "rejected"):
+            p.status = "failed"
+    left = await session.scalar(select(func.count()).select_from(Payout).where(Payout.batch_id == b.id,
+                                                                              Payout.status != "paid"))
+    if not left and b.status == "approved":
+        b.status, b.paid_at, b.paid_by, b.reference = "paid", t, parse_uuid(u["id"]), "API Notch Pay"
+    await session.commit()
+    return {"paid_now": done, "remaining": left, "status": b.status}
+
+
 @router.post("/admin/payout-batches/{batch_id}/cancel")
 async def cancel_batch(batch_id: str, u: dict = Depends(require_perm("manage_escrow")),
                        session: AsyncSession = Depends(get_session)):

@@ -50,10 +50,10 @@ async def test_commission_increase_needs_notice(client, admin, supplier, categor
     r = await client.put(f"/api/admin/finance/commission/categories/{category['id']}", headers=admin["headers"],
                          json={"rate": 49})
     assert r.status_code == 400
-    soon = (date.today() + timedelta(days=10)).isoformat()
+    soon = (datetime.now(timezone.utc).date() + timedelta(days=10)).isoformat()
     assert (await client.post("/api/admin/finance/commission/schedule", headers=admin["headers"],
                               json={"categories": {category["id"]: 7}, "effective_date": soon})).status_code == 400
-    later = (date.today() + timedelta(days=31)).isoformat()
+    later = (datetime.now(timezone.utc).date() + timedelta(days=31)).isoformat()
     r = await client.post("/api/admin/finance/commission/schedule", headers=admin["headers"],
                           json={"categories": {category["id"]: 7}, "effective_date": later, "note": "Test"})
     assert r.status_code == 201, r.text
@@ -66,7 +66,7 @@ async def test_commission_increase_needs_notice(client, admin, supplier, categor
             assert n is not None
             # Le jour venu, la tâche quotidienne applique la grille
             row = await s.get(PlatformSetting, "commission_schedule")
-            row.value = {**row.value, "effective_date": date.today().isoformat()}
+            row.value = {**row.value, "effective_date": datetime.now(timezone.utc).date().isoformat()}
             await s.commit()
         from routers.finance import apply_commission_schedule
         async with get_sessionmaker()() as s:

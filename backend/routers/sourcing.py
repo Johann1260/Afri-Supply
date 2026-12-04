@@ -57,6 +57,8 @@ class LotIn(BaseModel):
     title: str = Field(..., min_length=2, max_length=200)
     quantity: int = Field(..., gt=0, le=10_000_000)
     unit: str = Field("unité", max_length=40)
+    grade: Optional[str] = Field(None, max_length=120)                       # B5.3 nuance / qualité
+    certificates: list[str] = Field(default_factory=list, max_length=10)     # B5.3 certificats exigés
     specifications: Optional[str] = Field(None, max_length=5000)
     target_price: Optional[float] = Field(None, ge=0)
 
@@ -94,6 +96,10 @@ class AwardIn(BaseModel):
 
 class TextIn(BaseModel):
     text: str = Field(..., min_length=3, max_length=2000)
+
+
+def _clean_certs(raw: list[str]) -> list[str]:
+    return list(dict.fromkeys(c.strip()[:80] for c in raw if c and c.strip()))[:10]
 
 
 # ── Accès ────────────────────────────────────────────────────────────────────
@@ -163,7 +169,7 @@ async def create_lot_rfq(data: LotRFQCreate, request: Request, u: dict = Depends
                          session: AsyncSession = Depends(get_session)):
     if u.get("user_type") != "buyer":
         raise HTTPException(403, "Acheteur uniquement")
-    _no_contacts(data.title, data.description, *[(l.specifications or "") for l in data.lots])
+    _no_contacts(data.title, data.description, *[(l.specifications or "") + " " + (l.grade or "") for l in data.lots])
     cid = parse_uuid(data.category_id) if data.category_id else None
     if data.mode == "express" and not cid:
         raise HTTPException(400, "Choisissez une famille de produits pour l'envoi express")
@@ -178,7 +184,8 @@ async def create_lot_rfq(data: LotRFQCreate, request: Request, u: dict = Depends
     await session.flush()
     for i, lot in enumerate(data.lots, 1):
         session.add(RFQLot(rfq_id=rfq.id, position=i, title=lot.title, quantity=lot.quantity, unit=lot.unit,
-                           specifications=lot.specifications,
+                           specifications=lot.specifications, grade=lot.grade,
+                           certificates=_clean_certs(lot.certificates),
                            target_price=Decimal(str(lot.target_price)) if lot.target_price is not None else None))
     invited = 0
     if data.mode == "express":
@@ -228,6 +235,11 @@ async def rfq_details(rfq_id: str, request: Request, u: dict = Depends(get_curre
     elif not is_admin and not rfq.recommendation_published_at:
         out["sourcing_recommendation"] = None
     out["lots"] = [row_to_dict(l) for l in lots]
+    # Pièces jointes (B5.5) : un plan peut porter des coordonnées ; les fournisseurs ne les voient
+    # qu'après relecture par l'équipe AfriSupply.
+    if not (_is_buyer(rfq, u) or is_admin) and not rfq.attachments_approved:
+        out["attachments"] = []
+        out["attachments_pending"] = bool(rfq.attachments)
     out["questions"] = [{"id": str(q.id), "question": q.question, "answer": q.answer,
                          "asked_by": _anon(q.supplier_id, lang) if str(q.supplier_id) != u["id"] else "vous",
                          "created_at": q.created_at.isoformat(),
@@ -401,6 +413,7 @@ async def _comparison(session: AsyncSession, rfq: RFQ, lang: str, w_price: float
                           "compliant": l.compliant, "note": l.note, "delivery_time_days": q.delivery_time_days,
                           "delivery_fee": float(q.delivery_fee), "validity_days": q.validity_days,
                           "conditions": q.conditions, "rating": round(rating, 1), "score": round(score * 100),
+                          "admin_note": q.admin_note,
                           "awarded": l.awarded})
         items.sort(key=lambda x: -x["score"])
         out.append({**row_to_dict(lot), "offers": items, "best": items[0]["quotation_id"] if items else None})
@@ -535,13 +548,27 @@ class SourcingUpdate(BaseModel):
     call_at: Optional[datetime] = None                                  # A3.2 appel de qualification
     recommendation: Optional[str] = Field(None, max_length=5000)        # A3.9 brouillon
     publish_recommendation: bool = False                                # A3.10
+    # A3.3 compléter la fiche besoin
+    title: Optional[str] = Field(None, min_length=3, max_length=200)
+    description: Optional[str] = Field(None, max_length=5000)
+    delivery_location: Optional[str] = Field(None, min_length=2, max_length=200)
+    delivery_deadline: Optional[date] = None
+    category_id: Optional[str] = None
+    # A3.4 découper en lots (remplace les lots tant qu'aucun devis n'est arrivé)
+    lots: Optional[list[LotIn]] = Field(None, min_length=1, max_length=50)
+    # B5.5 pièces jointes relues
+    approve_attachments: Optional[bool] = None
+    # A3.8 annoter le comparatif : [{quotation_id, note}]
+    annotations: list[dict] = Field(default_factory=list, max_length=50)
 
 
 @router.put("/admin/sourcing/{rfq_id}")
 async def update_sourcing(rfq_id: str, data: SourcingUpdate, u: dict = Depends(require_perm("view_orders")),
                           session: AsyncSession = Depends(get_session)):
     rfq = await _rfq(session, rfq_id, lock=True)
-    if rfq.mode != "accompanied": raise HTTPException(400, "Demande non accompagnée")
+    # La relecture des pièces jointes (B5.5) vaut pour toute demande ; le reste ne concerne que le sourcing accompagné
+    only_attachments = data.approve_attachments is not None and not (data.model_dump(exclude_unset=True).keys() - {"approve_attachments"})
+    if rfq.mode != "accompanied" and not only_attachments: raise HTTPException(400, "Demande non accompagnée")
     if data.assign_to_me:
         rfq.assigned_admin_id = parse_uuid(u["id"])
     if data.sourcing_status:
@@ -558,6 +585,32 @@ async def update_sourcing(rfq_id: str, data: SourcingUpdate, u: dict = Depends(r
         add_notification(session, rfq.buyer_id, "rfq", f"Appel planifié — {rfq.rfq_number}",
                          f"Votre chargé de sourcing vous appellera le {call_at:%d/%m/%Y à %H:%M} (UTC) pour préciser "
                          "votre besoin.", rfq.id)
+    if data.title: rfq.title = data.title.strip()
+    if data.description is not None: rfq.description = data.description.strip()
+    if data.delivery_location: rfq.delivery_location = data.delivery_location.strip()
+    if data.delivery_deadline is not None: rfq.delivery_deadline = data.delivery_deadline
+    if data.category_id is not None:
+        rfq.category_id = parse_uuid(data.category_id) if data.category_id else None
+    if data.lots is not None:
+        has_quotes = await session.scalar(select(func.count()).select_from(Quotation).where(Quotation.rfq_id == rfq.id))
+        if has_quotes: raise HTTPException(409, "Des devis sont déjà arrivés : les lots ne peuvent plus être redécoupés")
+        old = (await session.execute(select(RFQLot).where(RFQLot.rfq_id == rfq.id))).scalars().all()
+        for o in old:
+            await session.delete(o)
+        await session.flush()
+        for i, lot in enumerate(data.lots, 1):
+            session.add(RFQLot(rfq_id=rfq.id, position=i, title=lot.title, quantity=lot.quantity, unit=lot.unit,
+                               specifications=lot.specifications, grade=lot.grade,
+                               certificates=_clean_certs(lot.certificates),
+                               target_price=Decimal(str(lot.target_price)) if lot.target_price is not None else None))
+        rfq.quantity = sum(l.quantity for l in data.lots)
+    if data.approve_attachments is not None:
+        rfq.attachments_approved = data.approve_attachments
+    for a in data.annotations:
+        qid = parse_uuid(str(a.get("quotation_id", "")))
+        q = await session.get(Quotation, qid) if qid else None
+        if not q or q.rfq_id != rfq.id: raise HTTPException(400, "Devis inconnu pour cette demande")
+        q.admin_note = (str(a.get("note") or "").strip()[:1000]) or None
     if data.recommendation is not None:
         rfq.sourcing_recommendation = data.recommendation.strip() or None
     if data.publish_recommendation:

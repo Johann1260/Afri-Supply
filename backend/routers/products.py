@@ -3,7 +3,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import uuid, json, re, html
 
@@ -66,8 +66,15 @@ def _delivered_unit_sql(city: str):
 
 
 def _filters(category_id=None, supplier_id=None, search=None, min_price=None, max_price=None,
-             is_available=None, public=True, promo_only=False, deliver_city=None) -> list:
+             is_available=None, public=True, promo_only=False, deliver_city=None, norm=None,
+             spec_key=None, spec_value=None) -> list:
     conds = []
+    # B1.3 filtres techniques : norme, valeur d'une caractéristique (ex. Épaisseur = 2 mm)
+    if norm:
+        conds.append(Product.norms.ilike(f"%{_like_escape(norm.strip()[:60])}%", escape="\\"))
+    if spec_key and spec_value:
+        conds.append(Product.specifications[spec_key.strip()[:60]].astext.ilike(
+            f"%{_like_escape(spec_value.strip()[:60])}%", escape="\\"))
     if deliver_city:   # seulement les fournisseurs qui livrent cette ville (ou toutes les villes)
         conds.append(_fee_for(deliver_city).is_not(None))
     for col, raw in ((Product.category_id, category_id), (Product.supplier_id, supplier_id)):
@@ -104,8 +111,10 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
         rows = (await session.execute(select(Category.id, Category.name).where(Category.id.in_(cat_ids)))).all() if cat_ids else []
         cats = {str(i): n for i, n in rows}
         await cache_set(cats_ck, [{"id": k, "name": v} for k, v in cats.items()], 3600)
-    anon_ids = dict((await session.execute(
-        select(User.id, User.anonymous_id).where(User.id.in_(sup_ids)))).all())
+    sup_rows = (await session.execute(
+        select(User.id, User.anonymous_id, User.vat_registered).where(User.id.in_(sup_ids)))).all()
+    anon_ids = {i: a for i, a, _ in sup_rows}
+    vat = {i: bool(v) for i, _, v in sup_rows}
     out = []
     for p in products:
         d = row_to_dict(p, exclude=("rating_sum",))
@@ -115,6 +124,7 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
         d["supplier_name"] = anon
         d["supplier_company"] = anon
         d["description"] = d.get("description") or ""
+        d["supplier_vat_registered"] = vat.get(p.supplier_id, False)   # B2.2 affichage HT / TVA
         d["on_promo"] = promo_active(p)
         d["effective_price"] = float(unit_price(p, 1))
         if not d["on_promo"]:  # promotion passée ou à venir : pas affichée au public
@@ -162,9 +172,11 @@ async def _with_delivery(session: AsyncSession, items: list[dict], city: Optiona
 async def count_products(request: Request, category_id: Optional[str]=None, supplier_id: Optional[str]=None,
     search: Optional[str]=None, min_price: Optional[float]=None, max_price: Optional[float]=None,
     is_available: Optional[bool]=None, promo_only: bool = False, city: Optional[str] = None,
-    deliverable_only: bool = False, session: AsyncSession = Depends(get_session)):
+    deliverable_only: bool = False, norm: Optional[str] = None, spec_key: Optional[str] = None,
+    spec_value: Optional[str] = None, session: AsyncSession = Depends(get_session)):
     conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available, promo_only=promo_only,
-                     deliver_city=city.strip()[:80] if city and deliverable_only else None)
+                     deliver_city=city.strip()[:80] if city and deliverable_only else None,
+                     norm=norm, spec_key=spec_key, spec_value=spec_value)
     n = (await session.execute(select(func.count()).select_from(Product).where(*conds))).scalar_one()
     return {"count": n}
 
@@ -211,6 +223,7 @@ async def get_products(
     after_cursor: Optional[str] = None, promo_only: bool = False,
     # Prix livré (B1.1) : ville de livraison de l'acheteur, filtre « livrable », tri sur le prix livré
     city: Optional[str] = None, deliverable_only: bool = False,
+    norm: Optional[str] = None, spec_key: Optional[str] = None, spec_value: Optional[str] = None,
     session: AsyncSession = Depends(get_session),
 ):
     lang = _get_lang(request)
@@ -227,7 +240,8 @@ async def get_products(
     desc = sort_order != "asc"
     order = (col.desc().nulls_last(), Product.id.desc()) if desc else (col.asc().nulls_last(), Product.id.asc())
     q = select(Product).where(*_filters(category_id, supplier_id, search, min_price, max_price, is_available,
-                                        promo_only=promo_only, deliver_city=city if deliverable_only else None))
+                                        promo_only=promo_only, deliver_city=city if deliverable_only else None,
+                                        norm=norm, spec_key=spec_key, spec_value=spec_value))
 
     if after_cursor and sort_by == "created_at" and not search:
         try:
@@ -238,7 +252,7 @@ async def get_products(
         rows = (await session.execute(q.order_by(*order).limit(limit))).scalars().all()
         return await _with_delivery(session, await _enrich(session, rows, lang), city)
 
-    use_cache = not search and skip == 0 and limit <= 20 and not after_cursor
+    use_cache = not search and skip == 0 and limit <= 20 and not after_cursor and not (norm or spec_value)
     if use_cache:
         ck = (f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{promo_only}:"
               f"{sort_by}:{sort_order}:{limit}:{lang}:{canonical_city(city) if city else ''}:{deliverable_only}")
@@ -348,6 +362,23 @@ def _parse_dt(raw: Optional[str], label: str) -> Optional[datetime]:
         raise HTTPException(400, f"Date invalide : {label}")
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
+def promo_reference(product: Product) -> Decimal:
+    """Prix de référence d'une promotion (F3.2) : après une hausse de moins de 30 jours, l'ancien prix,
+    pour qu'on ne puisse pas gonfler un prix puis afficher une fausse remise."""
+    raised = product.price_raised_at
+    if raised and product.reference_price is not None and raised > datetime.now(timezone.utc) - timedelta(days=30):
+        return min(Decimal(product.reference_price), Decimal(product.price))
+    return Decimal(product.price)
+
+
+def _track_price_raise(product: Product, old: Decimal, new: Decimal) -> None:
+    if new <= old:
+        return
+    recent = product.price_raised_at and product.price_raised_at > datetime.now(timezone.utc) - timedelta(days=30)
+    if not recent:
+        product.reference_price, product.price_raised_at = old, datetime.now(timezone.utc)
+
+
 def _apply_extras(product: Product, *, lead_time_days, price_tiers, norms, promo_price, promo_starts_at,
                   promo_ends_at, clear_promo: bool = False) -> None:
     """Champs de la fiche B2B : délai, paliers de prix, normes, promotion datée (gratuite)."""
@@ -367,8 +398,10 @@ def _apply_extras(product: Product, *, lead_time_days, price_tiers, norms, promo
         if not start or not end or end <= start:
             raise HTTPException(400, "Une promotion a une date de début et une date de fin")
         if (end - start).days > 60: raise HTTPException(400, "Promotion de 60 jours maximum")
-        if Decimal(str(promo_price)) >= Decimal(product.price):
-            raise HTTPException(400, "Le prix promotionnel doit être inférieur au prix normal")
+        ref = promo_reference(product)
+        if Decimal(str(promo_price)) >= ref:
+            raise HTTPException(400, "Le prix promotionnel doit être inférieur au prix normal" if ref == Decimal(product.price)
+                                else f"Prix relevé il y a moins de 30 jours : la promotion doit être sous l'ancien prix ({ref:.0f} FCFA)")
         product.promo_price, product.promo_starts_at, product.promo_ends_at = Decimal(str(promo_price)), start, end
 
 async def _upload_docs(docs: List[UploadFile], owner_id: str) -> list[str]:
@@ -435,9 +468,16 @@ async def update_product(request: Request, product_id: str,
     # seules les images déjà attachées à ce produit peuvent être conservées
     existing = [x for x in existing if isinstance(x, str) and x in (product.images or [])]
     new_urls = await _upload_images(images, u["id"], strict=False)
+    # F2.8 : stock, prix, disponibilité et promotion se modifient sans nouvelle revue ;
+    # le contenu de la fiche (nom, description, famille, caractéristiques, photos) repasse en revue.
+    before = (product.name, product.description, product.category_id, product.specifications, product.norms,
+              list(product.images or []), list(product.documents or []))
+    old_price = Decimal(product.price)
     if name: product.name = sanitize(name, 200)
     if description is not None: product.description = sanitize(description, 5000)
-    if price is not None: product.price = Decimal(str(price))
+    if price is not None:
+        product.price = Decimal(str(price))
+        _track_price_raise(product, old_price, Decimal(product.price))
     if unit: product.unit = unit
     if min_order_quantity is not None: product.min_order_quantity = min_order_quantity
     if stock_quantity is not None: product.stock_quantity = stock_quantity
@@ -467,6 +507,10 @@ async def update_product(request: Request, product_id: str,
     if existing or new_urls:
         removed = [x for x in (product.images or []) if x not in existing]
         product.images = existing + new_urls
+    after = (product.name, product.description, product.category_id, product.specifications, product.norms,
+             list(product.images or []), list(product.documents or []))
+    if product.is_approved and after != before:
+        product.is_approved, product.reject_reason = False, None
     await session.commit()
     await session.refresh(product)
     await _delete_unused_images(session, removed)  # après le commit

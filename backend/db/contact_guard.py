@@ -25,9 +25,11 @@ GUARDED = {
     m.Review: ("comment", "supplier_reply"),
     m.SupplierRating: ("comment",),
     m.RFQ: ("product_name", "title", "description", "delivery_location", "specifications", "notes"),
-    m.RFQLot: ("title", "specifications"),
+    m.RFQLot: ("title", "specifications", "grade"),
+    m.User: ("capacity",),
+    m.ContentReport: ("details",),
     m.RFQQuestion: ("question", "answer"),
-    m.Quotation: ("conditions", "notes"),
+    m.Quotation: ("conditions", "notes", "admin_note"),
     m.QuotationLine: ("note",),
 }
 

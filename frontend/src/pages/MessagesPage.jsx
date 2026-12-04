@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { PaperPlaneTilt, User, ArrowLeft, WifiHigh, WifiSlash, Paperclip, CheckCircle } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import api, { messagesAPI, contactAPI, productsAPI } from '../lib/api';
+import api, { messagesAPI, contactAPI, productsAPI, extrasAPI } from '../lib/api';
 import { startRealtime, onRealtime } from '../lib/realtime';
 import { toast } from 'sonner';
 
@@ -28,6 +28,15 @@ const MessagesPage = () => {
   // (règle serveur : sans commande payée, un acheteur n'ouvre une conversation qu'à propos d'un produit).
   const [aboutProduct, setAboutProduct] = useState(searchParams.get('product') || '');
   const [partnerProducts, setPartnerProducts] = useState([]);
+  // B8.1 : fil rattaché à une commande ou une demande de devis (lien depuis la commande / la demande)
+  const aboutOrder = searchParams.get('order') || '';
+  const aboutRfq = searchParams.get('rfq') || '';
+  const report = async (msg) => {
+    const reason = window.prompt('Pourquoi signalez-vous ce message ? (propos déplacés, arnaque, tentative de contournement…)', 'Propos déplacés');
+    if (!reason || reason.trim().length < 2) return;
+    try { await extrasAPI.report({ kind: 'message', target_id: msg.id, reason: reason.trim().slice(0, 80) }); toast.success("Merci, l'équipe AfriSupply va examiner ce message."); }
+    catch (err) { toast.error(err?.response?.data?.detail || 'Signalement impossible'); }
+  };
 
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -272,7 +281,8 @@ const MessagesPage = () => {
     try {
       // Toujours par l'API : on sait immédiatement si le message est accepté ou refusé
       const res = await messagesAPI.send({ receiver_id: partnerId, content,
-        product_id: firstContact && aboutProduct ? aboutProduct : undefined });
+        product_id: firstContact && aboutProduct ? aboutProduct : undefined,
+        order_id: aboutOrder || undefined, rfq_id: aboutRfq || undefined });
       const sent = res.data;
       if (sent?.is_system_warning) {
         toast.error('Message bloqué : les coordonnées ne peuvent jamais être échangées sur AfriSupply.');
@@ -475,6 +485,12 @@ const MessagesPage = () => {
                           {isSystem && (
                             <p className="font-semibold text-xs mb-1">{t('contact.bypass.blocked')}</p>
                           )}
+                          {!isSystem && (msg.order_id || msg.rfq_id) && (
+                            <Link to={msg.order_id ? `/orders/${msg.order_id}` : `/rfq/${msg.rfq_id}`}
+                                  className={`text-[11px] underline block mb-1 ${isMine ? 'text-white/80' : 'text-primary'}`}>
+                              {msg.order_id ? 'À propos de la commande' : 'À propos de la demande de devis'}
+                            </Link>
+                          )}
                           <p className="break-words whitespace-pre-wrap">{msg.content}</p>
                           {msg.attachment_name && (
                             <button type="button" onClick={() => openAttachment(msg)}
@@ -487,6 +503,9 @@ const MessagesPage = () => {
                           }`}>
                             {new Date(msg.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                             {isMine && <span className="ml-1.5">· {msg.is_read ? 'Lu' : 'Envoyé'}</span>}
+                            {!isMine && !isSystem && (
+                              <button type="button" onClick={() => report(msg)} className="ml-2 underline hover:text-red-500">Signaler</button>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -495,6 +514,11 @@ const MessagesPage = () => {
                   <div ref={messagesEndRef} />
                 </div>
 
+                {(aboutOrder || aboutRfq) && (
+                  <div className="px-4 pt-2 text-xs text-slate-600 border-t border-slate-200 bg-slate-50">
+                    Vos messages seront rattachés à {aboutOrder ? <Link className="underline" to={`/orders/${aboutOrder}`}>cette commande</Link> : <Link className="underline" to={`/rfq/${aboutRfq}`}>cette demande de devis</Link>}.
+                  </div>
+                )}
                 {firstContact && partnerProducts.length > 0 && (
                   <div className="px-4 pt-3 border-t border-slate-200 bg-slate-50">
                     <label className="text-xs font-medium text-slate-600 block mb-1">Votre question concerne le produit :</label>

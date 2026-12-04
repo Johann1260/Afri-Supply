@@ -6,26 +6,46 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
-import { categoriesAPI, sourcingAPI } from '../../lib/api';
+import { categoriesAPI, sourcingAPI, productsAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { toast } from 'sonner';
+import { useAuth } from '../../context/AuthContext';
 
-const emptyLot = () => ({ title: '', quantity: '', unit: 'unité', specifications: '', target_price: '' });
+const emptyLot = () => ({ title: '', quantity: '', unit: 'unité', specifications: '', target_price: '', grade: '', certificates: '' });
+const DRAFT_KEY = 'afs_rfq_draft'; // C1.4 / U.12 : brouillon conservé dans le navigateur, même sans compte
+const blank = () => ({ title: '', description: '', category_id: '', delivery_location: '', delivery_deadline: '', closes_in_days: 7, mode: 'standard', lots: [emptyLot()] });
+const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY)); return d && Array.isArray(d.lots) ? { ...blank(), ...d } : null; } catch { return null; } };
 
 /** Nouvelle demande de devis par lots : ouverte, express (fournisseurs qualifiés invités) ou accompagnée. */
 const LotRFQCreate = ({ open, onClose }) => {
   const tr = useTr();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [cats, setCats] = useState([]);
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ title: '', description: '', category_id: '', delivery_location: '', delivery_deadline: '', closes_in_days: 7, mode: 'standard', lots: [emptyLot()] });
+  const [f, setF] = useState(() => loadDraft() || blank());
+  const [hadDraft] = useState(() => !!loadDraft());
+  const [names, setNames] = useState([]);
   useEffect(() => { if (open) categoriesAPI.getAll().then((r) => setCats(r.data || [])).catch(() => {}); }, [open]);
+  // Brouillon : enregistré à chaque modification
+  useEffect(() => { if (open) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch { /* quota */ } } }, [f, open]);
+  const resetDraft = () => { localStorage.removeItem(DRAFT_KEY); setF(blank()); };
+  // B5.1 : désignations proposées depuis le catalogue
+  const suggest = (q) => {
+    if (!q || q.trim().length < 3) return;
+    productsAPI.getAll({ search: q.trim(), limit: 8 }).then((r) => setNames([...new Set((r.data || []).map((p) => p.name))])).catch(() => {});
+  };
 
   const setLot = (i, k, v) => setF((x) => ({ ...x, lots: x.lots.map((l, j) => (j === i ? { ...l, [k]: v } : l)) }));
   const valid = f.title.trim().length >= 3 && f.delivery_location.trim().length >= 2 && (f.mode !== 'express' || f.category_id)
     && f.lots.every((l) => l.title.trim().length >= 2 && parseInt(l.quantity, 10) > 0);
 
   const submit = async () => {
+    if (!user) {  // sans compte : le brouillon reste, on revient ici après connexion
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); sessionStorage.setItem('afri_return_to', '/rfq?draft=1'); } catch { /* ignore */ }
+      toast.info(tr('Connectez-vous ou créez un compte acheteur pour publier : votre brouillon est conservé.', 'Sign in to publish: your draft is kept.'));
+      onClose(); navigate('/login'); return;
+    }
     setBusy(true);
     try {
       const r = await sourcingAPI.create({
@@ -33,8 +53,11 @@ const LotRFQCreate = ({ open, onClose }) => {
         delivery_location: f.delivery_location.trim(), delivery_deadline: f.delivery_deadline || null,
         closes_in_days: parseInt(f.closes_in_days, 10) || 7, mode: f.mode,
         lots: f.lots.map((l) => ({ title: l.title.trim(), quantity: parseInt(l.quantity, 10), unit: l.unit || 'unité',
-          specifications: l.specifications.trim() || null, target_price: l.target_price ? parseFloat(l.target_price) : null })),
+          specifications: l.specifications.trim() || null, target_price: l.target_price ? parseFloat(l.target_price) : null,
+          grade: (l.grade || '').trim() || null,
+          certificates: (l.certificates || '').split(',').map((c) => c.trim()).filter(Boolean) })),
       });
+      localStorage.removeItem(DRAFT_KEY);
       toast.success(f.mode === 'express' && r.data.invited
         ? tr(`${r.data.invited} fournisseurs qualifiés invités`, `${r.data.invited} qualified suppliers invited`)
         : tr('Demande publiée', 'Request published'));
@@ -57,6 +80,13 @@ const LotRFQCreate = ({ open, onClose }) => {
           <DialogDescription>{tr("Un projet, plusieurs articles : chaque fournisseur chiffre les lots qu'il sait fournir.", 'One project, several items: each supplier prices the lots they can supply.')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          {hadDraft && (
+            <div className="flex items-center justify-between text-xs bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+              <span>{tr("Brouillon repris là où vous l'aviez laissé.", 'Draft restored.')}</span>
+              <button type="button" className="underline" onClick={resetDraft}>{tr('Recommencer', 'Start over')}</button>
+            </div>
+          )}
+          <datalist id="rfq-lot-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
           <div className="grid sm:grid-cols-3 gap-2">
             {MODES.map(([v, t, sub]) => (
               <button key={v} type="button" onClick={() => setF({ ...f, mode: v })}
@@ -83,7 +113,7 @@ const LotRFQCreate = ({ open, onClose }) => {
             {f.lots.map((l, i) => (
               <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
                 <div className="flex gap-2">
-                  <Input value={l.title} onChange={(e) => setLot(i, 'title', e.target.value)} placeholder={tr(`Lot ${i + 1} : ex. Ciment CPJ 42,5`, `Lot ${i + 1}: e.g. Cement`)} />
+                  <Input list="rfq-lot-names" value={l.title} onChange={(e) => { setLot(i, 'title', e.target.value); suggest(e.target.value); }} placeholder={tr(`Lot ${i + 1} : ex. Ciment CPJ 42,5`, `Lot ${i + 1}: e.g. Cement`)} />
                   {f.lots.length > 1 && <Button type="button" variant="ghost" size="icon" onClick={() => setF({ ...f, lots: f.lots.filter((_, j) => j !== i) })}><Trash className="w-4 h-4" /></Button>}
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -91,11 +121,16 @@ const LotRFQCreate = ({ open, onClose }) => {
                   <Input value={l.unit} onChange={(e) => setLot(i, 'unit', e.target.value)} placeholder={tr('Unité', 'Unit')} />
                   <Input type="number" min="0" value={l.target_price} onChange={(e) => setLot(i, 'target_price', e.target.value)} placeholder={tr('Prix cible (option)', 'Target (opt.)')} />
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input value={l.grade} onChange={(e) => setLot(i, 'grade', e.target.value)} placeholder={tr('Nuance / qualité (ex. S275, B500)', 'Grade (e.g. S275)')} />
+                  <Input value={l.certificates} onChange={(e) => setLot(i, 'certificates', e.target.value)} placeholder={tr('Certificats exigés, séparés par des virgules', 'Required certificates, comma-separated')} />
+                </div>
                 <Textarea rows={2} value={l.specifications} onChange={(e) => setLot(i, 'specifications', e.target.value)} placeholder={tr('Spécifications, normes, marque…', 'Specs, standards, brand…')} />
               </div>
             ))}
             {f.lots.length < 50 && <Button type="button" variant="outline" size="sm" onClick={() => setF({ ...f, lots: [...f.lots, emptyLot()] })}><Plus className="w-4 h-4 mr-1" />{tr('Ajouter un lot', 'Add a lot')}</Button>}
           </div>
+          <p className="text-xs text-slate-500">{tr("Plans et cahiers des charges : ajoutez-les depuis la page de la demande une fois publiée (relus par l'équipe avant diffusion).", 'Drawings and specs: attach them from the request page once published (reviewed by the team first).')}</p>
           <p className="text-xs text-slate-400">{tr("N'indiquez pas de téléphone ni d'email : les échanges passent par AfriSupply.", 'Do not include phone or email: exchanges go through AfriSupply.')}</p>
           <Button className="w-full bg-accent hover:bg-accent-hover" disabled={busy || !valid} onClick={submit}>{tr('Publier la demande', 'Publish request')}</Button>
         </div>

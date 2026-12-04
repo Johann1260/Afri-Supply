@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash, Plus, Minus, ShoppingCart, ArrowRight } from '@phosphor-icons/react';
+import { Trash, Plus, Minus, ShoppingCart, ArrowRight, Clock, Truck, MapPin } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { useCart } from '../context/CartContext';
@@ -8,12 +8,28 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
+import { cartAPI } from '../lib/api';
+import { useDeliveryCity } from '../lib/deliveryCity';
+
+const hoursLeft = (iso) => Math.max(1, Math.round((new Date(iso).getTime() - Date.now()) / 3600000));
 
 const CartPage = () => {
   const navigate = useNavigate();
   const { cart, updateQuantity, removeFromCart, loading } = useCart();
   const { isAuthenticated } = useAuth();
   const { t, localizeAnon } = useLocale();
+  const [city, setCity] = useDeliveryCity();
+  // Vue regroupée par fournisseur (B3.1) : HT, TVA et frais de livraison pour la ville choisie
+  const [view, setView] = useState(null);
+  useEffect(() => {
+    if (!isAuthenticated || cart.items.length === 0) { setView(null); return; }
+    cartAPI.get(city).then((r) => setView(r.data)).catch(() => setView(null));
+  }, [isAuthenticated, cart, city]);
+  const groups = view?.groups?.length ? view.groups
+    : [{ supplier_id: 'all', supplier_name: '', items: cart.items.map((i) => i.product_id), subtotal: cart.total }];
+  const itemsById = Object.fromEntries((view?.items || cart.items).map((i) => [i.product_id, i]));
+  const undeliverable = groups.filter((g) => g.delivers === false);
+  const grandTotal = (view?.total ?? cart.total) + (view?.delivery_total || 0);
 
   const handleQuantityChange = async (productId, newQuantity) => {
     try {
@@ -62,9 +78,29 @@ const CartPage = () => {
           </div>
         ) : (
           <div className="grid lg:grid-cols-3 gap-8">
-            {/* Items */}
-            <div className="lg:col-span-2 space-y-4">
-              {cart.items.map((item) => (
+            {/* Items, regroupés par fournisseur */}
+            <div className="lg:col-span-2 space-y-6">
+              <div className="flex flex-wrap items-center gap-2 text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                <MapPin className="w-4 h-4 text-slate-500" />
+                <span className="text-slate-600">Livraison à</span>
+                <input value={city} onChange={(e) => setCity(e.target.value)} placeholder="Votre ville (ex. Douala)"
+                  aria-label="Ville de livraison" className="flex-1 min-w-[140px] bg-white border border-slate-200 rounded px-2 py-1" />
+              </div>
+              {groups.map((g) => (
+                <section key={g.supplier_id} className="border border-slate-200 rounded-xl overflow-hidden" data-testid={`cart-group-${g.supplier_id}`}>
+                  {g.supplier_name && (
+                    <header className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 border-b border-slate-200">
+                      <span className="font-semibold text-slate-800">{t('cart.seller')} : {localizeAnon(g.supplier_name)}</span>
+                      {g.delivers === false ? (
+                        <span className="text-xs font-medium text-red-600">Ne livre pas {city}</span>
+                      ) : g.delivery_fee != null ? (
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-600"><Truck className="w-3.5 h-3.5" />
+                          {g.delivery_fee === 0 ? 'Livraison offerte' : formatPrice(g.delivery_fee)}{g.lead_days != null ? ` · ${g.lead_days} j` : ''}</span>
+                      ) : null}
+                    </header>
+                  )}
+                  <div className="p-3 space-y-3">
+                {g.items.map((pid) => itemsById[pid]).filter(Boolean).map((item) => (
                 <div
                   key={item.product_id}
                   className="flex gap-4 p-4 bg-white border border-slate-200 rounded-lg"
@@ -89,6 +125,11 @@ const CartPage = () => {
                     </Link>
                     <p className="text-sm text-slate-500 mt-1">{t('cart.seller')}: {localizeAnon(item.supplier_name)}</p>
                     <p className="text-sm text-slate-500">{formatPrice(item.price)} / {item.unit}</p>
+                    {item.reserved_until && (
+                      <p className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 mt-1">
+                        <Clock className="w-3 h-3" /> Prix réservé encore {hoursLeft(item.reserved_until)} h
+                      </p>
+                    )}
 
                     <div className="flex items-center gap-4 mt-3">
                       <div className="flex items-center border border-slate-200 rounded-md">
@@ -128,6 +169,16 @@ const CartPage = () => {
                   </div>
                 </div>
               ))}
+                  </div>
+                  {g.total_ht != null && (
+                    <footer className="flex flex-wrap justify-end gap-x-4 gap-y-1 px-4 py-2 border-t border-slate-100 text-xs text-slate-600">
+                      <span>HT {formatPrice(g.total_ht)}</span>
+                      <span>{g.vat_registered ? `TVA ${formatPrice(g.total_vat)}` : 'Fournisseur non assujetti à la TVA'}</span>
+                      <span className="font-semibold text-slate-800">Sous-total TTC {formatPrice(g.subtotal)}</span>
+                    </footer>
+                  )}
+                </section>
+              ))}
             </div>
 
             {/* Summary */}
@@ -137,11 +188,24 @@ const CartPage = () => {
                 <div className="space-y-3 mb-6">
                   <div className="flex justify-between text-slate-600">
                     <span>{t('cart.subtotal')} ({cart.item_count} {t('cart.items')})</span>
-                    <span>{formatPrice(cart.total)}</span>
+                    <span>{formatPrice(view?.total ?? cart.total)}</span>
                   </div>
+                  {view?.total_ht != null && (
+                    <>
+                      <div className="flex justify-between text-sm text-slate-500"><span>dont HT</span><span>{formatPrice(view.total_ht)}</span></div>
+                      <div className="flex justify-between text-sm text-slate-500"><span>dont TVA</span><span>{formatPrice(view.total_vat)}</span></div>
+                    </>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>Livraison</span>
+                    <span>{view?.delivery_total != null ? formatPrice(view.delivery_total) : 'Selon la ville'}</span>
+                  </div>
+                  {undeliverable.length > 0 && (
+                    <p className="text-xs text-red-600">{undeliverable.length} fournisseur(s) ne livrent pas {city} : retirez leurs articles ou changez de ville.</p>
+                  )}
                   <div className="border-t pt-3 flex justify-between font-heading font-bold text-lg">
                     <span>{t('cart.total')}</span>
-                    <span className="text-primary">{formatPrice(cart.total)}</span>
+                    <span className="text-primary">{formatPrice(grandTotal)}</span>
                   </div>
                 </div>
                 <Button

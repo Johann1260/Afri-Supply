@@ -35,6 +35,14 @@ const AdminOverview = ({ stats }) => {
         <StatCard icon={Package}       label={t('admin.kpi.products')} value={stats.total_products ?? 0}   color="primary" />
         <StatCard icon={FileText}      label={t('admin.kpi.rfqs')}     value={stats.active_rfqs ?? 0}      color="blue"  />
       </div>
+      {/* A6.1 : indicateurs de pilotage — revenu plateforme, volume 30 jours, liquidité des demandes de devis */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" data-testid="kpi-pilotage">
+        <StatCard icon={TrendUp}      label="Revenu plateforme (commissions)" value={formatPrice(stats.platform_revenue ?? 0)} color="green" />
+        <StatCard icon={ShoppingCart} label="Volume payé (30 jours)"          value={formatPrice(stats.gmv_30d ?? 0)}          color="blue" />
+        <StatCard icon={FileText}     label={`Demandes chiffrées (90 j, ${stats.rfq_90d ?? 0})`}
+                  value={stats.rfq_liquidity == null ? '—' : `${stats.rfq_liquidity} %`} color="amber" />
+        <StatCard icon={FileText}     label="Devis reçus par demande"        value={stats.quotes_per_rfq ?? '—'}              color="primary" />
+      </div>
       {stats.recent_activity?.length > 0 && (
         <div>
           <h3 className="text-sm font-bold text-slate-700 mb-3 uppercase tracking-wide">Activité récente</h3>

@@ -56,6 +56,10 @@ const ProductDetailPage = () => {
   });
   const [contactMessage, setContactMessage] = useState('');
   const [city] = useDeliveryCity();
+  const [variants, setVariants] = useState([]);
+  useEffect(() => {
+    productsAPI.variants(id).then((r) => setVariants(r.data || [])).catch(() => setVariants([]));
+  }, [id]);
 
   useEffect(() => {
     const fetchProduct = async () => {
@@ -89,7 +93,7 @@ const ProductDetailPage = () => {
     if (!isAuthenticated) { toast.error(t('common.loginRequired')); navigate('/login'); return; }
     try {
       await addToCart(product.id, quantity);
-      toast.success(t('products.addToCart'));
+      toast.success(`${t('products.addToCart')} — prix réservé 24 h`);
     } catch { toast.error(t('common.error')); }
   };
 
@@ -167,14 +171,19 @@ const ProductDetailPage = () => {
   return (
     <Layout>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-slate-600 hover:text-primary mb-6 transition-colors"
-          data-testid="back-button"
-        >
-          <CaretLeft className="w-5 h-5" />
-          {t('common.back')}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-6 text-sm">
+          <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-slate-600 hover:text-primary transition-colors"
+            data-testid="back-button">
+            <CaretLeft className="w-4 h-4" />{t('common.back')}
+          </button>
+          <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-1 text-slate-400 min-w-0">
+            <Link to="/" className="hover:text-primary">Accueil</Link><span>/</span>
+            <Link to="/products" className="hover:text-primary">Produits</Link>
+            {product.category_id && (<><span>/</span>
+              <Link to={`/products?category_id=${product.category_id}`} className="hover:text-primary">{product.category_name || 'Famille'}</Link></>)}
+            <span>/</span><span className="text-slate-600 truncate max-w-[16rem]">{tf(product, 'name')}</span>
+          </nav>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
           {/* Images */}
@@ -355,6 +364,13 @@ const ProductDetailPage = () => {
               </div>
               <span className="text-slate-500">= {formatPrice(unitPriceFor(product, quantity) * quantity)}</span>
             </div>
+            <p className="-mt-4 mb-6 text-xs text-slate-500" data-testid="vat-breakdown">
+              {product.supplier_vat_registered
+                ? (() => { const ttc = unitPriceFor(product, quantity) * quantity; const ht = Math.round(ttc / 1.1925);
+                    return `Prix TTC — dont HT ${formatPrice(ht)} et TVA 19,25 % ${formatPrice(ttc - ht)}`; })()
+                : 'Fournisseur non assujetti à la TVA : prix sans TVA'}
+              {' · '}Minimum {product.min_order_quantity} {product.unit} · prix réservé 24 h après ajout au panier
+            </p>
 
             {/* Actions */}
             <div className="flex flex-wrap gap-3 mb-4">
@@ -368,6 +384,20 @@ const ProductDetailPage = () => {
                 <Heart className="w-5 h-5" weight={isFavorite ? 'fill' : 'regular'} />
               </Button>
             </div>
+
+            {variants.length > 0 && (
+              <div className="mb-6" data-testid="product-variants">
+                <p className="text-sm font-semibold text-slate-700 mb-2">Autres variantes chez ce fournisseur</p>
+                <div className="flex flex-wrap gap-2">
+                  {variants.map((v) => (
+                    <Link key={v.id} to={`/products/${v.id}`}
+                      className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 hover:border-accent hover:text-accent">
+                      {v.name} <span className="text-slate-400">· {formatPrice(v.price)}/{v.unit}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* RFQ */}
             <Dialog open={rfqDialogOpen} onOpenChange={setRfqDialogOpen}>

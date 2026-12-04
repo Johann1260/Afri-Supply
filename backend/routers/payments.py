@@ -17,7 +17,7 @@ from models.trade_assurance import TradeAssuranceCreate, DisputeCreate
 from services.admin_log_service import log_action as _log
 from services.email_service import send_email
 from services.notification_service import add_notification
-from services.pricing import unit_price
+from services.pricing import cart_price
 from services import delivery_service as delivery
 from services import order_service as order_svc
 from services import notchpay_service as notchpay
@@ -52,20 +52,20 @@ async def _build_cart_snapshot(session: AsyncSession, user_id: str) -> list[dict
     Seuls les produits approuvés et disponibles sont retenus. C'est ce snapshot — et lui seul —
     qui sert ensuite à créer les commandes, quel que soit l'état du panier à la confirmation."""
     rows = (await session.execute(
-        select(CartItem.quantity, Product)
+        select(CartItem.quantity, Product, CartItem.reserved_price, CartItem.added_at)
         .join(Product, Product.id == CartItem.product_id)
         .where(CartItem.user_id == parse_uuid(user_id), CartItem.quantity > 0,
                Product.supplier_id != parse_uuid(user_id),  # jamais acheteur et vendeur à la fois
                Product.is_approved.is_(True), Product.is_available.is_(True)))).all()
     # Stock vérifié AVANT d'encaisser : on ne fait pas payer ce qu'on sait ne pas pouvoir livrer.
-    short = [f"{p.name} ({p.stock_quantity} disponibles)" for qty, p in rows if qty > p.stock_quantity]
+    short = [f"{p.name} ({p.stock_quantity} disponibles)" for qty, p, *_ in rows if qty > p.stock_quantity]
     if short:
         raise HTTPException(409, "Stock insuffisant pour : " + ", ".join(short) + ". Ajustez votre panier.")
     # Montants en chaîne décimale : aucune perte d'arrondi entre paiement et commande.
     # Prix effectif (promotion en cours ou palier de quantité) figé ici.
-    return [{"product_id": str(p.id), "quantity": int(qty), "locked_price": str(unit_price(p, qty)),
+    return [{"product_id": str(p.id), "quantity": int(qty), "locked_price": str(cart_price(p, qty, res, added)),
              "locked_name": p.name, "supplier_id": str(p.supplier_id)}
-            for qty, p in rows]
+            for qty, p, res, added in rows]
 
 async def _priced_cart(session: AsyncSession, user_id: str, city: str | None) -> tuple[list[dict], dict]:
     """Panier figé + livraison chiffrée pour la ville. Refuse le paiement si un fournisseur ne

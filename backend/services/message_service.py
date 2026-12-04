@@ -59,15 +59,50 @@ async def may_write(session: AsyncSession, user: dict, uid, rid, pid) -> bool:
     return (await session.execute(q)).first() is not None
 
 
+async def _context(session: AsyncSession, uid, rid, order_id: str | None, rfq_id: str | None) -> dict:
+    """Commande ou demande citée : elle doit concerner les deux interlocuteurs."""
+    from db.models import Order, RFQ
+    out = {}
+    if order_id:
+        oid = parse_uuid(order_id)
+        o = await session.get(Order, oid) if oid else None
+        if not o or {o.buyer_id, o.supplier_id} != {uid, rid}:
+            raise MessageRefused(404, "Commande introuvable pour cette conversation")
+        out["order_id"] = o.id
+    if rfq_id:
+        qid = parse_uuid(rfq_id)
+        r = await session.get(RFQ, qid) if qid else None
+        if not r or r.buyer_id not in (uid, rid):
+            raise MessageRefused(404, "Demande introuvable pour cette conversation")
+        out["rfq_id"] = r.id
+    return out
+
+
+async def _rfq_party(session: AsyncSession, rfq_id, uid, rid) -> bool:
+    """Acheteur et fournisseur liés par une demande (invité ou ayant chiffré) peuvent en parler."""
+    if rfq_id is None:
+        return False
+    from db.models import Quotation, RFQ, RFQInvitation
+    r = await session.get(RFQ, rfq_id)
+    supplier = rid if r.buyer_id == uid else uid
+    if await session.get(RFQInvitation, (r.id, supplier)):
+        return True
+    return bool(await session.scalar(select(Quotation.id).where(Quotation.rfq_id == r.id,
+                                                                Quotation.supplier_id == supplier).limit(1)))
+
+
 async def send(session: AsyncSession, user: dict, receiver_id: str, content: str,
-               product_id: str | None, reason: str) -> tuple[Message, bool]:
-    """Valide puis enregistre un message (sans commit). Retourne (message, bloqué)."""
+               product_id: str | None, reason: str, order_id: str | None = None,
+               rfq_id: str | None = None) -> tuple[Message, bool]:
+    """Valide puis enregistre un message (sans commit). Retourne (message, bloqué).
+    Le fil peut être rattaché à un produit, une commande ou une demande de devis (B8.1)."""
     rid = parse_uuid(receiver_id)
     if rid is None or not await session.get(User, rid):
         raise MessageRefused(404, "Destinataire non trouvé")
     uid = parse_uuid(user["id"])
     pid = parse_uuid(product_id) if product_id else None
-    if not await may_write(session, user, uid, rid, pid):
+    ctx = await _context(session, uid, rid, order_id, rfq_id)
+    if not (await may_write(session, user, uid, rid, pid) or await _rfq_party(session, ctx.get("rfq_id"), uid, rid)):
         raise MessageRefused(403, "Commande payée requise pour démarrer cette conversation")
     content = sanitize(content)
     if not content:
@@ -75,13 +110,13 @@ async def send(session: AsyncSession, user: dict, receiver_id: str, content: str
     if detect_bypass(content):
         session.add(BypassAttempt(user_id=uid, target_id=rid, original_content=content, reason=reason))
         # Le contenu n'est jamais transmis : seul l'auteur reçoit l'avertissement
-        msg = Message(sender_id=None, receiver_id=uid, product_id=pid, content=BLOCKED_TEXT, is_system=True)
+        msg = Message(sender_id=None, receiver_id=uid, product_id=pid, content=BLOCKED_TEXT, is_system=True, **ctx)
         blocked = True
     else:
         # Prévenir le destinataire une seule fois tant qu'il n'a pas lu (pas une notification par message)
         already_unread = (await session.execute(select(Message.id).where(
             Message.sender_id == uid, Message.receiver_id == rid, Message.is_read.is_(False)).limit(1))).first()
-        msg = Message(sender_id=uid, receiver_id=rid, product_id=pid, content=content)
+        msg = Message(sender_id=uid, receiver_id=rid, product_id=pid, content=content, **ctx)
         blocked = False
         if not already_unread:
             who = localize_anonymous_id(generate_anonymous_id(str(uid)), "fr")

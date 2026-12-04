@@ -5,6 +5,8 @@ class MessageCreate(BaseModel):
     receiver_id: str
     content: str
     product_id: Optional[str]=None
+    order_id: Optional[str]=None     # B8.1 fil rattaché à une commande
+    rfq_id: Optional[str]=None       #      ou à une demande de devis
 
 class MessageOut(BaseModel):
     model_config = ConfigDict(extra="ignore")

@@ -10,6 +10,7 @@ class UserCreate(BaseModel):
     phone: str = Field(min_length=8, max_length=20)   # vérifié par code SMS à l'inscription
     country: Optional[str]=None; city: Optional[str]=None
     user_type: Literal["buyer", "supplier"] = "buyer"
+    nui: Optional[str] = Field(None, max_length=30)   # facultatif : détecte une entreprise déjà inscrite (C2.3)
 
 class UserLogin(BaseModel):
     email: str = Field(min_length=3, max_length=254)   # email OU numéro de téléphone vérifié

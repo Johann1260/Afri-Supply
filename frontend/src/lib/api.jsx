@@ -138,6 +138,7 @@ export const categoriesAPI = {
 // ═══════════════════════════════════════════════════════════════════════════════
 export const productsAPI = {
   getAll:              (params) => api.get('/products', { params }),
+  variants:            (id) => api.get(`/products/${id}/variants`),
   getPopular:          (limit = 8) => api.get('/products/popular', { params: { limit } }),
   getRecommendations:  ()     => api.get('/products/recommendations'),
   getById:             (id, params) => api.get(`/products/${id}`, { params }),
@@ -161,7 +162,7 @@ export const productsAPI = {
 // CART
 // ═══════════════════════════════════════════════════════════════════════════════
 export const cartAPI = {
-  get:        ()                   => api.get('/cart'),
+  get:        (city)               => api.get('/cart', { params: city ? { city } : {} }),
   addItem:    (productId, quantity) => api.post('/cart/items', { product_id: productId, quantity }),
   updateItem: (productId, quantity) => api.put(`/cart/items/${productId}`, null, { params: { quantity } }),
   removeItem: (productId)          => api.delete(`/cart/items/${productId}`),
@@ -546,4 +547,25 @@ export const sourcingAPI = {
   adminList:     (params)        => api.get('/admin/sourcing', { params }),
   adminCandidates:(id)           => api.get(`/admin/sourcing/${id}/candidates`),
   adminUpdate:   (id, data)      => api.put(`/admin/sourcing/${id}`, data),
+};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// COMPLÉMENTS DU LOGIGRAMME (recherche globale, signalements, pièces jointes RFQ, KYC, revue)
+// ═══════════════════════════════════════════════════════════════════════════════
+export const extrasAPI = {
+  search:            (q) => api.get('/search', { params: { q } }),
+  report:            (data) => api.post('/reports', data),
+  rfqAttachments:    (rfqId) => api.get(`/rfq/${rfqId}/attachments`),
+  addRfqAttachment:  (rfqId, file) => { const f = new FormData(); f.append('file', file); return api.post(`/rfq/${rfqId}/attachments`, f); },
+  rfqAttachment:     (rfqId, i) => api.get(`/rfq/${rfqId}/attachments/${i}`, { responseType: 'blob' }),
+  removeRfqAttachment: (rfqId, i) => api.delete(`/rfq/${rfqId}/attachments/${i}`),
+  categoryAttributes: (id) => api.get(`/categories/${id}/attributes`),
+  setCategoryAttributes: (id, attributes) => api.put(`/admin/categories/${id}/attributes`, { attributes }),
+  kycChecklist:      (uid) => api.get(`/admin/users/${uid}/kyc-checklist`),
+  verifySupplier:    (uid, checked) => api.post(`/admin/users/${uid}/verify`, { checked }),
+  productReview:     (pid) => api.get(`/admin/products/${pid}/review`),
+  contentReports:    (status = 'open') => api.get('/admin/content-reports', { params: { status } }),
+  decideReport:      (id, action) => api.put(`/admin/content-reports/${id}`, { action }),
+  sendPayoutBatch:   (id) => api.post(`/admin/payout-batches/${id}/send`),
+  syncPayoutBatch:   (id) => api.post(`/admin/payout-batches/${id}/sync`),
 };

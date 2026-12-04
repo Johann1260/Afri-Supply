@@ -5,9 +5,10 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import uuid, secrets, re, html, hashlib
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from services.kyc_service import NIU_RE, normalize_nui
 
 from db.models import User
 from db.serialize import parse_uuid
@@ -92,6 +93,13 @@ async def register(request: Request, data: UserCreate, session: AsyncSession = D
         raise HTTPException(400, "Numéro de téléphone invalide (ex. +237 6XX XX XX XX)")
     if await _user_by_phone(session, phone):
         raise HTTPException(400, "Numéro déjà utilisé par un autre compte")
+    nui = normalize_nui(data.nui)
+    if nui:
+        if not NIU_RE.match(nui):
+            raise HTTPException(400, "NIU invalide : une lettre, 12 chiffres puis une lettre (ex. M012345678901A)")
+        if await session.scalar(select(User.id).where(func.upper(User.nui) == nui, User.deleted_at.is_(None))):
+            raise HTTPException(409, "Cette entreprise (NIU) est déjà inscrite sur AfriSupply. Connectez-vous avec "
+                                     "le compte existant ou contactez le support pour le rejoindre.")
     uid = uuid.uuid4()
     token = secrets.token_urlsafe(32)
     user = User(
@@ -100,7 +108,7 @@ async def register(request: Request, data: UserCreate, session: AsyncSession = D
         full_name=sanitize(data.full_name),
         company_name=sanitize(data.company_name) if data.company_name else None,
         phone=phone, country=data.country, city=data.city,
-        user_type=data.user_type,
+        user_type=data.user_type, nui=nui,
         password_hash=hash_password(data.password),
         email_verification_token=token,
         email_verification_expires=_now() + timedelta(hours=24),

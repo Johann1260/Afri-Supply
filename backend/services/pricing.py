@@ -1,6 +1,6 @@
 """Prix effectif d'un produit : promotion datée en cours, sinon palier de quantité, sinon prix de base.
 Un seul calcul, utilisé par le panier, le paiement et l'affichage : le prix vu est le prix payé."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
@@ -24,6 +24,26 @@ def unit_price(p, qty: int = 1, at: Optional[datetime] = None) -> Decimal:
         except (KeyError, ValueError, TypeError, InvalidOperation):
             continue
     return best
+
+
+RESERVATION = timedelta(hours=24)
+
+
+def reserved_until(reserved, added_at: Optional[datetime]) -> Optional[datetime]:
+    """Fin de la réservation de prix d'une ligne de panier (B2.5), None si expirée ou absente."""
+    if reserved is None or added_at is None:
+        return None
+    end = (added_at if added_at.tzinfo else added_at.replace(tzinfo=timezone.utc)) + RESERVATION
+    return end if end > datetime.now(timezone.utc) else None
+
+
+def cart_price(p, qty: int, reserved=None, added_at: Optional[datetime] = None) -> Decimal:
+    """Prix d'une ligne de panier : le prix réservé à l'ajout tient 24 h, sauf si le prix courant
+    est plus bas (une baisse profite toujours à l'acheteur)."""
+    live = unit_price(p, qty)
+    if reserved_until(reserved, added_at):
+        return min(live, Decimal(reserved))
+    return live
 
 
 def clean_tiers(raw: Any, base_price: Decimal, moq: int) -> list[dict]:

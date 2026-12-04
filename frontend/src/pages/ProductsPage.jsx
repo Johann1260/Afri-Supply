@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
-import { productsAPI, categoriesAPI, deliveryAPI } from '../lib/api';
+import { productsAPI, categoriesAPI, deliveryAPI, extrasAPI } from '../lib/api';
 import { useDeliveryCity } from '../lib/deliveryCity';
 import { formatPrice } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
@@ -41,6 +41,17 @@ const ProductsPage = () => {
   const [city, setCity] = useDeliveryCity();
   const [cities, setCities] = useState([]);
   const [deliverableOnly, setDeliverableOnly] = useState(false);
+  // Filtres techniques (B1.3) : norme et attribut de fiche (ex. Nuance = S275)
+  const [norm, setNorm] = useState(searchParams.get('norm') || '');
+  const [specKey, setSpecKey] = useState('');
+  const [specValue, setSpecValue] = useState('');
+  const [tech, setTech] = useState({ norm: searchParams.get('norm') || '', spec_key: '', spec_value: '' });
+  const [catAttributes, setCatAttributes] = useState([]);
+  useEffect(() => {
+    if (!categoryId) { setCatAttributes([]); return; }
+    extrasAPI.categoryAttributes(categoryId).then((r) => setCatAttributes(r.data?.attributes || [])).catch(() => setCatAttributes([]));
+  }, [categoryId]);
+  const applyTech = (e) => { e?.preventDefault(); setTech({ norm: norm.trim(), spec_key: specKey.trim(), spec_value: specValue.trim() }); };
   useEffect(() => { deliveryAPI.cities().then((r) => setCities(r.data?.cities || [])).catch(() => {}); }, []);
   // Le tri « prix livré » n'a de sens qu'avec une ville
   useEffect(() => { if (!city && sortBy === 'delivered_price') { setSortBy('created_at'); setSortOrder('desc'); } }, [city, sortBy]);
@@ -76,6 +87,9 @@ const ProductsPage = () => {
         promo_only: promoOnly || undefined,
         city: city || undefined,
         deliverable_only: (city && deliverableOnly) || undefined,
+        norm: tech.norm || undefined,
+        spec_key: (tech.spec_key && tech.spec_value) ? tech.spec_key : undefined,
+        spec_value: (tech.spec_key && tech.spec_value) ? tech.spec_value : undefined,
         limit: ITEMS_PER_PAGE,
       };
       const [pageRes, countRes] = await Promise.all([
@@ -84,6 +98,7 @@ const ProductsPage = () => {
           search: base.search, category_id: base.category_id,
           min_price: base.min_price, max_price: base.max_price,
           promo_only: base.promo_only, city: base.city, deliverable_only: base.deliverable_only,
+          norm: base.norm, spec_key: base.spec_key, spec_value: base.spec_value,
         }),
       ]);
       const fetched = pageRes.data || [];
@@ -96,7 +111,7 @@ const ProductsPage = () => {
       }
     } catch { setProducts([]); setTotalCount(0); setHasMore(false); }
     finally { setLoading(false); }
-  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, promoOnly, city, deliverableOnly]);
+  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, promoOnly, city, deliverableOnly, tech]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -114,6 +129,9 @@ const ProductsPage = () => {
         promo_only: promoOnly || undefined,
         city: city || undefined,
         deliverable_only: (city && deliverableOnly) || undefined,
+        norm: tech.norm || undefined,
+        spec_key: (tech.spec_key && tech.spec_value) ? tech.spec_key : undefined,
+        spec_value: (tech.spec_key && tech.spec_value) ? tech.spec_value : undefined,
         limit: ITEMS_PER_PAGE,
         ...(useCursor && afterCursor
           ? { after_cursor: afterCursor }
@@ -128,7 +146,7 @@ const ProductsPage = () => {
       }
     } catch { toast.error(t('common.error')); }
     finally { setLoadingMore(false); }
-  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length, promoOnly, city, deliverableOnly]);
+  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length, promoOnly, city, deliverableOnly, tech]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -142,6 +160,7 @@ const ProductsPage = () => {
     setSearch(''); setDebouncedSearch(''); setCategoryId('');
     setPriceRange([0, 10000000]); setCommittedPrice([0, 10000000]);
     setSortBy('created_at'); setSortOrder('desc');
+    setNorm(''); setSpecKey(''); setSpecValue(''); setTech({ norm: '', spec_key: '', spec_value: '' });
     setAfterCursor(null); setSearchParams({});
   };
 
@@ -150,7 +169,7 @@ const ProductsPage = () => {
     navigate('/rfq', { state: { selectedProducts: selectedForRfq } });
   };
 
-  const activeFiltersCount = [search, categoryId, committedPrice[0] > 0 || committedPrice[1] < 10000000].filter(Boolean).length;
+  const activeFiltersCount = [search, categoryId, committedPrice[0] > 0 || committedPrice[1] < 10000000, tech.norm, tech.spec_key && tech.spec_value].filter(Boolean).length;
   const currentCategoryName = categories.find((c) => c.id === categoryId)?.name;
 
   return (
@@ -241,6 +260,23 @@ const ProductsPage = () => {
                   <span>{formatPrice(priceRange[0])}</span><span>{formatPrice(priceRange[1])}</span>
                 </div>
               </div>
+              <form onSubmit={applyTech} className="mb-6 space-y-2" data-testid="tech-filters">
+                <label className="text-sm font-semibold text-slate-700 block">Caractéristiques techniques</label>
+                <Input placeholder="Norme (ex. NF EN 10025)" value={norm} onChange={(e) => setNorm(e.target.value)} />
+                {catAttributes.length > 0 ? (
+                  <Select value={specKey || 'none'} onValueChange={(v) => setSpecKey(v === 'none' ? '' : v)}>
+                    <SelectTrigger><SelectValue placeholder="Attribut" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Attribut…</SelectItem>
+                      {catAttributes.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Input placeholder="Attribut (ex. Nuance)" value={specKey} onChange={(e) => setSpecKey(e.target.value)} />
+                )}
+                <Input placeholder="Valeur (ex. S275)" value={specValue} onChange={(e) => setSpecValue(e.target.value)} />
+                <Button type="submit" variant="outline" size="sm" className="w-full">Appliquer</Button>
+              </form>
               <label className="flex items-center gap-2 text-sm font-medium text-slate-700 mb-6 cursor-pointer">
                 <input type="checkbox" checked={promoOnly} onChange={togglePromo} data-testid="promo-only" />
                 En promotion uniquement

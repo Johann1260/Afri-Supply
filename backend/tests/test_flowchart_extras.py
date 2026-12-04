@@ -108,7 +108,8 @@ async def test_contacts_never_shared_even_after_orders(client, buyer, supplier, 
     r = await client.put(f"/api/products/{product['id']}", headers=supplier["headers"],
                          data={"description": "Qualité pro. Appelez 677 11 22 33 ou ventes@exemple.cm"})
     assert r.status_code == 200, r.text
-    desc = (await client.get(f"/api/products/{product['id']}")).json()["description"]
+    # la description modifiée repasse en revue (F2.8) : relue côté fournisseur
+    desc = (await client.get(f"/api/products/{product['id']}", headers=supplier["headers"])).json()["description"]
     assert "677" not in desc and "@" not in desc and "[coordonnées masquées]" in desc
     # boutique publique : identité réelle et contacts jamais exposés
     store = (await client.get(f"/api/store/{supplier['id']}", headers=buyer["headers"])).json()["supplier"]

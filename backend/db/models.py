@@ -77,6 +77,7 @@ class User(Base):
     kyc_note: Mapped[Optional[str]]
     product_families: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)),
                                                                server_default=text("'{}'::uuid[]"))
+    capacity: Mapped[Optional[str]]                    # 0016 (F1.3)
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
     deleted_at: Mapped[Optional[datetime]]
@@ -92,6 +93,7 @@ class Category(Base):
     description: Mapped[Optional[str]]
     image_url: Mapped[Optional[str]]                                        # migration 0015
     commission_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))  # migration 0005
+    attributes: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)  # 0016 (A6.5)
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
@@ -125,6 +127,8 @@ class Product(Base):
     promo_ends_at: Mapped[Optional[datetime]]
     reject_reason: Mapped[Optional[str]]
     is_hidden: Mapped[bool] = mapped_column(server_default=text("false"))
+    reference_price: Mapped[Optional[Decimal]]         # 0016 : prix avant une hausse récente (F3.2)
+    price_raised_at: Mapped[Optional[datetime]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -169,6 +173,7 @@ class CartItem(Base):
     product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"), primary_key=True)
     quantity: Mapped[int]
     added_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    reserved_price: Mapped[Optional[Decimal]]          # 0016 : prix réservé 24 h (B2.5)
 
 
 # ── Paiements & commandes ────────────────────────────────────────────────────
@@ -476,6 +481,7 @@ class RFQ(Base):
     sourcing_call_at: Mapped[Optional[datetime]]            # migration 0012
     sourcing_recommendation: Mapped[Optional[str]]
     recommendation_published_at: Mapped[Optional[datetime]]
+    attachments_approved: Mapped[bool] = mapped_column(server_default=text("false"))  # 0016 (B5.5)
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -497,6 +503,7 @@ class Quotation(Base):
     status: Mapped[str] = mapped_column(server_default=text("'pending'"))
     reject_reason: Mapped[Optional[str]]
     delivery_fee: Mapped[Decimal] = mapped_column(server_default=text("0"))  # migration 0008
+    admin_note: Mapped[Optional[str]]                  # 0016 (A3.8)
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -511,6 +518,8 @@ class RFQLot(Base):
     unit: Mapped[str] = mapped_column(server_default=text("'unité'"))
     specifications: Mapped[Optional[str]]
     target_price: Mapped[Optional[Decimal]]
+    grade: Mapped[Optional[str]]                       # 0016 (B5.3)
+    certificates: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
 
 
 class RFQInvitation(Base):
@@ -559,6 +568,8 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     attachment: Mapped[Optional[str]]        # migration 0011 : référence privée du stockage
     attachment_name: Mapped[Optional[str]]
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("orders.id", "SET NULL"))  # 0016 (B8.1)
+    rfq_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("rfqs.id", "SET NULL"))
 
 
 class ConversationFlag(Base):
@@ -674,3 +685,18 @@ class TradeDocument(Base):
     ref: Mapped[str]
     name: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class ContentReport(Base):
+    """Signalement d'un message ou d'un avis (0016, U.19) ; les produits ont product_reports."""
+    __tablename__ = "content_reports"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    kind: Mapped[str]
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    reporter_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    reason: Mapped[str]
+    details: Mapped[str] = mapped_column(server_default=text("''"))
+    status: Mapped[str] = mapped_column(server_default=text("'open'"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    handled_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    handled_at: Mapped[Optional[datetime]]

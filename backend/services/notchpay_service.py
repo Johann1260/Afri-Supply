@@ -75,6 +75,24 @@ async def fetch(reference: str) -> dict:
             "currency": (tx.get("currency") or "").upper(), "merchant_reference": tx.get("merchant_reference")}
 
 
+async def transfer(*, reference: str, amount: Decimal, name: str, phone: str, network: str,
+                   description: str) -> dict:
+    """Ordre de versement Mobile Money (API Transfers, clé privée X-Grant + IP autorisée chez Notch Pay).
+    La référence est unique : un même versement ne peut pas partir deux fois."""
+    if network not in CHANNELS:
+        raise NotchPayError("Réseau Mobile Money inconnu")
+    body = await _call("POST", "/transfers", {
+        "amount": int(amount), "currency": "XAF", "channel": CHANNELS[network], "reference": reference,
+        "description": description[:250], "beneficiary_data": {"name": name[:100], "phone": phone}})
+    t = body.get("transfer") or {}
+    return {"status": (t.get("status") or "").lower(), "id": t.get("id")}
+
+
+async def transfer_status(reference: str) -> str:
+    body = await _call("GET", f"/transfers/{reference}")
+    return ((body.get("transfer") or {}).get("status") or "").lower()
+
+
 def valid_signature(payload: bytes, signature: str | None) -> bool:
     secret = get_settings().notchpay_webhook_secret
     if not secret or not signature:
