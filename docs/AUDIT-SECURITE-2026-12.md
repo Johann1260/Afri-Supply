@@ -44,12 +44,12 @@ Le parcours HTTP couvre :
 
 | # | Gravité | Constat | Correction | État |
 |---|---|---|---|---|
-| 1 | **Critique** | `/api/realtime/config` donne à tout utilisateur connecté un jeton Supabase (rôle `authenticated`). Ce rôle avait `SELECT` sur `orders`, `messages`, `notifications` et `order_tracking`. Un fournisseur pouvait donc lire dans PostgREST le **code de livraison** de ses commandes, réservé à l'acheteur, puis valider la livraison sans lui et déclencher la libération du séquestre. Les commissions étaient aussi visibles. | Migration `0014` : retrait des droits et des 4 politiques de lecture. Le navigateur n'utilise que Broadcast (`realtime.messages`), qui garde sa propre politique. `schema.sql` est aligné. Un test vérifie qu'`anon` et `authenticated` n'ont plus aucun droit. | Corrigé en local, **à appliquer en production** |
-| 2 | Élevée | Dépendances Python de production vulnérables : starlette 0.37.2 (7 avis), python-multipart 0.0.12 (7), python-jose 3.3.0 (4), cryptography 46.0.5. | python-jose remplacé par **PyJWT 2.15.1** dans 5 fichiers. Montées de version : fastapi 0.165.1, starlette 1.10.0, python-multipart 0.0.34, cryptography 51.0.1, Pillow 13.0.0, aiohttp 3.14.5, requests 2.34.2, pymongo/motor, outils de dev. | Corrigé, déploiement à faire |
-| 3 | Élevée | Frontend : 20 vulnérabilités npm (axios, react-router, vite, ws, undici, follow-redirects, form-data, nanoid, postcss, socket.io, zod…). | Mises à jour dans les plages compatibles. socket.io-client et zod retirés : ils n'étaient importés nulle part. vitest passé en 4.1.12. **`npm audit` : 0 vulnérabilité.** | Corrigé, déploiement à faire |
+| 1 | **Critique** | `/api/realtime/config` donne à tout utilisateur connecté un jeton Supabase (rôle `authenticated`). Ce rôle avait `SELECT` sur `orders`, `messages`, `notifications` et `order_tracking`. Un fournisseur pouvait donc lire dans PostgREST le **code de livraison** de ses commandes, réservé à l'acheteur, puis valider la livraison sans lui et déclencher la libération du séquestre. Les commissions étaient aussi visibles. | Migration `0014` : retrait des droits et des 4 politiques de lecture. Le navigateur n'utilise que Broadcast (`realtime.messages`), qui garde sa propre politique. `schema.sql` est aligné. Un test vérifie qu'`anon` et `authenticated` n'ont plus aucun droit. | **Corrigé en production** (migration 0014 appliquée le 4 décembre) |
+| 2 | Élevée | Dépendances Python de production vulnérables : starlette 0.37.2 (7 avis), python-multipart 0.0.12 (7), python-jose 3.3.0 (4), cryptography 46.0.5. | python-jose remplacé par **PyJWT 2.15.1** dans 5 fichiers. Montées de version : fastapi 0.165.1, starlette 1.10.0, python-multipart 0.0.34, cryptography 51.0.1, Pillow 13.0.0, aiohttp 3.14.5, requests 2.34.2, pymongo/motor, outils de dev. | Corrigé et déployé |
+| 3 | Élevée | Frontend : 20 vulnérabilités npm (axios, react-router, vite, ws, undici, follow-redirects, form-data, nanoid, postcss, socket.io, zod…). | Mises à jour dans les plages compatibles. socket.io-client et zod retirés : ils n'étaient importés nulle part. vitest passé en 4.1.12. **`npm audit` : 0 vulnérabilité.** | Corrigé et déployé |
 | 4 | Moyenne | Le limiteur de débit (slowapi) compte en mémoire, donc par instance sur Vercel. La limite de 10 connexions par minute est contournable en répartissant les requêtes. Le verrouillage après 5 échecs, stocké en base, limite le risque. | `services/rate_limit.py` : la variable `RATE_LIMIT_STORAGE_URI` (ex. `redis://…`) rend les quotas communs à toutes les instances, avec repli en mémoire si le stockage tombe. | Code prêt ; reste à définir la variable sur Vercel |
 | 5 | Faible | Redirection ouverte : les adresses de retour Stripe reprenaient `origin_url`, fourni par le client. | `_return_base()` n'accepte que les origines CORS autorisées et `FRONTEND_URL`. Un test le vérifie. | Corrigé |
-| 6 | Faible | Avis Supabase : `set_updated_at` avec un `search_path` modifiable. | Fixé à `public, pg_temp` (migration 0014 et `schema.sql`). | Corrigé en local, à appliquer en production |
+| 6 | Faible | Avis Supabase : `set_updated_at` avec un `search_path` modifiable. | Fixé à `public, pg_temp` (migration 0014 et `schema.sql`). | Corrigé en production |
 | 7 | Info | Extensions `pg_trgm` et `citext` dans le schéma `public` (avis Supabase). | Les déplacer touche aux index existants. | Accepté |
 | 8 | Info | Si un cookie de session est présent, l'API le lit avant l'en-tête `Authorization`. | Comportement voulu pour le navigateur ; documenté. | Accepté |
 | 9 | Info | `frontend/vitest.config.js` contient par erreur le contenu de `setup.js` : `vitest run` échoue au chargement. | Hors sécurité, à séparer en deux fichiers. | À faire |
@@ -69,7 +69,7 @@ Le parcours HTTP couvre :
 
 ## 5. Actions restantes
 
-1. **Appliquer la migration 0014 en production. C'est urgent : la fuite du code de livraison y est active.**
-2. Déployer l'API (nouvelles dépendances, PyJWT, retour Stripe) et le frontend (dépendances corrigées).
+1. ~~Migration 0014 en production~~ : faite le 4 décembre 2026.
+2. ~~Déploiement API et frontend~~ : fait (commit b9b132c).
 3. Définir `RATE_LIMIT_STORAGE_URI` sur Vercel avec une base Redis partagée.
 4. Corriger `frontend/vitest.config.js`.
