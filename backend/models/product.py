@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, Dict, Any, List
 
 class ProductCreate(BaseModel):
@@ -8,6 +8,7 @@ class ProductCreate(BaseModel):
     min_order_quantity: int = 1; stock_quantity: int = 0
     category_id: str; specifications: Optional[Dict[str,Any]]=None
     is_available: bool = True
+    lead_time_days: int = Field(3, ge=0, le=90)   # délai d'expédition après acceptation
 
 class ProductUpdate(BaseModel):
     name: Optional[str]=None; description: Optional[str]=None
@@ -16,6 +17,7 @@ class ProductUpdate(BaseModel):
     min_order_quantity: Optional[int]=None; stock_quantity: Optional[int]=None
     category_id: Optional[str]=None; specifications: Optional[Dict[str,Any]]=None
     is_available: Optional[bool]=None
+    lead_time_days: Optional[int] = Field(None, ge=0, le=90)
 
 class ProductOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -28,6 +30,7 @@ class ProductOut(BaseModel):
     specifications: Optional[Dict[str,Any]]=None
     images: List[str] = []
     is_available: bool; rating: float = 0.0; review_count: int = 0
+    lead_time_days: int = 3
     created_at: str
 
 class CategoryOut(BaseModel):

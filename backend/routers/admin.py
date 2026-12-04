@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from fastapi.responses import FileResponse
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 import uuid, re
 
@@ -23,6 +24,7 @@ from services.admin_log_service import log_action
 from services.badge_service import ADMIN_ASSIGNABLE_BADGES
 from services.notification_service import add_notification
 from services import delivery_service as delivery
+from services import order_service as order_svc
 from services import storage_service as storage
 
 
@@ -349,46 +351,94 @@ async def get_all_escrows(u: dict = Depends(require_perm("manage_escrow")), skip
 
 @router.get("/disputes")
 async def get_all_disputes(u: dict = Depends(require_perm("manage_escrow")), skip: int = Query(0, ge=0),
+                           status: str | None = Query(None, pattern="^(open|resolved|rejected)$"),
                            limit: int = Query(50, ge=1, le=200), session: AsyncSession = Depends(get_session)):
-    rows = (await session.execute(select(Dispute).order_by(Dispute.created_at.desc()).offset(skip).limit(limit))).scalars().all()
-    return [row_to_dict(d) for d in rows]
+    """File des litiges : ouverts d'abord, les plus anciens en tête, avec leur âge et le montant en jeu."""
+    q = select(Dispute, Order.order_number, Order.total, Order.reception_status).join(Order, Order.id == Dispute.order_id)
+    if status:
+        q = q.where(Dispute.status == status)
+    rows = (await session.execute(q.order_by((Dispute.status != "open"), Dispute.created_at)
+                                  .offset(skip).limit(limit))).all()
+    now = _now()
+    out = []
+    for d, number, total, reception in rows:
+        x = row_to_dict(d)
+        x.update(order_number=number, order_total=float(total), reception_status=reception,
+                 age_days=round((((d.resolved_at or now) - d.created_at).total_seconds()) / 86400, 1))
+        out.append(x)
+    return out
+
+class _DisputeDecision(BaseModel):
+    decision: str | None = Field(None, pattern="^(refund_full|refund_partial|release)$")
+    resolution: str | None = Field(None, pattern="^(refunded|released)$")  # ancien format
+    refund_amount: float | None = Field(None, gt=0)
+    note: str = Field("", max_length=2000)
 
 @router.put("/disputes/{dispute_id}/resolve")
-async def resolve_dispute(dispute_id: str, data: dict, u: dict = Depends(require_perm("manage_escrow")),
+async def resolve_dispute(dispute_id: str, data: _DisputeDecision, u: dict = Depends(require_perm("manage_escrow")),
                           session: AsyncSession = Depends(get_session)):
-    """resolution = « refunded » (remboursement acheteur) ou « released » (fonds au fournisseur)."""
+    """Décision exécutée immédiatement : remboursement total, partiel (le reste payé au fournisseur),
+    ou libération au fournisseur."""
     did = parse_uuid(dispute_id)
     dispute = (await session.execute(select(Dispute).where(Dispute.id == did).with_for_update())
                ).scalar_one_or_none() if did else None
     if not dispute: raise HTTPException(404, "Litige non trouvé")
     if dispute.status != "open": raise HTTPException(400, "Litige déjà traité")
-    resolution = data.get("resolution", "refunded")
-    if resolution not in ("refunded", "released"):
-        raise HTTPException(400, "resolution doit être 'refunded' ou 'released'")
+    decision = data.decision or {"refunded": "refund_full", "released": "release", None: "refund_full"}[data.resolution]
+    order = (await session.execute(select(Order).where(Order.id == dispute.order_id).with_for_update())).scalar_one()
+    ta = await order_svc.lock_order_ta(session, order.id)
+    if ta is None or ta.status not in ("held", "disputed"):
+        raise HTTPException(409, "Séquestre déjà soldé")
     now = _now()
-    dispute.status, dispute.resolution, dispute.resolved_at, dispute.resolved_by = "resolved", resolution, now, parse_uuid(u["id"])
-    await session.execute(update(TradeAssurance).where(TradeAssurance.id == dispute.ta_id)
-                          .values(status=resolution, released_at=now))
-    order_values = {"ta_status": resolution}
-    if resolution == "refunded":
-        order_values.update(status="refunded", payment_status="refunded")
-        ta_amount = (await session.execute(select(TradeAssurance.amount).where(
-            TradeAssurance.id == dispute.ta_id))).scalar_one_or_none()
-        if ta_amount:
-            delivery.add_refund(session, buyer_id=dispute.buyer_id, amount=ta_amount, reason="dispute",
-                                details=f"Litige {dispute_id} tranché en faveur de l'acheteur",
-                                order_id=dispute.order_id)
+    refund = Decimal("0")
+    if decision == "refund_full":
+        refund = order.total
+        ta.status, ta.released_at = "refunded", now
+        order.status, order.payment_status, order.ta_status = "refunded", "refunded", "refunded"
+    elif decision == "refund_partial":
+        if not data.refund_amount: raise HTTPException(400, "Montant du remboursement partiel requis")
+        refund = Decimal(str(data.refund_amount)).quantize(Decimal("1"))
+        if refund >= order.total: raise HTTPException(400, "Montant ≥ total : choisissez le remboursement total")
+        await order_svc.release_escrow(session, order, ta, refunded=refund,
+                                       note=f"Litige tranché : {refund:,.0f} XAF remboursés, solde au fournisseur")
     else:
-        order_values.update(status="completed", completed_at=now)
-    await session.execute(update(Order).where(Order.id == dispute.order_id).values(**order_values))
+        await order_svc.release_escrow(session, order, ta, note="Litige tranché en faveur du fournisseur")
+    if refund:
+        order.refunded_amount = order.refunded_amount + refund
+        delivery.add_refund(session, buyer_id=dispute.buyer_id, amount=refund, reason="dispute",
+                            details=f"Litige {order.order_number} : {data.note}"[:1000], order_id=order.id,
+                            payment_transaction_id=order.payment_transaction_id)
+    dispute.status, dispute.decision, dispute.refund_amount = "resolved", decision, refund or None
+    dispute.resolution = {"refund_full": "refunded", "refund_partial": "partial", "release": "released"}[decision]
+    dispute.admin_note, dispute.resolved_at, dispute.resolved_by = data.note or None, now, parse_uuid(u["id"])
+    texts = {"refund_full": f"Remboursement total de l'acheteur ({refund:,.0f} XAF).",
+             "refund_partial": f"{refund:,.0f} XAF remboursés à l'acheteur, le solde est payé au fournisseur.",
+             "release": "Fonds libérés au fournisseur."}
     for party in (dispute.buyer_id, dispute.supplier_id):
-        add_notification(session, party, "order", "Litige résolu",
-                         "Remboursement de l'acheteur." if resolution == "refunded" else "Fonds libérés au fournisseur.",
-                         dispute.order_id)
+        add_notification(session, party, "order", f"Litige tranché — {order.order_number}",
+                         texts[decision] + (f" Motif : {data.note}" if data.note else ""), order.id)
     await log_action(u["id"], u.get("full_name", "Admin"), "resolve_dispute",
-                     f"Litige {dispute_id} résolu : {resolution}", "dispute", dispute_id, session=session)
+                     f"Litige {dispute_id} : {decision} {refund} XAF", "dispute", dispute_id, session=session)
     await session.commit()
-    return {"message": f"Litige resolu — {resolution}"}
+    return {"message": "Litige tranché", "decision": decision, "refunded": float(refund)}
+
+@router.post("/orders/{order_id}/cancel")
+async def admin_cancel_order(order_id: str, data: dict, u: dict = Depends(require_perm("manage_escrow")),
+                             session: AsyncSession = Depends(get_session)):
+    """Annulation par l'administration (fraude, fournisseur injoignable) d'une commande non expédiée."""
+    oid = parse_uuid(order_id)
+    order = (await session.execute(select(Order).where(Order.id == oid).with_for_update())
+             ).scalar_one_or_none() if oid else None
+    if not order: raise HTTPException(404, "Commande non trouvée")
+    if order.status not in ("pending", "confirmed", "processing", "quality_check"):
+        raise HTTPException(400, "Commande expédiée ou clôturée : passez par un litige")
+    reason = str(data.get("reason") or "").strip()
+    if len(reason) < 3: raise HTTPException(400, "Motif requis")
+    await order_svc.cancel_order(session, order, by="admin", reason=reason, actor_id=parse_uuid(u["id"]))
+    await log_action(u["id"], u.get("full_name", "Admin"), "cancel_order",
+                     f"Commande {order.order_number} annulée : {reason}", "order", order_id, session=session)
+    await session.commit()
+    return {"message": "Commande annulée et remboursement enregistré"}
 
 # ── Actualites ────────────────────────────────────────────────────────────────
 

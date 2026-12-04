@@ -68,6 +68,8 @@ class User(Base):
     admin_badges: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
     nui: Mapped[Optional[str]]                  # migration 0002
     rc_number: Mapped[Optional[str]]            # migration 0002
+    payout_details: Mapped[Optional[dict[str, Any]]]  # migration 0005 : où verser le fournisseur
+    vat_registered: Mapped[bool] = mapped_column(server_default=text("false"))  # migration 0005
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
     deleted_at: Mapped[Optional[datetime]]
@@ -81,6 +83,7 @@ class Category(Base):
     name_en: Mapped[Optional[str]]
     icon: Mapped[Optional[str]]
     description: Mapped[Optional[str]]
+    commission_rate: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2))  # migration 0005
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
@@ -104,6 +107,7 @@ class Product(Base):
     rating: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default=text("0"))
     rating_sum: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
     review_count: Mapped[int] = mapped_column(server_default=text("0"))
+    lead_time_days: Mapped[int] = mapped_column(SmallInteger, server_default=text("3"))  # migration 0005
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -232,6 +236,24 @@ class Order(Base):
     shipped_at: Mapped[Optional[datetime]]
     delivered_at: Mapped[Optional[datetime]]
     completed_at: Mapped[Optional[datetime]]
+    # migration 0005 : commission figée, acceptation, expédition, réception, annulation
+    commission_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default=text("0"))
+    commission_amount: Mapped[Decimal] = mapped_column(server_default=text("0"))
+    accepted_at: Mapped[Optional[datetime]]
+    ship_by: Mapped[Optional[datetime]]
+    late_alerted_at: Mapped[Optional[datetime]]
+    carrier: Mapped[Optional[str]]
+    tracking_number: Mapped[Optional[str]]
+    delivery_code: Mapped[Optional[str]]
+    delivery_code_attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    delivery_proof: Mapped[Optional[str]]
+    reception_status: Mapped[Optional[str]]
+    reception_note: Mapped[Optional[str]]
+    received_at: Mapped[Optional[datetime]]
+    cancel_reason: Mapped[Optional[str]]
+    cancelled_by: Mapped[Optional[str]]
+    cancelled_at: Mapped[Optional[datetime]]
+    refunded_amount: Mapped[Decimal] = mapped_column(server_default=text("0"))
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", lazy="selectin", order_by="OrderItem.product_name")
@@ -291,8 +313,50 @@ class Dispute(Base):
     status: Mapped[str] = mapped_column(server_default=text("'open'"))
     resolution: Mapped[Optional[str]]
     resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    decision: Mapped[Optional[str]]             # migration 0005
+    refund_amount: Mapped[Optional[Decimal]]
+    admin_note: Mapped[Optional[str]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     resolved_at: Mapped[Optional[datetime]]
+
+
+class PlatformSetting(Base):
+    """Réglage modifiable par l'administration (migration 0005)."""
+    __tablename__ = "platform_settings"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[Any] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+
+
+class PayoutBatch(Base):
+    """Lot de reversements : préparé par un admin, approuvé par un autre (migration 0005)."""
+    __tablename__ = "payout_batches"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    status: Mapped[str] = mapped_column(server_default=text("'draft'"))
+    total: Mapped[Decimal] = mapped_column(server_default=text("0"))
+    created_by: Mapped[uuid.UUID] = mapped_column(_fk("users.id"))
+    approved_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    paid_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    reference: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    approved_at: Mapped[Optional[datetime]]
+    paid_at: Mapped[Optional[datetime]]
+
+
+class Payout(Base):
+    """Somme due à un fournisseur pour une commande dont le séquestre est libéré (migration 0005)."""
+    __tablename__ = "payouts"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "RESTRICT"))
+    order_id: Mapped[uuid.UUID] = mapped_column(_fk("orders.id", "RESTRICT"), unique=True)
+    gross: Mapped[Decimal]
+    commission: Mapped[Decimal]
+    net: Mapped[Decimal]
+    status: Mapped[str] = mapped_column(server_default=text("'due'"))
+    batch_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("payout_batches.id", "SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    paid_at: Mapped[Optional[datetime]]
 
 
 class Review(Base):

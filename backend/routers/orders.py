@@ -7,16 +7,20 @@ from decimal import Decimal
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import Order, OrderTracking, Product, TradeAssurance
+import hmac
+
+from db.models import Dispute, Order, OrderTracking, Product, TradeAssurance, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user
-from models.order import OrderCreate, OrderOut
+from models.order import OrderCancel, OrderCreate, OrderDeliver, OrderOut, OrderReceive, OrderShip, OrderStockout
 from pydantic import BaseModel as _BM2, Field as _Field
 from models.common import TrackingEvent
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
 from services.notification_service import add_notification
 from services import delivery_service as delivery
+from services import invoice_service as invoice
+from services import order_service as svc
 from config import get_settings
 
 settings = get_settings()
@@ -35,6 +39,17 @@ def _order_dict(order: Order, viewer_id: str, lang: str = "fr") -> dict:
     for role in ("buyer", "supplier"):
         anon = generate_anonymous_id(o[f"{role}_id"])
         o[f"{role}_name"] = anon if o[f"{role}_id"] == viewer_id else localize_anonymous_id(anon, lang)
+    is_buyer = o["buyer_id"] == viewer_id
+    if not is_buyer:
+        o.pop("delivery_code", None)              # le code ne sert que si l'acheteur le donne
+    if o["supplier_id"] == viewer_id:
+        o["supplier_net"] = float(order.total - order.commission_amount)
+    else:
+        o.pop("commission_rate", None); o.pop("commission_amount", None)
+    if is_buyer and order.status not in IN_DELIVERY:
+        o.pop("delivery_code", None)              # affiché seulement pendant la livraison
+    o["is_late"] = bool(order.ship_by and order.ship_by < svc.now() and order.status in PRE_SHIPMENT)
+    o["actions"] = _actions(order, viewer_id)
     return o
 
 async def _get_order_as_party(session: AsyncSession, order_id: str, u: dict, for_update: bool = False) -> Order:
@@ -82,133 +97,224 @@ async def get_order(order_id: str, request: Request, u: dict = Depends(get_curre
     order = await _get_order_as_party(session, order_id, u)
     return _order_dict(order, u["id"], _get_lang(request))
 
+# Étapes de préparation que le fournisseur déclare librement (sans effet sur l'argent).
+# Tout ce qui touche à l'argent passe par un endpoint dédié : accept, cancel, ship, deliver,
+# receive, stockout. Ainsi aucun statut « livré » ou « terminé » ne s'obtient d'un simple PUT.
 VALID_TRANSITIONS = {
-    "pending":       ["confirmed", "cancelled"],
-    "confirmed":     ["processing", "cancelled"],
-    "processing":    ["quality_check", "shipped", "cancelled"],
-    "quality_check": ["shipped", "processing"],
-    "shipped":       ["in_transit", "delivered"],
-    "in_transit":    ["delivered"],
-    "delivered":     ["completed", "disputed"],
-    "completed":     [],
-    "cancelled":     [],
-    "disputed":      ["completed", "refunded"],
+    "confirmed":     ["processing"],
+    "processing":    ["quality_check"],
+    "quality_check": ["processing"],
+    "shipped":       ["in_transit"],
 }
-# Rôle requis pour chaque statut cible — tout statut absent est refusé (fail-closed)
-ROLE_FOR_STATUS = {
-    "confirmed": "supplier", "processing": "supplier", "quality_check": "supplier",
-    "shipped": "supplier", "in_transit": "supplier",
-    "delivered": "any",
-    "completed": "buyer", "disputed": "buyer",
-    "cancelled": "supplier",
-}
+PRE_SHIPMENT = ("pending", "confirmed", "processing", "quality_check")
+IN_DELIVERY = ("shipped", "in_transit")
+MAX_CODE_ATTEMPTS = 5
+
+
+def _actions(order: Order, viewer_id: str) -> list[str]:
+    """Actions possibles pour le lecteur : l'interface n'affiche que ces boutons."""
+    is_buyer, is_supplier = str(order.buyer_id) == viewer_id, str(order.supplier_id) == viewer_id
+    late = bool(order.ship_by and order.ship_by < svc.now())
+    a: list[str] = []
+    paid = order.payment_status == "paid"
+    if is_supplier:
+        if order.status == "pending" and paid: a += ["accept", "cancel"]
+        if order.status in ("confirmed", "processing", "quality_check"): a += ["ship", "stockout", "cancel"]
+        if order.status in ("confirmed", "processing", "quality_check"): a += ["status"]
+        if order.status in IN_DELIVERY:
+            a += ["status"] if order.status == "shipped" else []
+            if order.delivery_code_attempts < MAX_CODE_ATTEMPTS: a.append("deliver")
+    if is_buyer:
+        if order.status == "pending" or (order.status in PRE_SHIPMENT and late): a.append("cancel")
+        if order.status in IN_DELIVERY + ("delivered",) and order.ta_status == "held": a.append("receive")
+    return a
+
 
 @router.put("/{order_id}/status")
 async def update_status(order_id: str, status: str, u: dict = Depends(get_current_user),
                         session: AsyncSession = Depends(get_session)):
-    """pending → confirmed → processing → quality_check → shipped → in_transit → delivered → completed."""
+    """Étapes de préparation du fournisseur : confirmed → processing ↔ quality_check, shipped → in_transit."""
     order = await _get_order_as_party(session, order_id, u, for_update=True)
-    is_buyer = str(order.buyer_id) == u["id"]
-    is_supplier = str(order.supplier_id) == u["id"]
+    if str(order.supplier_id) != u["id"]:
+        raise HTTPException(403, "Fournisseur uniquement")
     current = order.status
     allowed = VALID_TRANSITIONS.get(current, [])
     if status not in allowed:
-        raise HTTPException(400, f"Transition {current} → {status} non autorisée. Autorisés: {allowed}")
-    role = ROLE_FOR_STATUS.get(status)
-    if role is None:
-        # ex. "refunded" : décision d'arbitrage réservée à l'administration
-        raise HTTPException(403, "Transition réservée à l'administration")
-    if role == "supplier" and not is_supplier:
-        raise HTTPException(403, "Fournisseur uniquement")
-    if role == "buyer" and not is_buyer:
-        raise HTTPException(403, "Acheteur uniquement")
-    if status == "completed" and order.ta_status in ("held", "disputed"):
-        # Sous Trade Assurance, la clôture passe par la confirmation de livraison (libération des fonds)
-        raise HTTPException(400, "Commande sous Trade Assurance : confirmez la livraison via la protection acheteur")
-    now = datetime.now(timezone.utc)
+        raise HTTPException(400, f"Transition {current} → {status} non autorisée ici. Autorisés : {allowed}. "
+                                 "Accepter, expédier, livrer, annuler et réceptionner ont leurs propres actions.")
     order.status = status
-    if status == "shipped": order.shipped_at = now
-    if status == "delivered":
-        order.delivered_at = now
-        # Le délai de protection acheteur démarre à la livraison, pas au paiement
-        await session.execute(update(TradeAssurance).where(
-            TradeAssurance.order_id == order.id, TradeAssurance.status == "held").values(
-            hold_until=now + timedelta(days=settings.escrow_hold_days)))
-        add_notification(session, order.buyer_id, "order", f"Livraison déclarée — {order.order_number}",
-            f"Vérifiez la marchandise : vous avez {settings.escrow_hold_days} jours pour confirmer la réception "
-            f"ou ouvrir un litige. Sans réponse, le fournisseur sera payé.", order.id)
-    if status == "completed": order.completed_at = now
-    if status == "cancelled" and order.payment_status == "paid":
-        # Annulation d'une commande payée : stock remis, séquestre rendu à l'acheteur
-        for it in order.items:
-            if it.product_id:
-                await session.execute(update(Product).where(Product.id == it.product_id).values(
-                    stock_quantity=Product.stock_quantity + it.quantity))
-        await session.execute(update(TradeAssurance).where(TradeAssurance.order_id == order.id)
-                              .values(status="refunded"))
-        order.ta_status = "refunded"
-        order.payment_status = "refunded"
-        delivery.add_refund(session, buyer_id=order.buyer_id, amount=order.total, reason="order_cancelled",
-                            details=f"Annulation de {order.order_number}", order_id=order.id,
-                            payment_transaction_id=order.payment_transaction_id)
-        add_notification(session, order.buyer_id, "order", f"Commande annulée — {order.order_number}",
-            f"Le fournisseur a annulé la commande. {order.total:,.0f} XAF vous seront remboursés "
-            f"sur le moyen de paiement utilisé.", order.id)
-    session.add(OrderTracking(order_id=order.id, status=status,
-                              description=f"Statut changé: {current} → {status}",
+    session.add(OrderTracking(order_id=order.id, status=status, description=f"Statut : {current} → {status}",
                               actor_id=parse_uuid(u["id"])))
-    other = order.buyer_id if is_supplier else order.supplier_id
-    add_notification(session, other, "order", f"Commande {order.order_number}",
-                     f"Statut mis à jour: {status}", order.id)
-    await session.commit()  # statut + suivi + notification : tout ou rien
+    add_notification(session, order.buyer_id, "order", f"Commande {order.order_number}",
+                     {"processing": "Commande en préparation.", "quality_check": "Contrôle qualité en cours.",
+                      "in_transit": "Votre commande est en route."}.get(status, f"Statut : {status}"), order.id)
+    await session.commit()
     return {"message": f"Statut → {status}", "transitions": VALID_TRANSITIONS.get(status, [])}
+
+
+@router.post("/{order_id}/accept")
+async def accept_order(order_id: str, u: dict = Depends(get_current_user),
+                       session: AsyncSession = Depends(get_session)):
+    """Le fournisseur accepte : il s'engage à expédier avant la date limite (délai le plus long des produits)."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.supplier_id) != u["id"]: raise HTTPException(403, "Fournisseur uniquement")
+    if order.status != "pending": raise HTTPException(400, "Seule une commande en attente peut être acceptée")
+    if order.payment_status != "paid": raise HTTPException(400, "Commande non payée")
+    pids = [i.product_id for i in order.items if i.product_id]
+    lead = max((await session.execute(select(Product.lead_time_days).where(Product.id.in_(pids)))).scalars().all()
+               or [3])
+    t = svc.now()
+    order.status, order.accepted_at, order.ship_by = "confirmed", t, t + timedelta(days=int(lead))
+    session.add(OrderTracking(order_id=order.id, status="confirmed", actor_id=parse_uuid(u["id"]),
+                              description=f"Acceptée — expédition promise avant le {order.ship_by:%d/%m/%Y}"))
+    add_notification(session, order.buyer_id, "order", f"Commande acceptée — {order.order_number}",
+                     f"Le fournisseur prépare votre commande et s'engage à l'expédier avant le "
+                     f"{order.ship_by:%d/%m/%Y}.", order.id)
+    await session.commit()
+    return {"message": "Commande acceptée", "ship_by": order.ship_by.isoformat()}
+
+
+@router.post("/{order_id}/cancel")
+async def cancel_order(order_id: str, data: OrderCancel, u: dict = Depends(get_current_user),
+                       session: AsyncSession = Depends(get_session)):
+    """Acheteur : tant que le fournisseur n'a pas accepté, ou si l'expédition est en retard.
+    Fournisseur : tant que la commande n'est pas expédiée, avec un motif. Toujours remboursée si payée."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if "cancel" not in _actions(order, u["id"]):
+        if str(order.buyer_id) == u["id"] and order.status in PRE_SHIPMENT:
+            raise HTTPException(400, "Le fournisseur a accepté la commande : annulation possible seulement si "
+                                     "l'expédition dépasse la date promise. Sinon, contactez le fournisseur.")
+        raise HTTPException(400, "Cette commande ne peut plus être annulée")
+    by = "buyer" if str(order.buyer_id) == u["id"] else "supplier"
+    await svc.cancel_order(session, order, by=by, reason=data.reason.strip(), actor_id=parse_uuid(u["id"]))
+    await session.commit()
+    return {"message": "Commande annulée", "refunded": float(order.total) if order.payment_status == "refunded" else 0}
+
+
+@router.post("/{order_id}/stockout")
+async def declare_stockout(order_id: str, data: OrderStockout, u: dict = Depends(get_current_user),
+                           session: AsyncSession = Depends(get_session)):
+    """Rupture partielle avant expédition : quantités livrables déclarées, différence remboursée."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.supplier_id) != u["id"]: raise HTTPException(403, "Fournisseur uniquement")
+    if order.status not in ("confirmed", "processing", "quality_check"):
+        raise HTTPException(400, "Rupture déclarable après acceptation et avant expédition")
+    available = {}
+    for line in data.lines:
+        pid = parse_uuid(line.product_id)
+        if not pid or not any(i.product_id == pid for i in order.items):
+            raise HTTPException(400, "Produit absent de la commande")
+        available[pid] = line.available_quantity
+    try:
+        refund = await svc.apply_stockout(session, order, available)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await session.commit()
+    return {"message": "Rupture enregistrée", "refunded": float(refund), "total": float(order.total)}
+
+
+@router.post("/{order_id}/ship")
+async def ship_order(order_id: str, data: OrderShip, u: dict = Depends(get_current_user),
+                     session: AsyncSession = Depends(get_session)):
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.supplier_id) != u["id"]: raise HTTPException(403, "Fournisseur uniquement")
+    if order.status not in ("confirmed", "processing", "quality_check"):
+        raise HTTPException(400, "Expédition possible après acceptation uniquement")
+    order.status, order.shipped_at = "shipped", svc.now()
+    order.carrier, order.tracking_number = data.carrier.strip(), (data.tracking_number or "").strip() or None
+    session.add(OrderTracking(order_id=order.id, status="shipped", actor_id=parse_uuid(u["id"]),
+                              description=f"Expédiée via {order.carrier}"
+                                          + (f" — suivi {order.tracking_number}" if order.tracking_number else "")))
+    add_notification(session, order.buyer_id, "order", f"Commande expédiée — {order.order_number}",
+                     f"Transporteur : {order.carrier}"
+                     + (f", suivi {order.tracking_number}" if order.tracking_number else "")
+                     + ". À la livraison, donnez votre code de réception seulement si la marchandise est là.",
+                     order.id)
+    await session.commit()
+    return {"message": "Commande expédiée"}
+
+
+async def _mark_delivered(session: AsyncSession, order: Order, note: str, actor_id=None) -> None:
+    t = svc.now()
+    order.status, order.delivered_at = "delivered", t
+    # Le délai de protection acheteur démarre à la livraison
+    await session.execute(update(TradeAssurance).where(
+        TradeAssurance.order_id == order.id, TradeAssurance.status == "held").values(
+        hold_until=t + timedelta(days=settings.escrow_hold_days)))
+    session.add(OrderTracking(order_id=order.id, status="delivered", description=note, actor_id=actor_id))
+
+
+@router.post("/{order_id}/deliver")
+async def deliver_order(order_id: str, data: OrderDeliver, u: dict = Depends(get_current_user),
+                        session: AsyncSession = Depends(get_session)):
+    """Le fournisseur (ou son livreur) saisit le code que l'acheteur lui donne à la remise.
+    Sans le bon code, la commande ne peut pas être déclarée livrée."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.supplier_id) != u["id"]: raise HTTPException(403, "Fournisseur uniquement")
+    if order.status not in IN_DELIVERY: raise HTTPException(400, "Commande non expédiée")
+    if order.delivery_code_attempts >= MAX_CODE_ATTEMPTS:
+        raise HTTPException(429, "Trop d'essais : l'acheteur doit confirmer lui-même la réception")
+    if not order.delivery_code or not hmac.compare_digest(order.delivery_code, data.code):
+        order.delivery_code_attempts += 1
+        left = MAX_CODE_ATTEMPTS - order.delivery_code_attempts
+        await session.commit()
+        raise HTTPException(400, f"Code incorrect ({left} essai(s) restant(s))")
+    order.delivery_proof = data.proof_url
+    await _mark_delivered(session, order, "Livrée — code de réception vérifié", parse_uuid(u["id"]))
+    add_notification(session, order.buyer_id, "order", f"Livraison confirmée — {order.order_number}",
+        f"Vérifiez la marchandise et indiquez si elle est conforme. Sans réponse sous "
+        f"{settings.escrow_hold_days} jours, le fournisseur sera payé.", order.id)
+    await session.commit()
+    return {"message": "Livraison enregistrée"}
+
+
+@router.post("/{order_id}/receive")
+async def receive_order(order_id: str, data: OrderReceive, u: dict = Depends(get_current_user),
+                        session: AsyncSession = Depends(get_session)):
+    """L'acheteur réceptionne : conforme → le fournisseur est payé ; partielle ou non conforme → litige."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.buyer_id) != u["id"]: raise HTTPException(403, "Acheteur uniquement")
+    if order.status not in IN_DELIVERY + ("delivered",): raise HTTPException(400, "Commande pas encore expédiée")
+    if data.status != "conforming" and not (data.note or "").strip():
+        raise HTTPException(400, "Décrivez ce qui manque ou ce qui ne va pas")
+    ta = await svc.lock_order_ta(session, order.id)
+    if ta is None or ta.status != "held": raise HTTPException(400, "Réception déjà traitée")
+    t = svc.now()
+    order.reception_status, order.reception_note, order.received_at = data.status, (data.note or "")[:2000], t
+    if order.status != "delivered":
+        await _mark_delivered(session, order, "Réception confirmée par l'acheteur", parse_uuid(u["id"]))
+    if data.status == "conforming":
+        ta.buyer_confirmed = True
+        await svc.release_escrow(session, order, ta, note="Réception conforme confirmée par l'acheteur")
+        msg = "Merci ! Le fournisseur va être payé. Vous pouvez maintenant noter la commande."
+    else:
+        ta.status, order.ta_status, order.status = "disputed", "disputed", "disputed"
+        label = "Livraison partielle" if data.status == "partial" else "Marchandise non conforme"
+        session.add(Dispute(ta_id=ta.id, order_id=order.id, buyer_id=order.buyer_id, supplier_id=order.supplier_id,
+                            reason=label, description=data.note.strip()[:5000]))
+        session.add(OrderTracking(order_id=order.id, status="disputed", actor_id=parse_uuid(u["id"]),
+                                  description=f"{label} signalée — fonds bloqués jusqu'à la décision"))
+        add_notification(session, order.supplier_id, "order", f"Réception contestée — {order.order_number}",
+                         f"{label} : {data.note.strip()[:300]}. Les fonds restent bloqués ; AfriSupply vous "
+                         "contactera.", order.id)
+        msg = "Signalement enregistré : les fonds restent bloqués et AfriSupply arbitre sous 72 h ouvrées."
+    await session.commit()
+    return {"message": msg, "status": order.status}
 
 @router.get("/{order_id}/invoice")
 async def get_invoice(order_id: str, u: dict = Depends(get_current_user),
                       session: AsyncSession = Depends(get_session)):
     row = await _get_order_as_party(session, order_id, u)
-    if str(row.buyer_id) != u["id"]: raise HTTPException(403, "Accès refusé")
-    if row.payment_status != "paid": raise HTTPException(400, "Facture disponible uniquement après paiement")
-    order = _order_dict(row, u["id"])
-    # Génération PDF simple
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib import colors
-    from reportlab.lib.units import mm
-    from io import BytesIO
-    buf = BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=20*mm, rightMargin=20*mm, topMargin=20*mm, bottomMargin=20*mm)
-    styles = getSampleStyleSheet()
-    story = [
-        Paragraph("<b>FACTURE — AfriSupply</b>", styles["Title"]),
-        Spacer(1, 6*mm),
-        Paragraph(f"N° : {order['order_number']}", styles["Normal"]),
-        Paragraph(f"Date : {order['created_at'][:10]}", styles["Normal"]),
-        Paragraph(f"Acheteur : {order['buyer_name']}", styles["Normal"]),
-        Paragraph(f"Fournisseur : {order['supplier_name']}", styles["Normal"]),
-        Spacer(1, 6*mm),
-    ]
-    data = [["Produit", "Qté", "Prix unit.", "Sous-total"]]
-    for item in order.get("items", []):
-        data.append([item["product_name"], str(item["quantity"]), f"{item['price']:,.0f} XAF", f"{item['subtotal']:,.0f} XAF"])
-    if order.get("delivery_fee"):
-        data.append(["Livraison" + (f" — {order['shipping_city']}" if order.get("shipping_city") else ""), "", "",
-                     f"{order['delivery_fee']:,.0f} XAF"])
-    data.append(["", "", "TOTAL", f"{order['total']:,.0f} XAF"])
-    t = Table(data, colWidths=[90*mm, 20*mm, 30*mm, 30*mm])
-    t.setStyle(TableStyle([
-        ("BACKGROUND",(0,0),(-1,0), colors.HexColor("#034168")),
-        ("TEXTCOLOR",(0,0),(-1,0), colors.white),
-        ("FONTNAME",(0,0),(-1,0), "Helvetica-Bold"),
-        ("GRID",(0,0),(-1,-1),0.5, colors.HexColor("#CCC")),
-        ("FONTNAME",(0,-1),(-1,-1), "Helvetica-Bold"),
-        ("BACKGROUND",(0,-1),(-1,-1), colors.HexColor("#F0F4F8")),
-    ]))
-    story.append(t)
-    doc.build(story)
-    return Response(content=buf.getvalue(), media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="Facture_{order["order_number"]}.pdf"'})
+    if row.payment_status == "pending": raise HTTPException(400, "Facture disponible uniquement après paiement")
+    order = row_to_dict(row)
+    order["items"] = [row_to_dict(i) for i in row.items]
+    cols = ("company_name", "full_name", "city", "country", "nui", "rc_number", "vat_registered")
+    def party(user: User) -> dict:
+        return {c: getattr(user, c) for c in cols}
+    seller, buyer = await session.get(User, row.supplier_id), await session.get(User, row.buyer_id)
+    pdf = invoice.build_invoice(order, party(seller), party(buyer))
+    return Response(content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="Facture_{row.order_number}.pdf"'})
 
 @router.get("/{order_id}/tracking")
 async def get_tracking(order_id: str, u: dict = Depends(get_current_user),

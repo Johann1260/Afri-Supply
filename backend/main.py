@@ -17,7 +17,7 @@ from db.session import dispose_engine, get_sessionmaker
 from sqlalchemy import select, text, update
 from middleware.security import SecurityHeadersMiddleware
 from routers import auth, products, orders, cart, payments, rfq, messages, notifications, suppliers, admin, blog, categories, favorites, websocket, reviews, otp
-from routers import quotations, admin_management, realtime, delivery
+from routers import quotations, admin_management, realtime, delivery, finance
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -54,15 +54,14 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 _scheduler: AsyncIOScheduler | None = None
 
 async def _release_expired_escrows_job():
-    """Libère automatiquement les escrows expirés toutes les 6h."""
+    """Tâches de la chaîne de commande toutes les 6 h : séquestres expirés, commandes non acceptées
+    sous 72 h, retards d'expédition, litiges anciens, virements non reçus."""
     try:
-        from routers.payments import release_expired
-        async with get_sessionmaker()() as session:
-            released = await release_expired(session)
-        if released:
-            logger.info(f"Scheduler: {len(released)} escrow(s) libéré(s)")
+        from services.order_service import run_daily_jobs
+        result = await run_daily_jobs(get_sessionmaker())
+        logger.info(f"Scheduler: {result}")
     except Exception as e:
-        logger.error(f"Scheduler escrow release error: {e}")
+        logger.error(f"Scheduler jobs error: {e}")
 
 async def _check_database():
     """Vérifie la connexion et que le schéma est à jour (les index et contraintes
@@ -169,6 +168,7 @@ app.include_router(otp.router,           prefix=PREFIX)
 app.include_router(quotations.router,    prefix=PREFIX)
 app.include_router(admin_management.router, prefix=PREFIX)
 app.include_router(realtime.router,     prefix=PREFIX)
+app.include_router(finance.router,      prefix=PREFIX)
 app.include_router(websocket.router)
 # Même sitemap à l'adresse attendue par les moteurs de recherche (le site et l'API partagent le domaine)
 app.add_api_route("/sitemap.xml", categories.sitemap, methods=["GET"], include_in_schema=False)
@@ -193,15 +193,13 @@ async def health():
 # ── Tâche planifiée de l'hébergeur (remplace APScheduler en sans-serveur) ─────
 @app.get(f"{PREFIX}/cron/release-escrows", tags=["system"], include_in_schema=False)
 async def cron_release_escrows(request: Request):
-    """Libère les séquestres expirés. Appelée par la tâche planifiée Vercel, qui envoie
+    """Tâches quotidiennes (séquestres, annulations 72 h, retards, litiges, virements). Appelée par la tâche planifiée Vercel, qui envoie
     « Authorization: Bearer <CRON_SECRET> ». Fermée tant que le secret n'est pas configuré."""
     expected = settings.cron_secret
     if not expected or not hmac.compare_digest(request.headers.get("authorization", ""), f"Bearer {expected}"):
         raise HTTPException(401, "Non autorisé")
-    from routers.payments import release_expired
-    async with get_sessionmaker()() as session:
-        released = await release_expired(session)
-    return {"released": len(released)}
+    from services.order_service import run_daily_jobs
+    return await run_daily_jobs(get_sessionmaker())
 
 # ── Seed : plus d'endpoint HTTP ──────────────────────────────────────────────
 # Le seed crée un compte admin : il ne doit jamais être déclenchable à distance.

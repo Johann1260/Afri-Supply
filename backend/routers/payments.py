@@ -18,6 +18,7 @@ from services.admin_log_service import log_action as _log
 from services.email_service import send_email
 from services.notification_service import add_notification
 from services import delivery_service as delivery
+from services import order_service as order_svc
 
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -141,9 +142,10 @@ async def _create_orders_from_snapshot(session: AsyncSession, tx: PaymentTransac
             buyer_id=buyer_id, supplier_id=sid, payment_transaction_id=tx.id,
             status="pending", payment_status="paid", payment_method=method,
             subtotal=subtotal, delivery_fee=fee, total=subtotal + fee,
-            trade_assurance=True, ta_status="held",
+            trade_assurance=True, ta_status="held", delivery_code=order_svc.new_delivery_code(),
             **{k: getattr(tx, k) or "" for k in _ORDER_EXTRA})
         order.items = items
+        await order_svc.apply_commission(session, order)  # figée à la commande, visible du fournisseur
         session.add(order)
         # hold_until est repoussé à la livraison (orders.update_status) ; d'ici là rien n'est libéré
         session.add(TradeAssurance(order_id=oid, buyer_id=buyer_id, supplier_id=sid, amount=subtotal + fee,
@@ -370,19 +372,21 @@ async def create_trade_assurance(data: TradeAssuranceCreate, u: dict = Depends(g
 @router.post("/trade-assurance/{ta_id}/confirm")
 async def confirm_delivery(ta_id: str, u: dict = Depends(get_current_user),
                            session: AsyncSession = Depends(get_session)):
-    """Buyer confirms delivery → release funds to supplier."""
+    """L'acheteur confirme une réception conforme → fonds libérés (équivaut à /orders/{id}/receive conforme)."""
     ta = await _get_ta(session, ta_id, lock=True)
     if str(ta.buyer_id) != u["id"]:
         raise HTTPException(403, "Acheteur uniquement")
     if ta.status != "held":
         raise HTTPException(400, f"Statut actuel: {ta.status}")
+    order = (await session.execute(select(Order).where(Order.id == ta.order_id).with_for_update())).scalar_one()
+    if order.status not in ("shipped", "in_transit", "delivered"):
+        raise HTTPException(400, "Commande pas encore expédiée : rien à réceptionner")
     now = _now()
-    ta.status, ta.buyer_confirmed, ta.released_at = "released", True, now
-    # commande complétée quand les fonds sont libérés
-    await session.execute(update(Order).where(Order.id == ta.order_id).values(
-        ta_status="released", status="completed", completed_at=now))
-    add_notification(session, ta.supplier_id, "order", "Fonds libérés — paiement reçu",
-                     "L'acheteur a confirmé la livraison. Vos fonds ont été libérés.", ta.order_id)
+    if order.status != "delivered":
+        order.status, order.delivered_at = "delivered", now
+    order.reception_status, order.received_at = "conforming", now
+    ta.buyer_confirmed = True
+    await order_svc.release_escrow(session, order, ta, note="Réception conforme confirmée par l'acheteur")
     await session.commit()
     return {"message": "Fonds libérés au fournisseur", "released_at": now.isoformat()}
 
@@ -398,7 +402,7 @@ async def open_dispute(ta_id: str, data: DisputeCreate, u: dict = Depends(get_cu
     ta.status = "disputed"
     session.add(Dispute(ta_id=ta.id, order_id=ta.order_id, buyer_id=ta.buyer_id, supplier_id=ta.supplier_id,
                         reason=data.reason[:200], description=data.description[:5000]))
-    await session.execute(update(Order).where(Order.id == ta.order_id).values(ta_status="disputed"))
+    await session.execute(update(Order).where(Order.id == ta.order_id).values(ta_status="disputed", status="disputed"))
     add_notification(session, ta.supplier_id, "order", "Litige ouvert",
                      "L'acheteur a ouvert un litige sur une commande protégée.", ta.order_id)
     await session.commit()
@@ -417,23 +421,8 @@ async def get_trade_assurance(order_id: str, u: dict = Depends(get_current_user)
     return row_to_dict(ta)
 
 async def release_expired(session: AsyncSession) -> list[str]:
-    """Libère les escrows dont hold_until est dépassé. Partagé par l'endpoint admin et le cron."""
-    now = _now()
-    # Uniquement les commandes LIVRÉES : hold_until est fixé à la livraison (+ escrow_hold_days).
-    # Une commande jamais expédiée n'est jamais payée au fournisseur.
-    expired = (await session.execute(select(TradeAssurance).join(Order, Order.id == TradeAssurance.order_id).where(
-        TradeAssurance.status == "held", TradeAssurance.hold_until < now, Order.status == "delivered")
-        .order_by(TradeAssurance.hold_until).limit(500).with_for_update(of=TradeAssurance, skip_locked=True))).scalars().all()
-    for ta in expired:
-        ta.status, ta.released_at, ta.auto_released = "released", now, True
-        await session.execute(update(Order).where(Order.id == ta.order_id).values(
-            ta_status="released", status="completed", completed_at=now))
-        add_notification(session, ta.buyer_id, "order", "Protection acheteur expirée",
-            "Les fonds ont été libérés automatiquement au fournisseur (délai dépassé).", ta.order_id)
-        add_notification(session, ta.supplier_id, "order", "Fonds libérés",
-            "Le délai de protection acheteur est expiré — vos fonds ont été libérés.", ta.order_id)
-    await session.commit()
-    return [str(ta.id) for ta in expired]
+    """Conservé pour les appelants existants : la règle vit dans services.order_service."""
+    return await order_svc.release_expired(session)
 
 @router.post("/trade-assurance/release-expired")
 async def release_expired_escrows(_: dict = Depends(require_perm("manage_escrow")),
