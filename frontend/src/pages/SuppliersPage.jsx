@@ -23,7 +23,7 @@ const BADGE_LABELS = {
 };
 
 const BadgePill = ({ badge, lang = 'fr' }) => {
-  const meta = BADGE_LABELS[badge] || { fr: badge, en: badge, icon: '•', color: '#94a3b8' };
+  const meta = BADGE_LABELS[badge] || { fr: badge, en: badge, icon: '', color: '#94a3b8' };
   return (
     <span
       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"

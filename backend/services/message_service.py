@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import BypassAttempt, Message, Order, Product, User
 from db.serialize import parse_uuid, row_to_dict
+from services.notification_service import add_notification
 from services.bypass_service import BLOCKED_TEXT, detect_bypass, generate_anonymous_id, localize_anonymous_id
 
 SYSTEM_ID = "system"   # identifiant d'API des messages système (sender_id NULL en base)
@@ -32,6 +33,7 @@ class MessageRefused(Exception):
 
 def sanitize(v, n=2000) -> str:
     return re.sub(r"<[^>]+>", "", html.unescape(str(v)))[:n].strip()
+
 
 
 async def has_paid_order(session: AsyncSession, a, b) -> bool:
@@ -76,8 +78,15 @@ async def send(session: AsyncSession, user: dict, receiver_id: str, content: str
         msg = Message(sender_id=None, receiver_id=uid, product_id=pid, content=BLOCKED_TEXT, is_system=True)
         blocked = True
     else:
+        # Prévenir le destinataire une seule fois tant qu'il n'a pas lu (pas une notification par message)
+        already_unread = (await session.execute(select(Message.id).where(
+            Message.sender_id == uid, Message.receiver_id == rid, Message.is_read.is_(False)).limit(1))).first()
         msg = Message(sender_id=uid, receiver_id=rid, product_id=pid, content=content)
         blocked = False
+        if not already_unread:
+            who = localize_anonymous_id(generate_anonymous_id(str(uid)), "fr")
+            add_notification(session, rid, "message", "Nouveau message", f"{who} vous a écrit : {content[:80]}",
+                             related_id=uid)
     session.add(msg)
     await session.flush()
     await session.refresh(msg)

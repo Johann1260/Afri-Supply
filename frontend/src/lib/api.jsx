@@ -235,6 +235,7 @@ export const messagesAPI = {
 export const blogAPI = {
   getAll:  (params) => api.get('/blog', { params }),
   getById: (id)     => api.get(`/blog/${id}`),
+  recordView: (id)  => api.post(`/blog/${id}/view`),
   create:  (data)   => api.post('/blog', data),
   update:  (id, data) => api.put(`/blog/${id}`, data),
   remove:  (id)     => api.delete(`/blog/${id}`),
@@ -257,7 +258,7 @@ export const supplierAPI = {
 export const storefrontAPI = {
   getMine:    ()     => api.get('/storefront/mine'),
   updateMine: (data) => api.put('/storefront/mine', data),
-  getBySlug:  (slug) => api.get(`/storefront/${slug}`),
+  getBySlug:  (slug) => api.get(`/store/${encodeURIComponent(slug)}`),
 };
 
 export const badgesAPI = {

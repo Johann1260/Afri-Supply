@@ -179,6 +179,30 @@ class TestMessaging:
         r = await client.get(f"/api/messages/{buyer['id']}", headers=supplier["headers"])
         assert r.status_code == 200 and any(m["content"].startswith("Bonjour") for m in r.json()["messages"])
 
+    async def test_read_receipt_and_single_notification(self, client, buyer, supplier, product, make_order):
+        """Le destinataire est notifié une fois (pas à chaque message) ; ouvrir le fil vaut lecture."""
+        await make_order(buyer, product)
+        for txt in ("Bonjour", "Vous êtes là ?"):
+            r = await client.post("/api/messages", headers=buyer["headers"],
+                                  json={"receiver_id": supplier["id"], "content": txt})
+            assert r.status_code == 200 and r.json()["is_read"] is False
+        notifs = (await client.get("/api/notifications", headers=supplier["headers"])).json()
+        notifs = notifs["items"]
+        msg_notifs = [n for n in notifs if n["type"] == "message"]
+        assert len(msg_notifs) == 1 and msg_notifs[0]["related_id"] == buyer["id"]
+        # le fournisseur ouvre la conversation : l'acheteur voit « Lu »
+        await client.get(f"/api/messages/{buyer['id']}", headers=supplier["headers"])
+        mine = (await client.get(f"/api/messages/{supplier['id']}", headers=buyer["headers"])).json()["messages"]
+        assert [m["is_read"] for m in mine] == [True, True]
+
+    async def test_latest_messages_returned_first_page(self, client, buyer, supplier, product, make_order):
+        await make_order(buyer, product)
+        for i in range(55):
+            await client.post("/api/messages", headers=buyer["headers"],
+                              json={"receiver_id": supplier["id"], "content": f"m{i}"})
+        msgs = (await client.get(f"/api/messages/{supplier['id']}", headers=buyer["headers"])).json()["messages"]
+        assert msgs[-1]["content"] == "m54" and msgs[0]["content"] == "m5"   # les 50 plus récents, dans l'ordre
+
     async def test_contact_details_blocked(self, client, buyer, supplier, product, make_order):
         await make_order(buyer, product)
         r = await client.post("/api/messages", headers=buyer["headers"],

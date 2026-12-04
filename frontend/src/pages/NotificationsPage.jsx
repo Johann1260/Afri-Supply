@@ -54,7 +54,7 @@ const NotificationsPage = () => {
 
   const handleClick = (n) => {
     markAsRead(n.id);
-    const routes = { order: `/orders/${n.related_id}`, message: '/messages', rfq: `/rfq/${n.related_id}`, review: `/products/${n.related_id}` };
+    const routes = { order: `/orders/${n.related_id}`, message: `/messages/${n.related_id}`, rfq: `/rfq/${n.related_id}`, review: `/products/${n.related_id}` };
     if (n.related_id && routes[n.type]) navigate(routes[n.type]);
   };
 

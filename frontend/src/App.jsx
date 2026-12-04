@@ -13,6 +13,7 @@ import ErrorBoundary from "./ErrorBoundary";
 // ── Pages publiques ───────────────────────────────────────────────────────────
 const HomePage             = lazy(() => import("./pages/HomePage"));
 const ProductsPage         = lazy(() => import("./pages/ProductsPage"));
+const PromotionsPage       = lazy(() => import("./pages/PromotionsPage"));
 const ComparePage          = lazy(() => import("./pages/ComparePage"));
 import CompareBar from "./components/products/CompareBar";
 import { RouteMemory } from "./lib/returnTo";
@@ -77,6 +78,7 @@ function App() {
                 {/* ── Publiques ──────────────────────────────────── */}
                 <Route path="/"                       element={<HomePage />} />
                 <Route path="/products"               element={<ProductsPage />} />
+                <Route path="/promotions"             element={<PromotionsPage />} />
                 <Route path="/compare"                element={<ComparePage />} />
                 <Route path="/products/:id"           element={<ProductDetailPage />} />
                 <Route path="/categories"             element={<CategoriesPage />} />

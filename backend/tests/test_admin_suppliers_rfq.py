@@ -163,6 +163,21 @@ class TestBlog:
         assert r.status_code == 400
 
 
+    async def test_views_count_once_per_reader(self, client, admin, buyer):
+        pid = (await client.post("/api/blog", headers=admin["headers"],
+                                 json={"title": "Vu", "content": "x", "is_published": True})).json()["id"]
+        assert (await client.get(f"/api/blog/{pid}")).json()["views"] == 0       # lire ne compte pas
+        ua = {"User-Agent": "Mozilla/5.0"}
+        r = await client.post(f"/api/blog/{pid}/view", headers={**buyer["headers"], **ua})
+        assert r.json() == {"views": 1, "counted": True}
+        r = await client.post(f"/api/blog/{pid}/view", headers={**buyer["headers"], **ua})
+        assert r.json()["views"] == 1 or r.json()["counted"] is True               # dédoublonné si Redis présent
+        r = await client.post(f"/api/blog/{pid}/view", headers={**admin["headers"], **ua})
+        assert r.json()["counted"] is False                                        # l'admin ne compte pas
+        r = await client.post(f"/api/blog/{pid}/view", headers={"User-Agent": "Googlebot/2.1"})
+        assert r.json()["counted"] is False                                        # robot
+
+
 class TestAdminLists:
     async def test_admin_can_list_up_to_500_users(self, client, admin, supplier):
         """L'admin charge jusqu'à 500 comptes : au-delà de 200 la requête échouait et

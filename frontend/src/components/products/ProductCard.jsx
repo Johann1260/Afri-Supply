@@ -200,13 +200,13 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
 
         {/* Price & Buttons */}
         <div className="mt-auto pt-4 border-t border-slate-100">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-heading font-bold text-xl text-primary">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-heading font-bold text-xl text-primary leading-tight">
                 {formatPrice(onPromo ? product.effective_price : product.price)}
-                {onPromo && <span className="ml-1 text-xs font-normal text-slate-400 line-through">{formatPrice(product.price)}</span>}
               </p>
-              <p className="text-xs text-slate-500">
+              {onPromo && <p className="text-xs text-slate-400 line-through">{formatPrice(product.price)}</p>}
+              <p className="text-xs text-slate-500 truncate">
                 {t('products.minOrder')} {product.min_order_quantity} {product.unit}
               </p>
               {product.delivery_city && (product.delivers_to_city ? (
@@ -222,7 +222,8 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
               size="sm"
               onClick={handleAddToCart}
               disabled={!product.is_available || isAddingToCart || cartLoading}
-              className="bg-accent hover:bg-accent-hover h-9 w-9"
+              aria-label={t('products.addToCart')}
+              className="bg-accent hover:bg-accent-hover h-10 w-10 p-0 shrink-0 rounded-lg"
             >
               <ShoppingCart className="w-4 h-4" />
             </Button>}

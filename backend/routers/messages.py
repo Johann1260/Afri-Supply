@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from slowapi import Limiter
 from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import ConversationFlag, Message
@@ -164,7 +164,16 @@ async def get_messages(
             return {"messages": [], "skip": skip, "limit": limit, "has_more": False}
         cond = or_(and_(Message.sender_id == uid, Message.receiver_id == pid),
                    and_(Message.sender_id == pid, Message.receiver_id == uid))
-    msgs = (await session.execute(select(Message).where(cond).order_by(Message.created_at)
-            .offset(skip).limit(limit))).scalars().all()
+    # Les plus récents d'abord (skip remonte dans l'historique), puis remis dans l'ordre chronologique
+    msgs = (await session.execute(select(Message).where(cond).order_by(Message.created_at.desc())
+            .offset(skip).limit(limit))).scalars().all()[::-1]
+    # Ouvrir la conversation vaut lecture : l'expéditeur voit « Lu »
+    unread_ids = [m.id for m in msgs if m.receiver_id == uid and not m.is_read]
+    if unread_ids:
+        await session.execute(update(Message).where(Message.id.in_(unread_ids)).values(is_read=True))
+        await session.commit()
+        for m in msgs:
+            if m.id in unread_ids:
+                m.is_read = True
     return {"messages": [ms.message_dict(m, u["id"], lang, you_label=True) for m in msgs],
             "skip": skip, "limit": limit, "has_more": len(msgs) == limit}

@@ -84,16 +84,16 @@ async def _compute(s: AsyncSession, sid) -> list[str] | None:
     return badges
 
 BADGE_META = {
-    "verified":          {"label": "Fournisseur Vérifié",    "label_en": "Verified Supplier",    "icon": "✓",  "color": "#0ea5e9"},
-    "docs_verified":     {"label": "Documents Vérifiés",     "label_en": "Docs Verified",         "icon": "📄", "color": "#6366f1"},
-    "identity_verified": {"label": "Identité Vérifiée",      "label_en": "Identity Verified",     "icon": "🪪", "color": "#0d9488"},
-    "certified":         {"label": "Fournisseur vérifié",    "label_en": "Verified supplier",  "icon": "🏅", "color": "#dc2626"},
-    "gold":              {"label": "Gold Supplier",           "label_en": "Gold Supplier",          "icon": "🥇", "color": "#f59e0b"},
-    "silver":            {"label": "Silver Supplier",         "label_en": "Silver Supplier",        "icon": "🥈", "color": "#94a3b8"},
-    "platinum":          {"label": "Platinum Supplier",       "label_en": "Platinum Supplier",      "icon": "💎", "color": "#8b5cf6"},
-    "top_rated":         {"label": "Top Évalué",              "label_en": "Top Rated",              "icon": "⭐", "color": "#f97316"},
-    "quick_responder":   {"label": "Réponse Rapide",          "label_en": "Quick Responder",        "icon": "⚡", "color": "#10b981"},
-    "trade_assurance":   {"label": "Trade Assurance",         "label_en": "Trade Assurance",        "icon": "🛡️", "color": "#034168"},
+    "verified":          {"label": "Fournisseur Vérifié",    "label_en": "Verified Supplier",    "color": "#0ea5e9"},
+    "docs_verified":     {"label": "Documents Vérifiés",     "label_en": "Docs Verified",         "color": "#6366f1"},
+    "identity_verified": {"label": "Identité Vérifiée",      "label_en": "Identity Verified",     "color": "#0d9488"},
+    "certified":         {"label": "Fournisseur vérifié",    "label_en": "Verified supplier",  "color": "#dc2626"},
+    "gold":              {"label": "Gold Supplier",           "label_en": "Gold Supplier",          "color": "#f59e0b"},
+    "silver":            {"label": "Silver Supplier",         "label_en": "Silver Supplier",        "color": "#94a3b8"},
+    "platinum":          {"label": "Platinum Supplier",       "label_en": "Platinum Supplier",      "color": "#8b5cf6"},
+    "top_rated":         {"label": "Top Évalué",              "label_en": "Top Rated",              "color": "#f97316"},
+    "quick_responder":   {"label": "Réponse Rapide",          "label_en": "Quick Responder",        "color": "#10b981"},
+    "trade_assurance":   {"label": "Trade Assurance",         "label_en": "Trade Assurance",        "color": "#034168"},
 }
 
 # Badges pouvant être attribués manuellement par un admin

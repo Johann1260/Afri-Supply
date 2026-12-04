@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { PaperPlaneTilt, User, ArrowLeft, WifiHigh, WifiSlash, Paperclip, CheckCircle } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import api, { messagesAPI, contactAPI } from '../lib/api';
+import api, { messagesAPI, contactAPI, productsAPI } from '../lib/api';
 import { startRealtime, onRealtime } from '../lib/realtime';
 import { toast } from 'sonner';
 
@@ -22,6 +22,12 @@ const MessagesPage = () => {
   const { partnerId } = useParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { t, localizeAnon } = useLocale();
+  const [searchParams] = useSearchParams();
+
+  // Premier contact acheteur → fournisseur : la question porte sur un de ses produits
+  // (règle serveur : sans commande payée, un acheteur n'ouvre une conversation qu'à propos d'un produit).
+  const [aboutProduct, setAboutProduct] = useState(searchParams.get('product') || '');
+  const [partnerProducts, setPartnerProducts] = useState([]);
 
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -96,6 +102,8 @@ const MessagesPage = () => {
           const data = JSON.parse(event.data);
           // "sent" = accusé de réception de notre propre message (déjà ajouté de façon optimiste)
           if (data.type === 'sent') return;
+          if (data.type === 'error') { toast.error(data.message || t('messages.send.error')); return; }
+          if (data.type === 'pong') return;
           handleIncomingRef.current(data);
         } catch (e) {
           console.error('WS parse error:', e);
@@ -146,6 +154,31 @@ const MessagesPage = () => {
     if (!isAuthenticated) { navigate('/login'); return; }
     fetchConversations();
   }, [isAuthenticated, authLoading, navigate]);
+
+  const isBuyer = user?.user_type === 'buyer';
+  const firstContact = isBuyer && !!partnerId && messages.filter((m) => !m.is_system_warning).length === 0;
+  useEffect(() => {
+    if (!firstContact) { setPartnerProducts([]); return; }
+    productsAPI.getAll({ supplier_id: partnerId, limit: 50 })
+      .then((r) => {
+        const list = r.data || [];
+        setPartnerProducts(list);
+        setAboutProduct((cur) => (list.some((p) => p.id === cur) ? cur : (list[0]?.id || '')));
+      })
+      .catch(() => setPartnerProducts([]));
+  }, [firstContact, partnerId]);
+
+  // ── Actualisation périodique : conversations et fil ouvert (statut « Lu », messages reçus) ──
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return undefined;
+    const tick = () => {
+      if (document.hidden) return;
+      fetchConversations();
+      if (partnerIdRef.current) fetchMessages(partnerIdRef.current);
+    };
+    const id = setInterval(tick, 8000);
+    return () => clearInterval(id);
+  }, [authLoading, isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Partner resolution ────────────────────────────────────────────
   useEffect(() => {
@@ -236,33 +269,22 @@ const MessagesPage = () => {
     setNewMessage('');
     setSending(true);
 
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      // P4-21: envoi WebSocket + ajout optimiste
-      wsRef.current.send(JSON.stringify({ type: 'message', receiver_id: partnerId, content }));
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `optimistic-${Date.now()}`,
-          sender_id: user?.id,
-          receiver_id: partnerId,
-          content,
-          is_read: false,
-          created_at: new Date().toISOString(),
-        },
-      ]);
-      setSending(false);
-    } else {
-      // Fallback REST si WS indisponible
-      try {
-        await messagesAPI.send({ receiver_id: partnerId, content });
-        await fetchMessages(partnerId);
-        await fetchConversations();
-      } catch (err) {
-        toast.error(t('messages.send.error'));
-        setNewMessage(content);
-      } finally {
-        setSending(false);
+    try {
+      // Toujours par l'API : on sait immédiatement si le message est accepté ou refusé
+      const res = await messagesAPI.send({ receiver_id: partnerId, content,
+        product_id: firstContact && aboutProduct ? aboutProduct : undefined });
+      const sent = res.data;
+      if (sent?.is_system_warning) {
+        toast.error('Message bloqué : les coordonnées ne peuvent pas être échangées avant une commande.');
       }
+      if (sent?.id) setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
+      fetchConversations();
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      toast.error(typeof detail === 'string' ? `Message non envoyé : ${detail}` : t('messages.send.error'));
+      setNewMessage(content);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -476,6 +498,7 @@ const MessagesPage = () => {
                             isSystem ? 'text-red-500' : isMine ? 'text-white/70' : 'text-slate-400'
                           }`}>
                             {new Date(msg.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                            {isMine && <span className="ml-1.5">· {msg.is_read ? 'Lu' : 'Envoyé'}</span>}
                           </p>
                         </div>
                       </div>
@@ -484,6 +507,16 @@ const MessagesPage = () => {
                   <div ref={messagesEndRef} />
                 </div>
 
+                {firstContact && partnerProducts.length > 0 && (
+                  <div className="px-4 pt-3 border-t border-slate-200 bg-slate-50">
+                    <label className="text-xs font-medium text-slate-600 block mb-1">Votre question concerne le produit :</label>
+                    <select value={aboutProduct} onChange={(e) => setAboutProduct(e.target.value)}
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white mb-2">
+                      {partnerProducts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <p className="text-xs text-slate-400 pb-2">Les coordonnées (téléphone, e-mail) sont masquées jusqu'à une commande payée.</p>
+                  </div>
+                )}
                 <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-200 flex gap-2">
                   {contactUnlocked && (
                     <>

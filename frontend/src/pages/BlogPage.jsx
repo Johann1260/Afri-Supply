@@ -17,6 +17,10 @@ const BlogDetail = ({ postId }) => {
       .then((res) => {
         setPost(res.data);
         if (res.data?.title) document.title = `${res.data.title} | AfriSupply`;
+        // Vue comptée côté serveur (un lecteur distinct par 24 h) ; le compteur affiché suit
+        blogAPI.recordView(postId)
+          .then((v) => setPost((p) => (p ? { ...p, views: v.data?.views ?? p.views } : p)))
+          .catch(() => {});
       })
       .catch(console.error)
       .finally(() => setLoading(false));

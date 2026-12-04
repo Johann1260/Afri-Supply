@@ -403,7 +403,7 @@ export default function DashboardSupplier() {
                         const meta = badgeMeta[b] || {};
                         return (
                           <span key={b} className="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700" style={{ borderLeft: `3px solid ${meta.color || '#ccc'}` }}>
-                            {meta.icon} {t(`badge.${b}`)}
+                            {(locale === 'en' ? meta.label_en : meta.label) || b}
                           </span>
                         );
                       })}

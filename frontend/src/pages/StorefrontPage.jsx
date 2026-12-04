@@ -43,7 +43,11 @@ const StorefrontPage = () => {
     </div></Layout>
   );
 
-  const s = data;
+  // L'API renvoie { storefront, supplier, products } : on les réunit pour l'affichage
+  const s = data?.supplier
+    ? { ...data.supplier, ...data.storefront, supplier_id: data.storefront?.supplier_id || data.supplier.id,
+        products: data.products || [] }
+    : data;
 
   return (
     <Layout>
@@ -74,7 +78,7 @@ const StorefrontPage = () => {
               <div className="flex flex-wrap gap-2 mt-4">
                 {(s.badge_details || []).map((b, i) => (
                   <span key={i} className={`px-3 py-1 rounded-full text-xs font-medium ${BADGE_COLORS[s.badges[i]] || 'bg-slate-100 text-slate-600'}`}>
-                    {b.icon} {b.label}
+                    {b.label}
                   </span>
                 ))}
               </div>

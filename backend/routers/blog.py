@@ -1,11 +1,13 @@
+import hashlib
 import re
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from database import get_redis
 from db.models import BlogPost, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
@@ -45,10 +47,42 @@ async def get_post(post_id: str, u: dict | None = Depends(get_current_user_optio
     post = await session.get(BlogPost, pid) if pid else None
     if not post or (not post.is_published and not _can_see_drafts(u)):
         raise HTTPException(404, "Article non trouvé")
-    await session.execute(update(BlogPost).where(BlogPost.id == pid).values(views=BlogPost.views + 1))
-    await session.commit()
-    await session.refresh(post)
     return await _post_dict(session, post)
+
+
+_BOT = re.compile(r"bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless", re.I)
+
+def _visitor_key(request: Request, u: dict | None) -> str:
+    if u:
+        return f"u:{u['id']}"
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip = request.headers.get("x-real-ip") or (fwd.split(",")[0].strip() if fwd else "")         or (request.client.host if request.client else "")
+    raw = f"{ip}|{request.headers.get('user-agent', '')}"
+    return "a:" + hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+@router.post("/{post_id}/view")
+async def record_view(post_id: str, request: Request, u: dict | None = Depends(get_current_user_optional),
+                      session: AsyncSession = Depends(get_session)):
+    """Une vue = un lecteur distinct par article et par 24 h ; robots et admins ne comptent pas."""
+    pid = parse_uuid(post_id)
+    post = await session.get(BlogPost, pid) if pid else None
+    if not post or not post.is_published:
+        raise HTTPException(404, "Article non trouvé")
+    counted = False
+    if not (u and u.get("user_type") == "admin") and not _BOT.search(request.headers.get("user-agent", "")):
+        r = await get_redis()
+        fresh = True
+        if r:
+            try:
+                fresh = bool(await r.set(f"blogview:{pid}:{_visitor_key(request, u)}", 1, nx=True, ex=86400))
+            except Exception:
+                fresh = True   # Redis indisponible : on compte plutôt que de perdre la vue
+        if fresh:
+            await session.execute(update(BlogPost).where(BlogPost.id == pid).values(views=BlogPost.views + 1))
+            await session.commit()
+            counted = True
+    views = (await session.execute(select(BlogPost.views).where(BlogPost.id == pid))).scalar_one()
+    return {"views": views, "counted": counted}
 
 @router.post("")
 async def create_post(data: BlogPostCreate, u: dict = Depends(require_perm("manage_actualites")),
