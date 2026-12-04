@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import hmac
 
-from db.models import Dispute, Order, OrderTracking, Product, TradeAssurance, User
+from db.models import CartItem, Dispute, Order, OrderTracking, Product, TradeAssurance, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user
@@ -125,8 +125,11 @@ def _actions(order: Order, viewer_id: str) -> list[str]:
             a += ["status"] if order.status == "shipped" else []
             if order.delivery_code_attempts < MAX_CODE_ATTEMPTS: a.append("deliver")
     if is_buyer:
+        if order.status == "pending" and order.payment_status == "pending": a.append("pay")
         if order.status == "pending" or (order.status in PRE_SHIPMENT and late): a.append("cancel")
         if order.status in IN_DELIVERY + ("delivered",) and order.ta_status == "held": a.append("receive")
+        if order.status in ("delivered", "completed"): a += ["review", "reorder"]
+        elif order.status == "cancelled": a.append("reorder")
     return a
 
 
@@ -300,6 +303,25 @@ async def receive_order(order_id: str, data: OrderReceive, u: dict = Depends(get
         msg = "Signalement enregistré : les fonds restent bloqués et AfriSupply arbitre sous 72 h ouvrées."
     await session.commit()
     return {"message": msg, "status": order.status}
+
+@router.post("/{order_id}/reorder")
+async def reorder(order_id: str, u: dict = Depends(get_current_user), session: AsyncSession = Depends(get_session)):
+    """Recommander : remet au panier les articles encore disponibles, aux prix actuels."""
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    oid = parse_uuid(order_id)
+    order = await session.get(Order, oid) if oid else None
+    if not order or str(order.buyer_id) != u["id"]: raise HTTPException(404, "Commande non trouvée")
+    added, missing = [], []
+    for it in order.items:
+        p = await session.get(Product, it.product_id) if it.product_id else None
+        if not p or not (p.is_approved and p.is_available) or p.stock_quantity < 1:
+            missing.append(it.product_name); continue
+        qty = max(min(it.quantity, p.stock_quantity), p.min_order_quantity or 1)
+        await session.execute(pg_insert(CartItem).values(user_id=order.buyer_id, product_id=p.id, quantity=qty)
+            .on_conflict_do_update(index_elements=["user_id", "product_id"], set_={"quantity": qty}))
+        added.append(p.name)
+    await session.commit()
+    return {"added": added, "unavailable": missing}
 
 @router.get("/{order_id}/invoice")
 async def get_invoice(order_id: str, u: dict = Depends(get_current_user),

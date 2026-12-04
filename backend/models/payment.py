@@ -7,6 +7,7 @@ class CheckoutRequest(BaseModel):
     shipping_city: Optional[str] = None
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
+    order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
     trade_assurance: bool = False
 
 class MobileMoneyRequest(BaseModel):
@@ -17,6 +18,7 @@ class MobileMoneyRequest(BaseModel):
     shipping_city: Optional[str] = None
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
+    order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
 
 class NotchPayRequest(BaseModel):
     phone_number: str = Field(..., pattern=r"^\+?237[0-9]{9}$")
@@ -25,12 +27,14 @@ class NotchPayRequest(BaseModel):
     shipping_city: Optional[str] = None
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
+    order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
 
 class BankTransferRequest(BaseModel):
     shipping_address: Optional[str] = None
     shipping_city: Optional[str] = None
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
+    order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
 
 class CartItemAdd(BaseModel):
     product_id: str

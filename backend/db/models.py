@@ -114,6 +114,15 @@ class Product(Base):
     rating_sum: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default=text("0"))
     review_count: Mapped[int] = mapped_column(server_default=text("0"))
     lead_time_days: Mapped[int] = mapped_column(SmallInteger, server_default=text("3"))  # migration 0005
+    # migration 0008
+    price_tiers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    norms: Mapped[Optional[str]]
+    documents: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    promo_price: Mapped[Optional[Decimal]]
+    promo_starts_at: Mapped[Optional[datetime]]
+    promo_ends_at: Mapped[Optional[datetime]]
+    reject_reason: Mapped[Optional[str]]
+    is_hidden: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -377,7 +386,23 @@ class Review(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
     rating: Mapped[Decimal] = mapped_column(Numeric(2, 1))
     comment: Mapped[str] = mapped_column(server_default=text("''"))
+    criteria: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))  # migration 0008
+    supplier_reply: Mapped[Optional[str]]
+    replied_at: Mapped[Optional[datetime]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class ProductReport(Base):
+    __tablename__ = "product_reports"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    product_id: Mapped[uuid.UUID] = mapped_column(_fk("products.id", "CASCADE"))
+    reporter_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    reason: Mapped[str]
+    details: Mapped[str] = mapped_column(server_default=text("''"))
+    status: Mapped[str] = mapped_column(server_default=text("'open'"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    handled_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id"))
+    handled_at: Mapped[Optional[datetime]]
 
 
 class SupplierRating(Base):
@@ -417,6 +442,10 @@ class RFQ(Base):
     best_price: Mapped[Optional[Decimal]]
     accepted_quotation_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         _fk("quotations.id", "SET NULL"))
+    mode: Mapped[str] = mapped_column(server_default=text("'standard'"))   # migration 0008
+    sourcing_status: Mapped[Optional[str]]
+    assigned_admin_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    closes_at: Mapped[Optional[datetime]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -437,8 +466,53 @@ class Quotation(Base):
     notes: Mapped[Optional[str]]
     status: Mapped[str] = mapped_column(server_default=text("'pending'"))
     reject_reason: Mapped[Optional[str]]
+    delivery_fee: Mapped[Decimal] = mapped_column(server_default=text("0"))  # migration 0008
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class RFQLot(Base):
+    __tablename__ = "rfq_lots"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    rfq_id: Mapped[uuid.UUID] = mapped_column(_fk("rfqs.id", "CASCADE"))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    title: Mapped[str]
+    quantity: Mapped[int]
+    unit: Mapped[str] = mapped_column(server_default=text("'unité'"))
+    specifications: Mapped[Optional[str]]
+    target_price: Mapped[Optional[Decimal]]
+
+
+class RFQInvitation(Base):
+    __tablename__ = "rfq_invitations"
+    rfq_id: Mapped[uuid.UUID] = mapped_column(_fk("rfqs.id", "CASCADE"), primary_key=True)
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    declined_at: Mapped[Optional[datetime]]
+    decline_reason: Mapped[Optional[str]]
+
+
+class RFQQuestion(Base):
+    __tablename__ = "rfq_questions"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    rfq_id: Mapped[uuid.UUID] = mapped_column(_fk("rfqs.id", "CASCADE"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    question: Mapped[str]
+    answer: Mapped[Optional[str]]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    answered_at: Mapped[Optional[datetime]]
+
+
+class QuotationLine(Base):
+    __tablename__ = "quotation_lines"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    quotation_id: Mapped[uuid.UUID] = mapped_column(_fk("quotations.id", "CASCADE"))
+    lot_id: Mapped[uuid.UUID] = mapped_column(_fk("rfq_lots.id", "CASCADE"))
+    unit_price: Mapped[Decimal]
+    quantity: Mapped[int]
+    compliant: Mapped[bool] = mapped_column(server_default=text("true"))
+    note: Mapped[Optional[str]]
+    awarded: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 # ── Messagerie & notifications ───────────────────────────────────────────────

@@ -31,6 +31,17 @@ class ProductOut(BaseModel):
     images: List[str] = []
     is_available: bool; rating: float = 0.0; review_count: int = 0
     lead_time_days: int = 3
+    price_tiers: List[Dict[str, Any]] = []
+    norms: Optional[str] = None
+    documents: List[str] = []
+    promo_price: Optional[float] = None
+    promo_starts_at: Optional[str] = None
+    promo_ends_at: Optional[str] = None
+    on_promo: bool = False
+    effective_price: Optional[float] = None
+    is_approved: bool = False
+    is_hidden: bool = False
+    reject_reason: Optional[str] = None
     created_at: str
 
 class CategoryOut(BaseModel):

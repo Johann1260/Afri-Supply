@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 import uuid, json, re, html
 
@@ -10,15 +11,16 @@ from sqlalchemy import false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import Category, Favorite, Order, OrderItem, Product, ProductView, Review, User
+from db.models import Category, Favorite, Order, OrderItem, Product, ProductReport, ProductView, Review, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, get_current_user_optional, require_active_supplier, require_onboarding_supplier
 from models.product import ProductOut as ProductResponse
+from services.pricing import clean_tiers, promo_active, unit_price
 from services.cache_service import cache_get, cache_set, cache_del_pattern, CACHE_TTL
 from services.pdf_service import generate_product_pdf
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
-from services.storage_service import StorageError, delete_public, upload_image as _upload_image
+from services.storage_service import StorageError, delete_public, upload_document, upload_image as _upload_image
 from config import get_settings
 from slowapi import Limiter
 from slowapi.util import get_remote_address
@@ -85,6 +87,10 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
         d["supplier_name"] = anon
         d["supplier_company"] = anon
         d["description"] = d.get("description") or ""
+        d["on_promo"] = promo_active(p)
+        d["effective_price"] = float(unit_price(p, 1))
+        if not d["on_promo"]:  # promotion passée ou à venir : pas affichée au public
+            d["promo_price"] = None
         out.append(d)
     return out
 
@@ -263,12 +269,60 @@ async def _check_category(session: AsyncSession, category_id: str) -> uuid.UUID:
         raise HTTPException(400, "Catégorie inconnue")
     return cid
 
+MAX_PRODUCT_DOCS = 5
+
+def _parse_dt(raw: Optional[str], label: str) -> Optional[datetime]:
+    if not raw: return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(400, f"Date invalide : {label}")
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+def _apply_extras(product: Product, *, lead_time_days, price_tiers, norms, promo_price, promo_starts_at,
+                  promo_ends_at, clear_promo: bool = False) -> None:
+    """Champs de la fiche B2B : délai, paliers de prix, normes, promotion datée (gratuite)."""
+    if lead_time_days is not None: product.lead_time_days = lead_time_days
+    if norms is not None: product.norms = sanitize(norms, 500) or None
+    if price_tiers is not None:
+        try:
+            raw = json.loads(price_tiers or "[]")
+            product.price_tiers = clean_tiers(raw, Decimal(product.price), product.min_order_quantity or 1)
+        except (json.JSONDecodeError, ValueError) as e:
+            raise HTTPException(400, str(e) if isinstance(e, ValueError) and not isinstance(e, json.JSONDecodeError)
+                                else "Paliers de prix illisibles")
+    if clear_promo:
+        product.promo_price = product.promo_starts_at = product.promo_ends_at = None
+    elif promo_price is not None:
+        start, end = _parse_dt(promo_starts_at, "début de promotion"), _parse_dt(promo_ends_at, "fin de promotion")
+        if not start or not end or end <= start:
+            raise HTTPException(400, "Une promotion a une date de début et une date de fin")
+        if (end - start).days > 60: raise HTTPException(400, "Promotion de 60 jours maximum")
+        if Decimal(str(promo_price)) >= Decimal(product.price):
+            raise HTTPException(400, "Le prix promotionnel doit être inférieur au prix normal")
+        product.promo_price, product.promo_starts_at, product.promo_ends_at = Decimal(str(promo_price)), start, end
+
+async def _upload_docs(docs: List[UploadFile], owner_id: str) -> list[str]:
+    if len(docs) > MAX_PRODUCT_DOCS: raise HTTPException(400, f"Maximum {MAX_PRODUCT_DOCS} documents")
+    refs = []
+    for d in docs:
+        try:
+            refs.append(await upload_document(await d.read(), d.filename or "document.pdf", owner_id))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except StorageError as e:
+            raise HTTPException(502, str(e))
+    return refs
+
 @router.post("", response_model=ProductResponse)
 @limiter.limit("20/minute")
 async def create_product(request: Request,
     name: str=Form(...), description: str=Form(""), price: float=Form(..., ge=0),
     unit: str=Form("unité"), min_order_quantity: int=Form(1, ge=1), stock_quantity: int=Form(0, ge=0),
     category_id: str=Form(...), specifications: str=Form("{}"), is_available: bool=Form(True),
+    lead_time_days: int=Form(3, ge=0, le=90), price_tiers: str=Form("[]"), norms: str=Form(""),
+    promo_price: Optional[float]=Form(None, ge=0), promo_starts_at: Optional[str]=Form(None),
+    promo_ends_at: Optional[str]=Form(None), documents: List[UploadFile]=File([]),
     images: List[UploadFile]=File([]), u: dict=Depends(require_onboarding_supplier),
     session: AsyncSession = Depends(get_session)):
     cid = await _check_category(session, category_id)
@@ -281,6 +335,9 @@ async def create_product(request: Request,
         stock_quantity=stock_quantity, category_id=cid, specifications=specs if isinstance(specs, dict) else {},
         images=image_urls, is_available=is_available, is_approved=False,
         supplier_id=parse_uuid(u["id"]))
+    _apply_extras(product, lead_time_days=lead_time_days, price_tiers=price_tiers, norms=norms,
+                  promo_price=promo_price, promo_starts_at=promo_starts_at, promo_ends_at=promo_ends_at)
+    product.documents = await _upload_docs(documents, u["id"])
     session.add(product)
     await session.commit()
     await session.refresh(product)
@@ -295,6 +352,11 @@ async def update_product(request: Request, product_id: str,
     min_order_quantity: Optional[int]=Form(None, ge=1), stock_quantity: Optional[int]=Form(None, ge=0),
     category_id: Optional[str]=Form(None), specifications: Optional[str]=Form(None),
     is_available: Optional[bool]=Form(None), existing_images: str=Form("[]"),
+    lead_time_days: Optional[int]=Form(None, ge=0, le=90), price_tiers: Optional[str]=Form(None),
+    norms: Optional[str]=Form(None), promo_price: Optional[float]=Form(None, ge=0),
+    promo_starts_at: Optional[str]=Form(None), promo_ends_at: Optional[str]=Form(None),
+    clear_promo: bool=Form(False), existing_documents: Optional[str]=Form(None),
+    documents: List[UploadFile]=File([]),
     images: List[UploadFile]=File([]), u: dict=Depends(get_current_user),
     session: AsyncSession = Depends(get_session)):
     product = await _get_product_or_404(session, product_id)
@@ -316,7 +378,22 @@ async def update_product(request: Request, product_id: str,
             specs = json.loads(specifications)
             if isinstance(specs, dict): product.specifications = specs
         except (json.JSONDecodeError, ValueError): pass
-    if is_available is not None: product.is_available = is_available
+    if is_available is not None:
+        if is_available and product.is_hidden:
+            raise HTTPException(403, "Produit masqué par l'administration : contactez le support")
+        product.is_available = is_available
+    _apply_extras(product, lead_time_days=lead_time_days, price_tiers=price_tiers, norms=norms,
+                  promo_price=promo_price, promo_starts_at=promo_starts_at, promo_ends_at=promo_ends_at,
+                  clear_promo=clear_promo)
+    if existing_documents is not None or documents:
+        try: keep = json.loads(existing_documents or "[]")
+        except (json.JSONDecodeError, ValueError): keep = []
+        keep = [x for x in keep if isinstance(x, str) and x in (product.documents or [])]
+        product.documents = (keep + await _upload_docs(documents, u["id"]))[:MAX_PRODUCT_DOCS]
+    if product.is_approved and price is not None and product.price_tiers:
+        # Prix de base modifié : les paliers doivent rester sous le nouveau prix
+        try: product.price_tiers = clean_tiers(product.price_tiers, Decimal(product.price), product.min_order_quantity)
+        except ValueError: product.price_tiers = []
     removed: list[str] = []
     if existing or new_urls:
         removed = [x for x in (product.images or []) if x not in existing]
@@ -350,3 +427,23 @@ async def get_product_reviews(product_id: str, skip: int=0, limit: int=10,
     rows = (await session.execute(select(Review).where(Review.product_id == pid)
             .order_by(Review.created_at.desc()).offset(max(0, skip)).limit(max(1, min(limit, 50))))).scalars().all()
     return [row_to_dict(r) for r in rows]
+
+
+class _ReportIn(BaseModel):
+    reason: str = Field(..., pattern="^(counterfeit|misleading|prohibited|price|other)$")
+    details: str = Field("", max_length=1000)
+
+@router.post("/{product_id}/report")
+@limiter.limit("10/hour")
+async def report_product(request: Request, product_id: str, data: _ReportIn, u: dict = Depends(get_current_user),
+                         session: AsyncSession = Depends(get_session)):
+    """Signalement d'un produit (contrefaçon, annonce trompeuse, produit interdit…) : un par personne."""
+    product = await _get_product_or_404(session, product_id)
+    if str(product.supplier_id) == u["id"]: raise HTTPException(400, "Vous ne pouvez pas signaler votre produit")
+    stmt = pg_insert(ProductReport).values(product_id=product.id, reporter_id=parse_uuid(u["id"]),
+        reason=data.reason, details=sanitize(data.details, 1000)).on_conflict_do_nothing(
+        index_elements=["product_id", "reporter_id"])
+    if (await session.execute(stmt)).rowcount == 0:
+        raise HTTPException(400, "Vous avez déjà signalé ce produit")
+    await session.commit()
+    return {"message": "Signalement envoyé, merci. L'équipe AfriSupply va l'examiner."}

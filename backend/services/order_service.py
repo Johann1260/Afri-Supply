@@ -216,6 +216,21 @@ async def auto_cancel_unaccepted(session: AsyncSession) -> list[str]:
     return [o.order_number for o in orders]
 
 
+UNPAID_QUOTE_DAYS = 14
+
+
+async def expire_unpaid_quote_orders(session: AsyncSession) -> list[str]:
+    """Commandes issues d'un devis restées impayées 14 jours : annulées (rien à rembourser)."""
+    cutoff = now() - timedelta(days=UNPAID_QUOTE_DAYS)
+    orders = (await session.execute(select(Order).where(
+        Order.status == "pending", Order.payment_status == "pending", Order.created_at < cutoff)
+        .limit(200).with_for_update(skip_locked=True))).scalars().all()
+    for o in orders:
+        await cancel_order(session, o, by="system", reason=f"commande non payée sous {UNPAID_QUOTE_DAYS} jours")
+    await session.commit()
+    return [o.order_number for o in orders]
+
+
 async def alert_late_shipments(session: AsyncSession) -> list[str]:
     """Commandes acceptées non expédiées à la date promise : acheteur, fournisseur et admins prévenus."""
     t = now()
@@ -260,6 +275,7 @@ async def run_daily_jobs(session_factory) -> dict:
     jobs = {
         "released": release_expired,
         "auto_cancelled": auto_cancel_unaccepted,
+        "unpaid_quotes_cancelled": expire_unpaid_quote_orders,
         "late_shipments": alert_late_shipments,
         "old_disputes": alert_old_disputes,
         "expired_transfers": payment_jobs.expire_bank_transfers,

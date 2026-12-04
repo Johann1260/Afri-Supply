@@ -17,7 +17,7 @@ from db.session import dispose_engine, get_sessionmaker
 from sqlalchemy import select, text, update
 from middleware.security import SecurityHeadersMiddleware
 from routers import auth, products, orders, cart, payments, rfq, messages, notifications, suppliers, admin, blog, categories, favorites, websocket, reviews, otp
-from routers import quotations, admin_management, realtime, delivery, finance
+from routers import quotations, admin_management, realtime, delivery, finance, sourcing
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -169,6 +169,7 @@ app.include_router(quotations.router,    prefix=PREFIX)
 app.include_router(admin_management.router, prefix=PREFIX)
 app.include_router(realtime.router,     prefix=PREFIX)
 app.include_router(finance.router,      prefix=PREFIX)
+app.include_router(sourcing.router,     prefix=PREFIX)
 app.include_router(websocket.router)
 # Même sitemap à l'adresse attendue par les moteurs de recherche (le site et l'API partagent le domaine)
 app.add_api_route("/sitemap.xml", categories.sitemap, methods=["GET"], include_in_schema=False)

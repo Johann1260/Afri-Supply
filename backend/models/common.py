@@ -6,7 +6,13 @@ class BaseResponse(BaseModel):
 
 # ── Input models for loose dict endpoints ────────────────────────────────────
 class ReviewCreate(BaseModel):
-    product_id: str; order_id: str; rating: float; comment: str = ""
+    """Note globale, ou 4 critères notés de 1 à 5 (qualité, conformité, délai, communication) :
+    la note globale est alors leur moyenne."""
+    product_id: str; order_id: str; rating: Optional[float] = None; comment: str = ""
+    criteria: Optional[dict[str, float]] = None
+
+class ReviewReply(BaseModel):
+    reply: str
 
 class BlogPostCreate(BaseModel):
     title: str; title_en: Optional[str]=None

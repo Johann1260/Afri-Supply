@@ -4,13 +4,14 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 import uuid, re
+from typing import Optional
 from html import escape as html_escape
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import (Actualite, BypassAttempt, Category, Dispute, Order, PaymentTransaction, Product, RFQ,
+from db.models import (Actualite, BypassAttempt, Category, Dispute, Order, PaymentTransaction, Product, ProductReport, RFQ,
                        Refund, TradeAssurance, User)
 from pydantic import BaseModel, Field
 from db.serialize import parse_uuid, row_to_dict
@@ -276,20 +277,66 @@ async def approve_product(product_id: str, u: dict = Depends(require_perm("manag
     owner = await session.get(User, p.supplier_id)
     if not owner or owner.account_status != "active":
         raise HTTPException(409, "Le fournisseur n'est pas encore vérifié : approuvez d'abord son dossier")
-    p.is_approved, p.is_available = True, True
+    p.is_approved, p.is_available, p.is_hidden, p.reject_reason = True, True, False, None
     add_notification(session, p.supplier_id, "product", "Produit approuvé", f"« {p.name} » est en ligne.", p.id)
     await session.commit()
     await cache_del_pattern("popular:*")
     return {"message": "Produit approuvé"}
 
 @router.put("/products/{product_id}/reject")
-async def reject_product(product_id: str, u: dict = Depends(require_perm("manage_products")),
+async def reject_product(product_id: str, data: Optional[_Reason] = None,
+                         u: dict = Depends(require_perm("manage_products")),
                          session: AsyncSession = Depends(get_session)):
+    """Refus motivé : le fournisseur voit la raison, corrige et redemande la validation."""
     p = await _product_or_404(session, product_id)
-    p.is_approved, p.is_available = False, False
+    reason = (data.reason.strip() if data else "") or None
+    p.is_approved, p.is_available, p.reject_reason = False, False, reason
+    add_notification(session, p.supplier_id, "product", "Produit refusé",
+                     f"« {p.name} » n'a pas été validé." + (f" Motif : {reason}" if reason else ""), p.id)
+    await log_action(u["id"], u.get("full_name", "Admin"), "reject_product", reason or "", "product",
+                     product_id, session=session)
     await session.commit()
     await cache_del_pattern("popular:*")
-    return {"message": "Produit rejeté"}
+    await cache_del_pattern(f"product:{product_id}:*")
+    return {"message": "Produit refusé"}
+
+@router.put("/products/{product_id}/hide")
+async def hide_product(product_id: str, data: _Reason, u: dict = Depends(require_perm("manage_products")),
+                       session: AsyncSession = Depends(get_session)):
+    """Retrait d'un produit déjà en ligne (signalement fondé, contrefaçon…). Le fournisseur ne peut
+    pas le remettre en ligne lui-même."""
+    if not data.reason.strip(): raise HTTPException(400, "Motif requis")
+    p = await _product_or_404(session, product_id)
+    p.is_approved, p.is_available, p.is_hidden, p.reject_reason = False, False, True, data.reason.strip()
+    add_notification(session, p.supplier_id, "product", "Produit retiré",
+                     f"« {p.name} » a été retiré du catalogue. Motif : {data.reason.strip()}", p.id)
+    await session.execute(update(ProductReport).where(ProductReport.product_id == p.id,
+        ProductReport.status == "open").values(status="actioned", handled_by=parse_uuid(u["id"]),
+                                                handled_at=_now()))
+    await log_action(u["id"], u.get("full_name", "Admin"), "hide_product", data.reason, "product",
+                     product_id, session=session)
+    await session.commit()
+    await cache_del_pattern("popular:*")
+    await cache_del_pattern(f"product:{product_id}:*")
+    return {"message": "Produit retiré du catalogue"}
+
+@router.get("/product-reports")
+async def list_product_reports(status: str = "open", u: dict = Depends(require_perm("manage_products")),
+                               session: AsyncSession = Depends(get_session)):
+    rows = (await session.execute(
+        select(ProductReport, Product.name, Product.supplier_id).join(Product, Product.id == ProductReport.product_id)
+        .where(ProductReport.status == status).order_by(ProductReport.created_at.desc()).limit(200))).all()
+    return [{**row_to_dict(r), "product_name": name, "supplier_id": str(sid)} for r, name, sid in rows]
+
+@router.put("/product-reports/{report_id}/dismiss")
+async def dismiss_product_report(report_id: str, u: dict = Depends(require_perm("manage_products")),
+                                 session: AsyncSession = Depends(get_session)):
+    rid = parse_uuid(report_id)
+    r = await session.get(ProductReport, rid) if rid else None
+    if not r: raise HTTPException(404, "Signalement non trouvé")
+    r.status, r.handled_by, r.handled_at = "dismissed", parse_uuid(u["id"]), _now()
+    await session.commit()
+    return {"message": "Signalement classé"}
 
 @router.get("/categories")
 async def get_categories(u: dict = Depends(require_perm("manage_products")), session: AsyncSession = Depends(get_session)):

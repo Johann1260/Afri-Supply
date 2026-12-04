@@ -9,6 +9,7 @@ from db.session import get_session
 from dependencies import get_current_user
 from models.payment import CartItemAdd
 from services.bypass_service import generate_anonymous_id
+from services.pricing import promo_active, unit_price
 
 router = APIRouter(prefix="/cart", tags=["cart"])
 
@@ -19,13 +20,13 @@ async def _get_enriched_cart(session: AsyncSession, user_id: str) -> dict:
         .where(CartItem.user_id == uid).order_by(CartItem.added_at))).all()
     enriched, total = [], 0.0
     for qty, p in rows:
-        price = float(p.price)
+        price = float(unit_price(p, qty))
         sub = price * qty
         total += sub
         enriched.append({"product_id": str(p.id), "product_name": p.name,
             "product_image": (p.images or [None])[0],
             "supplier_id": str(p.supplier_id), "supplier_name": generate_anonymous_id(str(p.supplier_id)),
-            "price": price, "quantity": qty, "unit": p.unit, "subtotal": sub})
+            "price": price, "base_price": float(p.price), "on_promo": promo_active(p), "quantity": qty, "unit": p.unit, "subtotal": sub})
     # Le panier n'est plus un document : son id est celui de l'utilisateur (compatibilité API)
     return {"id": user_id, "user_id": user_id, "items": enriched, "total": total, "item_count": len(enriched)}
 

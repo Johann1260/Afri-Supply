@@ -199,7 +199,7 @@ async def accept_quotation(quotation_id: str, u: dict = Depends(get_current_user
     # Commande en attente de paiement : les mêmes contrôles de statut que les autres commandes s'appliquent
     order = Order(id=oid, order_number=order_number, buyer_id=rfq.buyer_id, supplier_id=quote.supplier_id,
                   rfq_id=rfq.id, status="pending", payment_status="pending", payment_method="rfq",
-                  subtotal=total, delivery_fee=Decimal("0"), total=total,
+                  subtotal=total, delivery_fee=quote.delivery_fee, total=total + quote.delivery_fee,
                   shipping_address=rfq.delivery_location,
                   notes=f"Devis {quote.id}" + (f" — livraison avant {rfq.delivery_deadline}" if rfq.delivery_deadline else ""))
     order.items = [OrderItem(product_id=rfq.product_id, product_name=name,

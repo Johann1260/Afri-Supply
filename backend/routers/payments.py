@@ -17,6 +17,7 @@ from models.trade_assurance import TradeAssuranceCreate, DisputeCreate
 from services.admin_log_service import log_action as _log
 from services.email_service import send_email
 from services.notification_service import add_notification
+from services.pricing import unit_price
 from services import delivery_service as delivery
 from services import order_service as order_svc
 from services import notchpay_service as notchpay
@@ -41,20 +42,20 @@ async def _build_cart_snapshot(session: AsyncSession, user_id: str) -> list[dict
     Seuls les produits approuvés et disponibles sont retenus. C'est ce snapshot — et lui seul —
     qui sert ensuite à créer les commandes, quel que soit l'état du panier à la confirmation."""
     rows = (await session.execute(
-        select(CartItem.product_id, CartItem.quantity, Product.price, Product.name, Product.supplier_id,
-               Product.stock_quantity)
+        select(CartItem.quantity, Product)
         .join(Product, Product.id == CartItem.product_id)
         .where(CartItem.user_id == parse_uuid(user_id), CartItem.quantity > 0,
                Product.supplier_id != parse_uuid(user_id),  # jamais acheteur et vendeur à la fois
                Product.is_approved.is_(True), Product.is_available.is_(True)))).all()
     # Stock vérifié AVANT d'encaisser : on ne fait pas payer ce qu'on sait ne pas pouvoir livrer.
-    short = [f"{name} ({stock} disponibles)" for _, qty, _, name, _, stock in rows if qty > stock]
+    short = [f"{p.name} ({p.stock_quantity} disponibles)" for qty, p in rows if qty > p.stock_quantity]
     if short:
         raise HTTPException(409, "Stock insuffisant pour : " + ", ".join(short) + ". Ajustez votre panier.")
-    # Montants en chaîne décimale : aucune perte d'arrondi entre paiement et commande
-    return [{"product_id": str(pid), "quantity": int(qty), "locked_price": str(price), "locked_name": name,
-             "supplier_id": str(sid)}
-            for pid, qty, price, name, sid, _ in rows]
+    # Montants en chaîne décimale : aucune perte d'arrondi entre paiement et commande.
+    # Prix effectif (promotion en cours ou palier de quantité) figé ici.
+    return [{"product_id": str(p.id), "quantity": int(qty), "locked_price": str(unit_price(p, qty)),
+             "locked_name": p.name, "supplier_id": str(p.supplier_id)}
+            for qty, p in rows]
 
 async def _priced_cart(session: AsyncSession, user_id: str, city: str | None) -> tuple[list[dict], dict]:
     """Panier figé + livraison chiffrée pour la ville. Refuse le paiement si un fournisseur ne
@@ -68,6 +69,25 @@ async def _priced_cart(session: AsyncSession, user_id: str, city: str | None) ->
         raise HTTPException(409, f"Livraison non disponible vers {city.strip()} pour : "
                                  f"{', '.join(q['undeliverable'])}. Retirez ces articles ou demandez un tarif au fournisseur.")
     return snapshot, q
+
+async def _priced_order(session: AsyncSession, user_id: str, order_id: str) -> tuple[list[dict], dict]:
+    """Commande issue d'un devis, pas encore payée : elle se paie comme un panier (séquestre,
+    commission, code de réception), au prix et à la livraison du devis."""
+    oid = parse_uuid(order_id)
+    order = (await session.execute(select(Order).where(Order.id == oid))).scalar_one_or_none() if oid else None
+    if not order or str(order.buyer_id) != user_id:
+        raise HTTPException(404, "Commande non trouvée")
+    if order.payment_status != "pending" or order.status != "pending":
+        raise HTTPException(400, "Commande déjà payée ou close")
+    snapshot = [{"order_id": str(order.id), "supplier_id": str(order.supplier_id),
+                 "locked_name": order.order_number, "locked_total": str(order.total)}]
+    return snapshot, {"total": order.total, "groups": [{"supplier_id": str(order.supplier_id),
+                                                        "delivery_fee": order.delivery_fee}]}
+
+async def _priced(session: AsyncSession, user_id: str, data) -> tuple[list[dict], dict]:
+    if getattr(data, "order_id", None):
+        return await _priced_order(session, user_id, data.order_id)
+    return await _priced_cart(session, user_id, data.shipping_city)
 
 def _quote_map(q: dict) -> dict:
     return {g["supplier_id"]: str(g["delivery_fee"]) for g in q["groups"]}
@@ -90,6 +110,8 @@ async def _create_orders_from_snapshot(session: AsyncSession, tx: PaymentTransac
     if not snapshot:
         logger.error(f"Création de commandes refusée : transaction {tx.id} sans snapshot")
         return []
+    if snapshot[0].get("order_id"):
+        return await _settle_existing_order(session, tx, method)
     qty_map: dict = {}
     price_lock: dict = {}
     for i in snapshot:
@@ -164,6 +186,32 @@ async def _create_orders_from_snapshot(session: AsyncSession, tx: PaymentTransac
     await session.flush()
     return orders
 
+async def _settle_existing_order(session: AsyncSession, tx: PaymentTransaction, method: str) -> list[Order]:
+    """Paiement d'une commande issue d'un devis : elle passe « payée », séquestrée, en attente
+    d'acceptation du fournisseur, comme une commande du panier."""
+    order = (await session.execute(select(Order).where(Order.id == parse_uuid(tx.cart_snapshot[0]["order_id"]))
+                                   .with_for_update())).scalar_one_or_none()
+    if not order or order.payment_status != "pending" or order.total != tx.amount_xaf:
+        # Commande annulée ou modifiée entre-temps : l'argent est dû à l'acheteur
+        delivery.add_refund(session, buyer_id=tx.user_id, amount=tx.amount_xaf, reason="order_cancelled",
+                            details="Paiement reçu pour une commande devenue indisponible",
+                            payment_transaction_id=tx.id)
+        add_notification(session, tx.user_id, "order", "Paiement remboursé",
+                         "La commande n'était plus disponible : le montant vous sera remboursé.")
+        return []
+    order.payment_status, order.payment_method, order.payment_transaction_id = "paid", method, tx.id
+    order.trade_assurance, order.ta_status = True, "held"
+    order.delivery_code = order_svc.new_delivery_code()
+    order.created_at = _now()  # le délai d'acceptation de 72 h part du paiement
+    await order_svc.apply_commission(session, order)
+    session.add(TradeAssurance(order_id=order.id, buyer_id=order.buyer_id, supplier_id=order.supplier_id,
+                               amount=order.total, hold_until=_now() + timedelta(days=settings.escrow_hold_days)))
+    add_notification(session, order.supplier_id, "order", f"Commande payée {order.order_number}",
+                     f"L'acheteur a payé {order.total:,.0f} XAF (séquestrés) : acceptez la commande pour lancer "
+                     "la préparation.", order.id)
+    await session.flush()
+    return [order]
+
 async def _email_suppliers(session: AsyncSession, orders: list[Order]) -> None:
     """Après validation uniquement (après le commit) : un email ne se rattrape pas."""
     if not orders: return
@@ -186,7 +234,7 @@ async def create_session(data: CheckoutRequest, request: Request, u: dict = Depe
     if not settings.stripe_api_key:
         raise HTTPException(503, "Paiement par carte non disponible")
     # Snapshot figé AVANT la création de la session : montant Stripe et commandes en dérivent tous deux.
-    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    cart_snapshot, q = await _priced(session, u["id"], data)
     total = q["total"]
     total_usd = round(float(total) / settings.xaf_usd_rate, 2)
     try:
@@ -286,7 +334,7 @@ async def mobile_money(data: MobileMoneyRequest, request: Request, u: dict = Dep
     if existing:
         return _momo_out(existing)
     # Snapshot figé : l'admin confirmera exactement ce montant, et ces articles seront commandés.
-    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    cart_snapshot, q = await _priced(session, u["id"], data)
     total = q["total"]
     tx = PaymentTransaction(user_id=uid, payment_type="mobile_money", status="pending", amount_xaf=total,
         phone_number=data.phone_number, network=data.network, cart_snapshot=cart_snapshot,
@@ -386,7 +434,7 @@ async def notchpay_checkout(data: NotchPayRequest, request: Request, u: dict = D
         raise HTTPException(503, "Paiement Mobile Money automatique indisponible : utilisez le Mobile Money manuel")
     if data.network not in notchpay.CHANNELS:
         raise HTTPException(400, "Réseau : MTN ou Orange")
-    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    cart_snapshot, q = await _priced(session, u["id"], data)
     tx = PaymentTransaction(user_id=parse_uuid(u["id"]), payment_type="notchpay", status="initiated",
         amount_xaf=q["total"], phone_number=data.phone_number, network=data.network,
         cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True,
@@ -465,13 +513,14 @@ async def bank_transfer_checkout(data: BankTransferRequest, request: Request, u:
         PaymentTransaction.status == "pending"))).scalars().first()
     if pending:
         return _transfer_out(pending)
-    cart_snapshot, q = await _priced_cart(session, u["id"], data.shipping_city)
+    cart_snapshot, q = await _priced(session, u["id"], data)
     if q["total"] < settings.bank_transfer_min_xaf:
         raise HTTPException(400, f"Virement réservé aux commandes d'au moins {settings.bank_transfer_min_xaf:,} XAF")
     # Réservation du stock (verrou, ordre stable) : retiré maintenant, rendu si le virement n'arrive pas
     qty: dict = {}
     for i in cart_snapshot:
-        qty[parse_uuid(i["product_id"])] = qty.get(parse_uuid(i["product_id"]), 0) + int(i["quantity"])
+        if i.get("product_id"):
+            qty[parse_uuid(i["product_id"])] = qty.get(parse_uuid(i["product_id"]), 0) + int(i["quantity"])
     prods = (await session.execute(select(Product).where(Product.id.in_(list(qty))).order_by(Product.id)
                                    .with_for_update())).scalars().all()
     for p in prods:
@@ -479,7 +528,7 @@ async def bank_transfer_checkout(data: BankTransferRequest, request: Request, u:
             raise HTTPException(409, f"Stock insuffisant pour {p.name}")
         p.stock_quantity -= qty[p.id]
     tx = PaymentTransaction(user_id=uid, payment_type="bank_transfer", status="pending", amount_xaf=q["total"],
-        cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True, stock_reserved=True,
+        cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True, stock_reserved=bool(qty),
         expires_at=_now() + timedelta(hours=settings.bank_transfer_hold_hours),
         shipping_address=data.shipping_address, shipping_city=data.shipping_city,
         shipping_country=data.shipping_country, notes=data.notes)
