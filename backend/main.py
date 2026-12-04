@@ -121,6 +121,9 @@ app = FastAPI(title="AfriSupply API", version="2.0.0",
     docs_url="/docs" if not settings.is_prod else None,
     redoc_url="/redoc" if not settings.is_prod else None,
     lifespan=lifespan,
+    # Télémétrie native de FastAPI coupée : Sentry trace déjà les requêtes, et sur Vercel
+    # le fournisseur de logs OpenTelemetry du runtime fait planter chaque requête (500).
+    telemetry={"tracing": False, "metrics": False, "logs": False},
 )
 
 # Rate limit handler

@@ -30,3 +30,9 @@ def test_stripe_return_url_is_allow_listed():
     base = settings.frontend_url.rstrip("/")
     assert _return_base("https://evil.example") == base
     assert _return_base(base + "/") == base
+
+
+def test_native_telemetry_disabled():
+    """Régression : la télémétrie native de FastAPI faisait répondre 500 à toute requête sur Vercel."""
+    from main import app
+    assert not any(app._telemetry.get(k) for k in ("tracing", "metrics", "logs"))
