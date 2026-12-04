@@ -7,6 +7,7 @@ import { adminAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
+import DisputeThread from '../orders/DisputeThread';
 
 /** Litiges : les plus anciens d'abord ; décision motivée (remboursement total, partiel ou versement). */
 const DisputesTab = () => {
@@ -45,6 +46,10 @@ const DisputesTab = () => {
             {d.reception_status && <span className="text-xs text-slate-500">{tr('réception', 'receipt')} : {d.reception_status}</span>}
           </div>
           <p className="text-sm text-slate-700">{d.reason}{d.description && d.description !== d.reason ? ` — ${d.description}` : ''}</p>
+          <details className="text-sm border rounded-lg p-2">
+            <summary className="cursor-pointer text-accent">{tr('Médiation à trois', 'Three-way mediation')}</summary>
+            <div className="mt-2"><DisputeThread disputeId={d.id} compact /></div>
+          </details>
           <div className="grid sm:grid-cols-3 gap-2">
             {[['refund_full', 'Remboursement total', 'Full refund'], ['refund_partial', 'Remboursement partiel', 'Partial refund'], ['release', 'Payer le fournisseur', 'Pay the supplier']].map(([v, fr, en]) => (
               <label key={v} className={`border rounded-lg p-2 text-sm cursor-pointer ${f(d.id).decision === v ? 'border-primary bg-primary/5' : 'border-slate-200'}`}>

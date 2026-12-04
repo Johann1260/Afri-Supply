@@ -6,6 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
+import ReconciliationPanel from './ReconciliationPanel';
+import CommissionSchedule from './CommissionSchedule';
 
 const BATCH = { draft: ['À approuver', 'To approve'], approved: ['Approuvé, à payer', 'Approved, to pay'], paid: ['Payé', 'Paid'], cancelled: ['Annulé', 'Cancelled'] };
 
@@ -158,8 +160,11 @@ const FinanceTab = () => {
               ))}
             </ul>
           </details>
+          <CommissionSchedule com={com} onChange={load} />
         </section>
       )}
+
+      <ReconciliationPanel />
     </div>
   );
 };

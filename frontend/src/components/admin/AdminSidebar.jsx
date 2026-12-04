@@ -12,6 +12,7 @@ const TABS = [
   { id: 'products',   icon: Package,       labelKey: 'admin.tab.products' },
   { id: 'users',      icon: Users,         labelKey: 'admin.tab.users' },
   { id: 'orders',     icon: ShoppingCart,  labelKey: 'admin.tab.orders' },
+  { id: 'analytics',  icon: ChartBar,      label: ['Indicateurs', 'Analytics'] },
   { id: 'finance',    icon: Bank,          label: ['Finances', 'Finance'] },
   { id: 'disputes',   icon: Scales,        label: ['Litiges', 'Disputes'],  badgeKey: 'disputes' },
   { id: 'sourcing',   icon: MagnifyingGlass, label: ['Sourcing', 'Sourcing'] },

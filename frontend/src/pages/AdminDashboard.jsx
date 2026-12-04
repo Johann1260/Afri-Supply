@@ -21,6 +21,7 @@ import LogsTab         from '../components/admin/LogsTab';
 import FinanceTab      from '../components/admin/FinanceTab';
 import DisputesTab     from '../components/admin/DisputesTab';
 import SourcingTab     from '../components/admin/SourcingTab';
+import AnalyticsTab    from '../components/admin/AnalyticsTab';
 import ReportsTab      from '../components/admin/ReportsTab';
 
 export default function AdminDashboard() {
@@ -173,6 +174,7 @@ export default function AdminDashboard() {
         {tab === 'products'   && <ProductsTab products={products} onApprove={handleApproveProduct} onReject={handleRejectProduct} actionId={actionId} loading={dataLoading} />}
         {tab === 'orders'     && <OrdersTab orders={orders} loading={dataLoading} />}
         {tab === 'users'      && <UsersTab users={users} loading={dataLoading} onRefreshUsers={fetchAll} />}
+        {tab === 'analytics'  && <AnalyticsTab />}
         {tab === 'finance'    && <FinanceTab />}
         {tab === 'disputes'   && <DisputesTab />}
         {tab === 'sourcing'   && <SourcingTab />}

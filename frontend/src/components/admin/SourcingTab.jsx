@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
 import { sourcingAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { toast } from 'sonner';
@@ -15,6 +17,9 @@ const SourcingTab = () => {
   const [openId, setOpenId] = useState(null);
   const [cands, setCands] = useState(null);
   const [picked, setPicked] = useState({});
+  const [plan, setPlan] = useState({});          // rfq_id → { call_at, recommendation }
+  const pv = (r) => plan[r.id] || { call_at: r.sourcing_call_at ? r.sourcing_call_at.slice(0, 16) : '', recommendation: r.sourcing_recommendation || '' };
+  const setPv = (r, k, v) => setPlan({ ...plan, [r.id]: { ...pv(r), [k]: v } });
   const load = useCallback(() => sourcingAPI.adminList().then((r) => setItems(r.data || [])).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
 
@@ -45,7 +50,31 @@ const SourcingTab = () => {
             <Button size="sm" variant="ghost" onClick={() => expand(r.id)}>{openId === r.id ? '▲' : tr('Fournisseurs ▼', 'Suppliers ▼')}</Button>
           </div>
           {openId === r.id && (
-            <div className="mt-3 border-t pt-3 text-sm">
+            <div className="mt-3 border-t pt-3 text-sm space-y-3">
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-slate-500 mb-1">{tr("Appel de qualification avec l'acheteur", 'Qualification call with buyer')}</p>
+                  <div className="flex gap-2">
+                    <Input type="datetime-local" value={pv(r).call_at} onChange={(e) => setPv(r, 'call_at', e.target.value)} />
+                    <Button size="sm" variant="outline" disabled={!pv(r).call_at}
+                      onClick={() => update(r.id, { call_at: new Date(pv(r).call_at).toISOString() }, tr('Appel planifié, acheteur prévenu', 'Call scheduled'))}>
+                      {tr('Planifier', 'Schedule')}</Button>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500 mb-1">{tr('Recommandation à l’acheteur', 'Recommendation to buyer')}
+                    {r.recommendation_published_at && <span className="text-emerald-600"> · {tr('publiée', 'published')}</span>}</p>
+                  <Textarea rows={3} value={pv(r).recommendation} onChange={(e) => setPv(r, 'recommendation', e.target.value)}
+                    placeholder={tr('Quel fournisseur par lot, et pourquoi (prix livré, délai, conformité, fiabilité)', 'Which supplier per lot, and why')} />
+                  <div className="flex gap-2 mt-2">
+                    <Button size="sm" variant="outline" onClick={() => update(r.id, { recommendation: pv(r).recommendation }, tr('Brouillon enregistré', 'Draft saved'))}>{tr('Enregistrer', 'Save')}</Button>
+                    <Button size="sm" disabled={!pv(r).recommendation.trim()}
+                      onClick={() => update(r.id, { recommendation: pv(r).recommendation, publish_recommendation: true }, tr('Recommandation publiée', 'Recommendation published'))}>
+                      {tr("Publier à l'acheteur", 'Publish to buyer')}</Button>
+                  </div>
+                </div>
+              </div>
+              <div>
               {!cands ? <p className="text-slate-400">…</p> : (<>
                 {cands.invited.length > 0 && <p className="text-xs text-slate-500 mb-2">{tr('Déjà invités', 'Invited')} : {cands.invited.length}</p>}
                 {cands.candidates.length === 0 ? <p className="text-slate-400">{tr('Aucun fournisseur qualifié dans cette famille.', 'No qualified supplier in this family.')}</p> : (
@@ -62,6 +91,7 @@ const SourcingTab = () => {
                   onClick={() => update(r.id, { invite: Object.keys(picked).filter((k) => picked[k]), sourcing_status: 'sourcing' }, tr('Fournisseurs invités', 'Suppliers invited'))}>
                   {tr('Inviter la sélection', 'Invite selection')}</Button>
               </>)}
+              </div>
             </div>
           )}
         </div>

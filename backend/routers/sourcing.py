@@ -221,6 +221,12 @@ async def rfq_details(rfq_id: str, request: Request, u: dict = Depends(get_curre
                                 .order_by(RFQQuestion.created_at))).scalars().all()
     out = row_to_dict(rfq)
     out.pop("buyer_id", None) if not (_is_buyer(rfq, u) or is_admin) else None
+    # Appel et recommandation : réservés à l'acheteur (la recommandation, une fois publiée) et aux admins
+    if not (_is_buyer(rfq, u) or is_admin):
+        out.pop("sourcing_call_at", None)
+        out.pop("sourcing_recommendation", None)
+    elif not is_admin and not rfq.recommendation_published_at:
+        out["sourcing_recommendation"] = None
     out["lots"] = [row_to_dict(l) for l in lots]
     out["questions"] = [{"id": str(q.id), "question": q.question, "answer": q.answer,
                          "asked_by": _anon(q.supplier_id, lang) if str(q.supplier_id) != u["id"] else "vous",
@@ -523,6 +529,9 @@ class SourcingUpdate(BaseModel):
     assign_to_me: bool = False
     invite: list[str] = Field(default_factory=list, max_length=30)
     note_to_buyer: Optional[str] = Field(None, max_length=1000)
+    call_at: Optional[datetime] = None                                  # A3.2 appel de qualification
+    recommendation: Optional[str] = Field(None, max_length=5000)        # A3.9 brouillon
+    publish_recommendation: bool = False                                # A3.10
 
 
 @router.put("/admin/sourcing/{rfq_id}")
@@ -537,6 +546,23 @@ async def update_sourcing(rfq_id: str, data: SourcingUpdate, u: dict = Depends(r
     n = await _invite(session, rfq, data.invite) if data.invite else 0
     if n and rfq.sourcing_status in ("new", "qualifying"):
         rfq.sourcing_status = "sourcing"
+    if data.call_at is not None:
+        call_at = data.call_at if data.call_at.tzinfo else data.call_at.replace(tzinfo=timezone.utc)
+        if call_at < _now(): raise HTTPException(400, "L'appel doit être planifié dans le futur")
+        rfq.sourcing_call_at = call_at
+        if rfq.sourcing_status == "new":
+            rfq.sourcing_status = "qualifying"
+        add_notification(session, rfq.buyer_id, "rfq", f"Appel planifié — {rfq.rfq_number}",
+                         f"Votre chargé de sourcing vous appellera le {call_at:%d/%m/%Y à %H:%M} (UTC) pour préciser "
+                         "votre besoin.", rfq.id)
+    if data.recommendation is not None:
+        rfq.sourcing_recommendation = data.recommendation.strip() or None
+    if data.publish_recommendation:
+        if not rfq.sourcing_recommendation: raise HTTPException(400, "Rédigez la recommandation avant de la publier")
+        rfq.recommendation_published_at = _now()
+        rfq.sourcing_status = "quotes_ready"
+        add_notification(session, rfq.buyer_id, "rfq", f"Recommandation disponible — {rfq.rfq_number}",
+                         "Votre chargé de sourcing a analysé les devis : sa recommandation est sur la demande.", rfq.id)
     if data.note_to_buyer:
         add_notification(session, rfq.buyer_id, "rfq", f"Votre sourcing — {rfq.rfq_number}", data.note_to_buyer, rfq.id)
     elif n:

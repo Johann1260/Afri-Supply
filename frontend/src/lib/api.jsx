@@ -477,6 +477,8 @@ export const adminFinanceAPI = {
   approveBatch:      (id)        => api.post(`/admin/payout-batches/${id}/approve`),
   markBatchPaid:     (id, reference) => api.post(`/admin/payout-batches/${id}/paid`, { reference }),
   cancelBatch:       (id)        => api.post(`/admin/payout-batches/${id}/cancel`),
+  scheduleCommission:(data)      => api.post('/admin/finance/commission/schedule', data),
+  cancelSchedule:    ()          => api.delete('/admin/finance/commission/schedule'),
   pendingTransfers:  ()          => api.get('/admin/payment-transactions/pending-transfers'),
   confirmTransfer:   (id, reference) => api.post(`/checkout/bank-transfer/${id}/confirm`, { reference }),
   cancelOrder:       (id, reason) => api.post(`/admin/orders/${id}/cancel`, { reason }),
@@ -487,6 +489,20 @@ export const adminFinanceAPI = {
   productReports:    (status = 'open') => api.get('/admin/product-reports', { params: { status } }),
   dismissReport:     (id)        => api.put(`/admin/product-reports/${id}/dismiss`),
 };
+
+export const adminOpsAPI = {
+  reconciliation: (all = false)   => api.get('/admin/reconciliation', { params: { show_resolved: all } }),
+  resolve:        (key, note)     => api.post('/admin/reconciliation/resolve', { key, note }),
+  analytics:      (params)        => api.get('/admin/analytics', { params }),
+};
+
+export const disputesAPI = {
+  get:     (id)          => api.get(`/disputes/${id}`),
+  byOrder: (orderId)     => api.get(`/disputes/by-order/${orderId}`),
+  post:    (id, content) => api.post(`/disputes/${id}/messages`, { content }),
+};
+
+export const commissionAPI = { grid: () => api.get('/commission/grid') };
 
 export const sourcingAPI = {
   create:        (data)          => api.post('/rfq/lots', data),

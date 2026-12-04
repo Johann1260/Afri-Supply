@@ -8,7 +8,8 @@ payé avec la référence de l'opération).
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from typing import Optional
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -115,8 +116,10 @@ class CommissionUpdate(BaseModel):
 async def get_commission(u: dict = Depends(require_perm("view_orders")), session: AsyncSession = Depends(get_session)):
     cats = (await session.execute(select(Category.id, Category.name, Category.commission_rate)
                                   .order_by(Category.name))).all()
+    sched = await session.get(PlatformSetting, SCHEDULE_KEY)
     return {"default": float(await svc.default_commission(session)),
-            "categories": [{"id": str(i), "name": n, "rate": float(r) if r is not None else None} for i, n, r in cats]}
+            "categories": [{"id": str(i), "name": n, "rate": float(r) if r is not None else None} for i, n, r in cats],
+            "schedule": sched.value if sched is not None else None}
 
 
 @router.put("/admin/finance/commission")
@@ -124,6 +127,9 @@ async def set_default_commission(data: CommissionUpdate, u: dict = Depends(requi
                                  session: AsyncSession = Depends(get_session)):
     """Nouveau taux par défaut : s'applique aux commandes créées ensuite (les commandes passées gardent le leur)."""
     row = await session.get(PlatformSetting, "commission_default")
+    current = await svc.default_commission(session)
+    if Decimal(str(data.rate)) > current:
+        raise HTTPException(400, "Une hausse se publie avec 30 jours de préavis : utilisez « Publier une nouvelle grille »")
     if row is None:
         row = PlatformSetting(key="commission_default", value=data.rate)
         session.add(row)
@@ -149,12 +155,121 @@ async def set_category_commission(category_id: str, data: dict, u: dict = Depend
         except Exception:
             raise HTTPException(400, "Taux invalide")
         if not 0 <= rate <= 50: raise HTTPException(400, "Taux entre 0 et 50 %")
+    base = await svc.default_commission(session)
+    if (rate if rate is not None else base) > (cat.commission_rate if cat.commission_rate is not None else base):
+        raise HTTPException(400, "Une hausse se publie avec 30 jours de préavis : utilisez « Publier une nouvelle grille »")
     cat.commission_rate = rate
     await log_action(u["id"], u.get("full_name", "Admin"), "set_commission",
                      f"Commission {cat.name} : {rate if rate is not None else 'par défaut'}", "category", category_id,
                      session=session)
     await session.commit()
     return {"id": category_id, "rate": float(rate) if rate is not None else None}
+
+
+# ── Grille de commission publiée avec préavis (A6.4) ─────────────────────────
+NOTICE_DAYS = 30
+SCHEDULE_KEY = "commission_schedule"
+
+
+class ScheduleIn(BaseModel):
+    default: Optional[float] = Field(None, ge=0, le=50)
+    categories: dict[str, Optional[float]] = Field(default_factory=dict)   # id → taux, ou null = taux par défaut
+    effective_date: date
+    note: str = Field("", max_length=1000)
+
+
+async def _active_supplier_ids(session: AsyncSession) -> list:
+    return list((await session.execute(select(User.id).where(
+        User.user_type == "supplier", User.account_status == "active"))).scalars())
+
+
+@router.post("/admin/finance/commission/schedule", status_code=201)
+async def schedule_commission(data: ScheduleIn, u: dict = Depends(require_perm("manage_escrow")),
+                              session: AsyncSession = Depends(get_session)):
+    """Publie la future grille : annoncée tout de suite aux fournisseurs, appliquée à la date choisie
+    (au moins 30 jours plus tard). Les commandes passées avant gardent leur taux."""
+    if data.effective_date < datetime.now(timezone.utc).date() + timedelta(days=NOTICE_DAYS):
+        raise HTTPException(400, f"Préavis minimum de {NOTICE_DAYS} jours")
+    if data.default is None and not data.categories:
+        raise HTTPException(400, "Aucun changement")
+    names = {}
+    for cid, rate in data.categories.items():
+        cat = await session.get(Category, parse_uuid(cid)) if parse_uuid(cid) else None
+        if not cat: raise HTTPException(404, f"Famille inconnue : {cid}")
+        if rate is not None and not 0 <= rate <= 50: raise HTTPException(400, "Taux entre 0 et 50 %")
+        names[cid] = cat.name
+    row = await session.get(PlatformSetting, SCHEDULE_KEY)
+    value = {"default": data.default, "categories": data.categories, "names": names,
+             "effective_date": data.effective_date.isoformat(), "note": data.note.strip(),
+             "published_at": svc.now().isoformat()}
+    if row is None:
+        session.add(PlatformSetting(key=SCHEDULE_KEY, value=value, updated_by=parse_uuid(u["id"])))
+    else:
+        row.value, row.updated_by, row.updated_at = value, parse_uuid(u["id"]), svc.now()
+    parts = ([f"taux par défaut {data.default} %"] if data.default is not None else []) + \
+            [f"{names[c]} : {r if r is not None else 'taux par défaut'}{' %' if r is not None else ''}"
+             for c, r in data.categories.items()]
+    msg = (f"Nouvelle grille de commission applicable le {data.effective_date:%d/%m/%Y} : {', '.join(parts)}. "
+           "Les commandes passées avant cette date gardent leur taux." + (f" {data.note.strip()}" if data.note.strip() else ""))
+    for sid in await _active_supplier_ids(session):
+        add_notification(session, sid, "system", "Évolution de la commission", msg[:1000])
+    await log_action(u["id"], u.get("full_name", "Admin"), "schedule_commission", msg[:500], "settings",
+                     SCHEDULE_KEY, session=session)
+    await session.commit()
+    return value
+
+
+@router.delete("/admin/finance/commission/schedule")
+async def cancel_commission_schedule(u: dict = Depends(require_perm("manage_escrow")),
+                                     session: AsyncSession = Depends(get_session)):
+    row = await session.get(PlatformSetting, SCHEDULE_KEY)
+    if row is None: raise HTTPException(404, "Aucune grille programmée")
+    await session.delete(row)
+    for sid in await _active_supplier_ids(session):
+        add_notification(session, sid, "system", "Évolution de la commission annulée",
+                         "La grille annoncée ne s'appliquera pas : les taux actuels restent en vigueur.")
+    await log_action(u["id"], u.get("full_name", "Admin"), "cancel_commission_schedule", "Grille programmée annulée",
+                     "settings", SCHEDULE_KEY, session=session)
+    await session.commit()
+    return {"cancelled": True}
+
+
+@router.get("/commission/grid")
+async def public_commission_grid(session: AsyncSession = Depends(get_session)):
+    """Grille publique (page Tarifs) : taux en vigueur et, le cas échéant, la grille annoncée."""
+    cats = (await session.execute(select(Category.name, Category.commission_rate)
+                                  .where(Category.commission_rate.is_not(None)).order_by(Category.name))).all()
+    row = await session.get(PlatformSetting, SCHEDULE_KEY)
+    upcoming = None
+    if row is not None:
+        v = row.value
+        upcoming = {"effective_date": v["effective_date"], "default": v.get("default"), "note": v.get("note") or "",
+                    "categories": [{"name": v["names"].get(c, c), "rate": r} for c, r in v["categories"].items()]}
+    return {"default": float(await svc.default_commission(session)),
+            "categories": [{"name": n, "rate": float(r)} for n, r in cats], "upcoming": upcoming}
+
+
+async def apply_commission_schedule(session: AsyncSession) -> int:
+    """Tâche quotidienne : applique la grille annoncée le jour venu."""
+    row = await session.get(PlatformSetting, SCHEDULE_KEY, with_for_update=True)
+    if row is None or date.fromisoformat(row.value["effective_date"]) > datetime.now(timezone.utc).date():
+        return 0
+    v, n = row.value, 0
+    if v.get("default") is not None:
+        d = await session.get(PlatformSetting, "commission_default")
+        if d is None: session.add(PlatformSetting(key="commission_default", value=v["default"]))
+        else: d.value, d.updated_at = v["default"], svc.now()
+        n += 1
+    for cid, rate in v["categories"].items():
+        cat = await session.get(Category, parse_uuid(cid))
+        if cat is not None:
+            cat.commission_rate = Decimal(str(rate)) if rate is not None else None
+            n += 1
+    await session.delete(row)
+    await log_action(None, "Système", "apply_commission_schedule", f"Grille du {v['effective_date']} appliquée",
+                     "settings", SCHEDULE_KEY, session=session)
+    await session.commit()
+    return n
 
 
 # ── Administration : synthèse et reversements ────────────────────────────────

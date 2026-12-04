@@ -119,6 +119,16 @@ const LotRFQView = ({ rfqId }) => {
           )}
         </div>
 
+        {(d.sourcing_call_at || d.sourcing_recommendation) && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm space-y-2">
+            {d.sourcing_call_at && <p>📞 {tr('Appel avec votre chargé de sourcing le', 'Call with your sourcing officer on')} <strong>{new Date(d.sourcing_call_at).toLocaleString()}</strong></p>}
+            {d.sourcing_recommendation && (<>
+              <p className="font-semibold">{tr('Recommandation AfriSupply', 'AfriSupply recommendation')}</p>
+              <p className="whitespace-pre-line">{d.sourcing_recommendation}</p>
+            </>)}
+          </div>
+        )}
+
         {/* Lots */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <table className="w-full text-sm">

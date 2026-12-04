@@ -12,6 +12,7 @@ import { useLocale } from '../context/LocaleContext';
 import { formatPrice, formatDate, getStatusColor, getStatusLabel, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 import OrderActions from '../components/orders/OrderActions';
+import DisputeThread from '../components/orders/DisputeThread';
 import { useTr } from '../lib/tr';
 
 const ORDER_STEPS = ['pending','confirmed','processing','quality_check','shipped','in_transit','delivered','completed'];
@@ -327,6 +328,10 @@ const OrderDetailPage = () => {
             )}
 
             <OrderActions order={order} isBuyer={isMyOrder} onChanged={reload} />
+
+            {(order.status === 'disputed' || order.ta_status === 'disputed' || order.reception_status === 'partial' || order.reception_status === 'non_conforming') && (
+              <DisputeThread orderId={order.id} />
+            )}
 
             {/* Frais de livraison : seulement sur une commande issue d'un devis et pas encore payée */}
             {!isMyOrder && order.payment_status === 'pending' && order.status === 'pending' && (

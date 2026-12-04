@@ -338,6 +338,26 @@ class Dispute(Base):
     resolved_at: Mapped[Optional[datetime]]
 
 
+class DisputeMessage(Base):
+    """Fil de médiation à trois : acheteur, fournisseur, administrateur (migration 0012)."""
+    __tablename__ = "dispute_messages"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    dispute_id: Mapped[uuid.UUID] = mapped_column(_fk("disputes.id", "CASCADE"))
+    author_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    author_role: Mapped[str]
+    content: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class ReconciliationNote(Base):
+    """Écart de rapprochement marqué résolu, avec l'explication (migration 0012)."""
+    __tablename__ = "reconciliation_notes"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    note: Mapped[str]
+    resolved_by: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    resolved_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
 class PlatformSetting(Base):
     """Réglage modifiable par l'administration (migration 0005)."""
     __tablename__ = "platform_settings"
@@ -446,6 +466,9 @@ class RFQ(Base):
     sourcing_status: Mapped[Optional[str]]
     assigned_admin_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
     closes_at: Mapped[Optional[datetime]]
+    sourcing_call_at: Mapped[Optional[datetime]]            # migration 0012
+    sourcing_recommendation: Mapped[Optional[str]]
+    recommendation_published_at: Mapped[Optional[datetime]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
