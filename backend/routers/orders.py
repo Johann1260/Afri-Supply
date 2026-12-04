@@ -91,6 +91,68 @@ async def get_orders(
     orders = (await session.execute(q.order_by(Order.created_at.desc()).limit(limit))).scalars().all()
     return [_order_dict(o, u["id"], lang) for o in orders]
 
+_INVOICE_COLS = ("Facture", "Date", "Sens", "Vendeur", "NIU vendeur", "RCCM vendeur", "Acheteur", "NIU acheteur",
+                  "Statut", "Marchandise TTC", "Livraison TTC", "Total HT", "TVA", "Total TTC", "Remboursé")
+
+@router.get("/invoices")
+async def list_invoices(
+    request: Request,
+    u: dict = Depends(get_current_user),
+    date_from: Optional[str] = Query(None, description="AAAA-MM-JJ"),
+    date_to: Optional[str] = Query(None, description="AAAA-MM-JJ, inclus"),
+    role: Optional[str] = Query(None, pattern="^(buyer|supplier)$"),
+    format: str = Query("json", pattern="^(json|csv)$"),
+    session: AsyncSession = Depends(get_session),
+):
+    """Factures (commandes payées) de l'utilisateur, filtrables par période et par sens,
+    avec l'identité fiscale des deux parties (NIU, RCCM) et le détail HT / TVA.
+    format=csv : export comptable (séparateur « ; », UTF-8 avec BOM pour Excel)."""
+    uid = parse_uuid(u["id"])
+    if role == "buyer": who = Order.buyer_id == uid
+    elif role == "supplier": who = Order.supplier_id == uid
+    else: who = or_(Order.buyer_id == uid, Order.supplier_id == uid)
+    q = select(Order).where(who, Order.payment_status.in_(("paid", "refunded", "partially_refunded")))
+    try:
+        if date_from: q = q.where(Order.created_at >= datetime.fromisoformat(date_from).replace(tzinfo=timezone.utc))
+        if date_to: q = q.where(Order.created_at < datetime.fromisoformat(date_to).replace(tzinfo=timezone.utc) + timedelta(days=1))
+    except ValueError:
+        raise HTTPException(400, "Date invalide (AAAA-MM-JJ)")
+    orders = (await session.execute(q.order_by(Order.created_at.desc()).limit(2000))).scalars().all()
+    ids = {o.buyer_id for o in orders} | {o.supplier_id for o in orders}
+    people = {p.id: p for p in (await session.execute(select(User).where(User.id.in_(ids)))).scalars()} if ids else {}
+    lang = _get_lang(request)
+    rows = []
+    for o in orders:
+        seller, buyer = people.get(o.supplier_id), people.get(o.buyer_id)
+        ttc = Decimal(str(o.total))
+        ht, tva = invoice.split_vat(ttc) if seller is not None and seller.vat_registered else (ttc, Decimal(0))
+        d = _order_dict(o, u["id"], lang)
+        d.update({
+            "direction": "purchase" if str(o.buyer_id) == u["id"] else "sale",
+            "seller_legal_name": (seller.company_name or seller.full_name) if seller else None,
+            "seller_nui": seller.nui if seller else None, "seller_rccm": seller.rc_number if seller else None,
+            "buyer_legal_name": (buyer.company_name or buyer.full_name) if buyer else None,
+            "buyer_nui": buyer.nui if buyer else None,
+            "total_ht": float(ht), "total_vat": float(tva),
+        })
+        rows.append(d)
+    if format == "json":
+        return rows
+    import csv, io
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(_INVOICE_COLS)
+    num = lambda v: f"{Decimal(str(v or 0)):.0f}"
+    for d in rows:
+        w.writerow([d["order_number"], str(d["created_at"])[:10], "Achat" if d["direction"] == "purchase" else "Vente",
+                    d["seller_legal_name"] or "", d["seller_nui"] or "", d["seller_rccm"] or "",
+                    d["buyer_legal_name"] or "", d["buyer_nui"] or "", d["status"],
+                    num(d["subtotal"]), num(d["delivery_fee"]), num(d["total_ht"]), num(d["total_vat"]),
+                    num(d["total"]), num(d.get("refunded_amount"))])
+    name = f"factures_{date_from or 'debut'}_{date_to or 'aujourdhui'}.csv"
+    return Response(content="﻿" + buf.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
 @router.get("/{order_id}", response_model=OrderOut)
 async def get_order(order_id: str, request: Request, u: dict = Depends(get_current_user),
                     session: AsyncSession = Depends(get_session)):

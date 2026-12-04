@@ -61,5 +61,5 @@ pytz==2025.1
 PyYAML==6.0.3
 
 # ====================== MONITORING ======================
-sentry-sdk[fastapi,sqlalchemy]==2.19.2
+sentry-sdk[fastapi,sqlalchemy]==2.77.0
 apscheduler==3.10.4

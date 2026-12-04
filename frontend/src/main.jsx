@@ -5,7 +5,9 @@ const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
 if (SENTRY_DSN) {
   Sentry.init({
     dsn: SENTRY_DSN,
-    environment: import.meta.env.MODE,
+    environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
+    release: import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA || undefined,
+    enableLogs: true,
     tracesSampleRate: 0.1,          // 10% des transactions — économie bande passante
     replaysOnErrorSampleRate: 1.0,  // 100% replay sur erreurs
     replaysSessionSampleRate: 0.0,  // pas de replay session en continu

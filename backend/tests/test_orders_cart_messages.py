@@ -109,6 +109,42 @@ class TestOrders:
         r = await client.get(f"/api/orders/{order['id']}/invoice", headers=buyer["headers"])
         assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
 
+    async def test_invoice_list_filters_and_csv(self, client, buyer, make_user, make_product, category, make_order):
+        """B7.5–B7.7 : liste filtrable par période, identité fiscale du vendeur, HT/TVA, export CSV."""
+        from datetime import datetime, timedelta, timezone
+        seller = await make_user("supplier", nui="M012345678901A", rc_number="RC/DLA/2024/B/123", vat_registered=True)
+        prod = await make_product(seller, category, price=11925)
+        recent = await make_order(buyer, prod, quantity=1)
+        old = await make_order(buyer, prod, quantity=1, created_at=datetime.now(timezone.utc) - timedelta(days=400))
+        await make_order(buyer, prod, quantity=1, payment_status="pending")       # pas de facture
+
+        r = await client.get("/api/orders/invoices", headers=buyer["headers"])
+        assert r.status_code == 200
+        mine = {o["id"]: o for o in r.json()}
+        assert set(mine) == {recent["id"], old["id"]}
+        inv = mine[recent["id"]]
+        assert inv["seller_nui"] == "M012345678901A" and inv["seller_rccm"] == "RC/DLA/2024/B/123"
+        assert inv["direction"] == "purchase"
+        assert inv["total_ht"] == 10000 and inv["total_vat"] == 1925          # 11 925 TTC à 19,25 %
+
+        since = (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
+        r = await client.get("/api/orders/invoices", headers=buyer["headers"], params={"date_from": since})
+        assert [o["id"] for o in r.json()] == [recent["id"]]
+        assert (await client.get("/api/orders/invoices", headers=buyer["headers"],
+                                 params={"date_from": "pas-une-date"})).status_code == 400
+
+        r = await client.get("/api/orders/invoices", headers=buyer["headers"], params={"date_from": since, "format": "csv"})
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+        lines = r.content.decode("utf-8-sig").strip().splitlines()
+        assert lines[0].startswith("Facture;Date;Sens;Vendeur;NIU vendeur") and len(lines) == 2
+        assert recent["order_number"] in lines[1] and "M012345678901A" in lines[1] and ";10000;1925;11925;" in lines[1]
+
+        # le vendeur voit la même facture comme une vente ; un tiers ne voit rien
+        r = await client.get("/api/orders/invoices", headers=seller["headers"], params={"role": "supplier"})
+        assert {o["direction"] for o in r.json()} == {"sale"} and len(r.json()) == 2
+        other = await make_user("buyer")
+        assert (await client.get("/api/orders/invoices", headers=other["headers"])).json() == []
+
 
 class TestMessaging:
     async def test_blocked_without_paid_order(self, client, buyer, supplier):

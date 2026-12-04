@@ -80,6 +80,7 @@ class Settings(BaseSettings):
 
     # Monitoring
     sentry_dsn: str = ""
+    sentry_environment: str = ""   # ex. preprod ; vide : reprend ENVIRONMENT
 
     # FX (XAF -> USD for Stripe) -- taux BEAC reel: 655.957 XAF/EUR ~ 610 XAF/USD
     xaf_usd_rate: float = 610.0

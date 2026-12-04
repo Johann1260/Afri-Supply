@@ -179,6 +179,9 @@ export const ordersAPI = {
   markPrepared: (id)   => api.post(`/orders/${id}/prepared`),
   // Facture PDF
   getInvoice:   (id)   => `${API_URL}/api/orders/${id}/invoice`,
+  // Factures (commandes payées) filtrables + export comptable CSV
+  getInvoices:  (params) => api.get('/orders/invoices', { params }),
+  exportInvoices: (params) => api.get('/orders/invoices', { params: { ...params, format: 'csv' }, responseType: 'blob' }),
   // Tracking livraison
   getTracking:  (id)   => api.get(`/orders/${id}/tracking`),
   addTracking:  (id, data) => api.post(`/orders/${id}/tracking`, data),

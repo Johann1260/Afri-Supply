@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI, HTTPException, Request
 import hmac
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,17 +31,17 @@ from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
 def _init_sentry():
-    dsn = get_settings().sentry_dsn
-    if not dsn:
+    st = get_settings()
+    if not st.sentry_dsn:
         return
     sentry_sdk.init(
-        dsn=dsn,
-        environment=get_settings().environment,
+        dsn=st.sentry_dsn,
+        environment=st.sentry_environment or st.environment,
+        release=os.environ.get("VERCEL_GIT_COMMIT_SHA") or None,
         integrations=[FastApiIntegration(), SqlalchemyIntegration()],
         traces_sample_rate=0.2,
-        profiles_sample_rate=0.1,
         send_default_pii=False,   # RGPD — pas de données personnelles
-        _experiments={"continuous_profiling_auto_start": False},
+        enable_logs=True,         # journaux liés aux erreurs et aux traces
     )
     logger.info("Sentry initialized")
 

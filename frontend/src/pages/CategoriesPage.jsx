@@ -4,11 +4,11 @@ import { useAuth } from '../context/AuthContext';
 import { Buildings, Wrench, HardHat, Gear, ArrowRight, Package } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { categoriesAPI, productsAPI } from '../lib/api';
+import { categoryIcon } from '../lib/categoryIcons';
 import { useLocale } from '../context/LocaleContext';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 
-const ICON_MAP = { Wrench, HardHat, Gear, Buildings };
 const SECTOR_IMAGES = [
  '/cons-bg.webp',
   '/bt-bg.webp',
@@ -88,7 +88,7 @@ export default function CategoriesPage() {
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {categories.map((cat, i) => {
-              const Icon = ICON_MAP[cat.icon] || Buildings;
+              const Icon = categoryIcon(cat.icon);
               const img = cat.image_url || SECTOR_IMAGES[i % SECTOR_IMAGES.length];
               const count = counts[cat.id] ?? 0;
 

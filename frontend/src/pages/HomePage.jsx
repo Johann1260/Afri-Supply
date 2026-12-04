@@ -17,6 +17,7 @@ import {
 // import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { categoriesAPI, productsAPI, statsAPI } from '../lib/api';
+import { categoryIcon } from '../lib/categoryIcons';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 
@@ -76,8 +77,7 @@ const HomePage = () => {
   }, [isAuthenticated]);
 
   const getCategoryIcon = (iconName) => {
-    const icons = { Wrench, HardHat, Gear };
-    const Icon = icons[iconName] || Buildings;
+    const Icon = categoryIcon(iconName);
     return <Icon className="w-8 h-8" weight="duotone" />;
   };
 
