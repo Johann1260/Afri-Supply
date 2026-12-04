@@ -6,7 +6,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
-import { orderFlowAPI, reviewsV2API, supplierAPI } from '../../lib/api';
+import { orderFlowAPI, ordersAPI, reviewsV2API, supplierAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { formatDate, formatPrice } from '../../lib/utils';
 import { toast } from 'sonner';
@@ -120,6 +120,12 @@ const OrderActions = ({ order, isBuyer, onChanged }) => {
           <Button className="w-full" disabled={busy}
             onClick={() => run(() => orderFlowAPI.accept(order.id), tr('Commande acceptée', 'Order accepted'))}>
             {tr('Accepter la commande', 'Accept order')}
+          </Button>
+        )}
+        {actions.includes('prepared') && (
+          <Button className="w-full" variant="outline" disabled={busy}
+            onClick={() => run(() => ordersAPI.markPrepared(order.id), tr('Acheteur prévenu : commande prête', 'Buyer notified: order ready'))}>
+            {tr('Signaler la commande préparée', 'Mark order as prepared')}
           </Button>
         )}
         {actions.includes('ship') && (

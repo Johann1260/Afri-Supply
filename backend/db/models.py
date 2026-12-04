@@ -68,6 +68,7 @@ class User(Base):
     admin_badges: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
     nui: Mapped[Optional[str]]                  # migration 0002
     rc_number: Mapped[Optional[str]]            # migration 0002
+    notification_prefs: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))  # 0013
     payout_details: Mapped[Optional[dict[str, Any]]]  # migration 0005 : où verser le fournisseur
     vat_registered: Mapped[bool] = mapped_column(server_default=text("false"))  # migration 0005
     phone_verified: Mapped[bool] = mapped_column(server_default=text("false"))  # migration 0007
@@ -195,6 +196,8 @@ class PaymentTransaction(Base):
     provider_reference: Mapped[Optional[str]]   # migration 0006 : référence Notch Pay
     expires_at: Mapped[Optional[datetime]]      # virement : réservation de stock jusqu'à
     stock_reserved: Mapped[bool] = mapped_column(server_default=text("false"))
+    delivery_date: Mapped[Optional[date]]       # migration 0013 : créneau souhaité
+    delivery_window: Mapped[Optional[str]]
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     paid_at: Mapped[Optional[datetime]]
     completed_at: Mapped[Optional[datetime]]
@@ -272,6 +275,9 @@ class Order(Base):
     cancelled_by: Mapped[Optional[str]]
     cancelled_at: Mapped[Optional[datetime]]
     refunded_amount: Mapped[Decimal] = mapped_column(server_default=text("0"))
+    delivery_date: Mapped[Optional[date]]       # migration 0013
+    delivery_window: Mapped[Optional[str]]
+    prepared_at: Mapped[Optional[datetime]]
 
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", lazy="selectin", order_by="OrderItem.product_name")
@@ -640,3 +646,30 @@ class OtpCode(Base):
     code_hash: Mapped[str]
     attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     expires_at: Mapped[datetime]
+
+
+class Address(Base):
+    """Carnet d'adresses de livraison de l'acheteur (migration 0013)."""
+    __tablename__ = "addresses"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    user_id: Mapped[uuid.UUID] = mapped_column(_fk("users.id", "CASCADE"))
+    label: Mapped[str]
+    address: Mapped[str]
+    city: Mapped[str]
+    country: Mapped[str] = mapped_column(server_default=text("'Cameroun'"))
+    contact_phone: Mapped[Optional[str]]
+    is_default: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class TradeDocument(Base):
+    """Certificat ou fiche joint à un devis ou à une commande, stocké en privé (migration 0013)."""
+    __tablename__ = "trade_documents"
+    id: Mapped[uuid.UUID] = mapped_column(**UUID_PK)
+    quotation_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("quotations.id", "CASCADE"))
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("orders.id", "CASCADE"))
+    uploader_id: Mapped[Optional[uuid.UUID]] = mapped_column(_fk("users.id", "SET NULL"))
+    kind: Mapped[str] = mapped_column(server_default=text("'certificate'"))
+    ref: Mapped[str]
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)

@@ -121,6 +121,7 @@ def _actions(order: Order, viewer_id: str) -> list[str]:
         if order.status == "pending" and paid: a += ["accept", "cancel"]
         if order.status in ("confirmed", "processing", "quality_check"): a += ["ship", "stockout", "cancel"]
         if order.status in ("confirmed", "processing", "quality_check"): a += ["status"]
+        if order.status in ("processing", "quality_check") and not order.prepared_at: a += ["prepared"]
         if order.status in IN_DELIVERY:
             a += ["status"] if order.status == "shipped" else []
             if order.delivery_code_attempts < MAX_CODE_ATTEMPTS: a.append("deliver")
@@ -153,6 +154,29 @@ async def update_status(order_id: str, status: str, u: dict = Depends(get_curren
                       "in_transit": "Votre commande est en route."}.get(status, f"Statut : {status}"), order.id)
     await session.commit()
     return {"message": f"Statut → {status}", "transitions": VALID_TRANSITIONS.get(status, [])}
+
+
+@router.post("/{order_id}/prepared")
+async def mark_prepared(order_id: str, u: dict = Depends(get_current_user),
+                        session: AsyncSession = Depends(get_session)):
+    """Le fournisseur signale la commande prête à partir (F5.4) ; les certificats se joignent à part."""
+    order = await _get_order_as_party(session, order_id, u, for_update=True)
+    if str(order.supplier_id) != u["id"]:
+        raise HTTPException(403, "Fournisseur uniquement")
+    if order.status not in ("processing", "quality_check"):
+        raise HTTPException(400, "La commande doit être en préparation")
+    if order.prepared_at:
+        raise HTTPException(400, "Commande déjà signalée prête")
+    order.prepared_at = datetime.now(timezone.utc)
+    session.add(OrderTracking(order_id=order.id, status=order.status, description="Commande préparée, prête à l'expédition",
+                              actor_id=parse_uuid(u["id"])))
+    add_notification(session, order.buyer_id, "order", f"Commande {order.order_number}",
+                     "Votre commande est préparée et sera bientôt expédiée.", order.id)
+    await session.commit()
+    from services.notification_prefs import dispatch
+    await dispatch(session, order.buyer_id, "order", f"Commande {order.order_number} préparée — AfriSupply",
+                   f"AfriSupply : votre commande {order.order_number} est préparée et sera bientôt expédiée.")
+    return {"message": "Commande signalée prête", "prepared_at": order.prepared_at.isoformat()}
 
 
 @router.post("/{order_id}/accept")

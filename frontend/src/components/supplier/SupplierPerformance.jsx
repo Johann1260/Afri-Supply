@@ -9,6 +9,7 @@ const LABELS = {
   cancel_rate:       ['Annulées par vous', 'Cancelled by you', 'Tenez vos stocks à jour pour ne pas annuler faute de marchandise.'],
   dispute_rate:      ['Commandes en litige', 'Orders in dispute', 'Photos au départ, description fidèle et réponse rapide aux messages évitent la plupart des litiges.'],
   rfq_response_rate: ['Demandes de devis traitées', 'Quote requests handled', 'Répondez ou déclinez chaque invitation : un refus motivé compte aussi.'],
+  quote_win_rate:    ['Devis gagnés', 'Quotes won', 'Joignez vos certificats, tenez un délai réaliste et répondez aux questions des acheteurs.'],
 };
 const TONE = { good: 'bg-emerald-50 border-emerald-200 text-emerald-700', warn: 'bg-amber-50 border-amber-200 text-amber-700',
                bad: 'bg-red-50 border-red-200 text-red-700', none: 'bg-slate-50 border-slate-200 text-slate-500' };
@@ -54,6 +55,14 @@ export default function SupplierPerformance() {
           <p className="text-sm font-medium">{tr('Délai médian d’acceptation', 'Median time to accept')}</p>
           <p className="text-3xl font-bold mt-1">{fmt(d.median_accept_hours, ' h')}</p>
           <p className="text-xs mt-1 text-slate-500">{tr('Acheteurs fidèles', 'Repeat buyers')} : {fmt(d.repeat_buyer_rate)}</p>
+        </div>
+        <div className="border rounded-xl p-4 bg-white border-slate-200">
+          <p className="text-sm font-medium">{tr('Vues de vos produits', 'Product views')}</p>
+          <p className="text-3xl font-bold mt-1">{d.product_views ?? '—'}</p>
+          <p className="text-xs mt-1 text-slate-500">
+            {d.viewed_products ?? 0} {tr('produits consultés', 'products viewed')} · {tr('commandes / vues', 'orders / views')} : {fmt(d.views_to_orders)}
+          </p>
+          <p className="text-xs mt-1 text-slate-500">{tr('Devis envoyés', 'Quotes sent')} : {d.quotes_sent ?? 0} · {tr('gagnés', 'won')} : {d.quotes_won ?? 0}</p>
         </div>
       </div>
       <p className="text-xs text-slate-500">

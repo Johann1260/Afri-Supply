@@ -32,7 +32,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { paymentAPI, mobileMoneyAPI, deliveryAPI, checkoutAPI, ordersAPI } from '../lib/api';
+import { paymentAPI, mobileMoneyAPI, deliveryAPI, checkoutAPI, ordersAPI, addressesAPI } from '../lib/api';
 import { useTr, apiError } from '../lib/tr';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
@@ -70,7 +70,24 @@ const CheckoutPage = () => {
     shipping_country: user?.country || '',
     payment_method: '',
     notes: '',
+    delivery_date: '',
+    delivery_window: '',
   });
+  // Carnet d'adresses (B3.3) : l'adresse par défaut pré-remplit le formulaire
+  const [addresses, setAddresses] = useState([]);
+  const [saveAddress, setSaveAddress] = useState(false);
+  const applyAddress = (a) => a && setFormData((f) => ({ ...f, shipping_address: a.address,
+    shipping_city: a.city, shipping_country: CEMAC_COUNTRIES.includes(a.country) ? a.country : f.shipping_country }));
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    addressesAPI.list().then((r) => {
+      setAddresses(r.data || []);
+      const d = (r.data || []).find((a) => a.is_default);
+      if (d) setFormData((f) => (f.shipping_address ? f : { ...f, shipping_address: d.address, shipping_city: d.city }));
+    }).catch(() => {});
+  }, [isAuthenticated]);
+  const minDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const maxDate = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
 
   const sessionId = searchParams.get('session_id');
   // Paiement d'une commande issue d'un devis (?order=…) au lieu du panier
@@ -203,11 +220,19 @@ const CheckoutPage = () => {
       else setNpTx((x) => x && { ...x, timeout: true });
     }, 4000);
   };
-  const paymentBase = () => ({
-    shipping_address: formData.shipping_address, shipping_city: formData.shipping_city,
-    shipping_country: formData.shipping_country, notes: formData.notes,
-    ...(payOrderId ? { order_id: payOrderId } : {}),
-  });
+  const paymentBase = () => {
+    if (saveAddress && !addresses.some((a) => a.address === formData.shipping_address && a.city === formData.shipping_city)) {
+      addressesAPI.create({ label: formData.shipping_city || tr('Adresse', 'Address'), address: formData.shipping_address,
+        city: formData.shipping_city, country: formData.shipping_country || 'Cameroun' }).catch(() => {});
+    }
+    return {
+      shipping_address: formData.shipping_address, shipping_city: formData.shipping_city,
+      shipping_country: formData.shipping_country, notes: formData.notes,
+      ...(formData.delivery_date ? { delivery_date: formData.delivery_date } : {}),
+      ...(formData.delivery_window ? { delivery_window: formData.delivery_window } : {}),
+      ...(payOrderId ? { order_id: payOrderId } : {}),
+    };
+  };
   const handleNotchPay = async () => {
     setLoading(true);
     try {
@@ -385,6 +410,18 @@ const CheckoutPage = () => {
                 </div>
 
                 <div className="space-y-4">
+                  {addresses.length > 0 && (
+                    <div>
+                      <Label htmlFor="saved_address">{tr('Mes adresses', 'My addresses')}</Label>
+                      <select id="saved_address" data-testid="saved-address"
+                        className="mt-1 w-full h-10 rounded-md border border-slate-200 px-3 text-sm bg-white"
+                        value={addresses.find((a) => a.address === formData.shipping_address && a.city === formData.shipping_city)?.id || ''}
+                        onChange={(e) => applyAddress(addresses.find((a) => a.id === e.target.value))}>
+                        <option value="">{tr('Nouvelle adresse…', 'New address…')}</option>
+                        {addresses.map((a) => <option key={a.id} value={a.id}>{a.label} — {a.address}, {a.city}</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <Label htmlFor="shipping_address">{t('checkout.address.street')} *</Label>
                     <Input
@@ -429,6 +466,32 @@ const CheckoutPage = () => {
                           ))}
                         </SelectContent>
                       </Select>
+                    </div>
+                  </div>
+                  {!addresses.some((a) => a.address === formData.shipping_address && a.city === formData.shipping_city) && (
+                    <label className="flex items-center gap-2 text-sm text-slate-600">
+                      <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} />
+                      {tr('Enregistrer cette adresse dans mon carnet', 'Save this address to my address book')}
+                    </label>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div>
+                      <Label htmlFor="delivery_date">{tr('Livraison souhaitée le (facultatif)', 'Preferred delivery date (optional)')}</Label>
+                      <Input id="delivery_date" type="date" min={minDate} max={maxDate} data-testid="delivery-date"
+                        value={formData.delivery_date}
+                        onChange={(e) => setFormData({ ...formData, delivery_date: e.target.value })} />
+                    </div>
+                    <div>
+                      <Label htmlFor="delivery_window">{tr('Créneau', 'Time window')}</Label>
+                      <select id="delivery_window" data-testid="delivery-window"
+                        className="mt-1 w-full h-10 rounded-md border border-slate-200 px-3 text-sm bg-white"
+                        value={formData.delivery_window}
+                        onChange={(e) => setFormData({ ...formData, delivery_window: e.target.value })}>
+                        <option value="">{tr('Indifférent', 'Any time')}</option>
+                        <option value="morning">{tr('Matin (8 h – 12 h)', 'Morning (8am – 12pm)')}</option>
+                        <option value="afternoon">{tr('Après-midi (12 h – 17 h)', 'Afternoon (12pm – 5pm)')}</option>
+                        <option value="evening">{tr('Soir (17 h – 20 h)', 'Evening (5pm – 8pm)')}</option>
+                      </select>
                     </div>
                   </div>
                 </div>

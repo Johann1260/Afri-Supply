@@ -49,6 +49,9 @@ class OrderOut(BaseModel):
     cancelled_by: Optional[str]=None
     cancelled_at: Optional[str]=None
     refunded_amount: float = 0.0
+    delivery_date: Optional[str]=None          # créneau souhaité (migration 0013)
+    delivery_window: Optional[str]=None
+    prepared_at: Optional[str]=None
     is_late: bool = False
     actions: List[str] = []                    # actions possibles pour le lecteur
 

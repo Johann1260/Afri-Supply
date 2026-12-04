@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import TradeDocuments from '../orders/TradeDocuments';
 import { useNavigate } from 'react-router-dom';
 import { ChatCircleText, DownloadSimple, Trophy, Warning } from '@phosphor-icons/react';
 import { Layout } from '../layout';
@@ -189,6 +190,13 @@ const LotRFQView = ({ rfqId }) => {
             </div>
           </div>
         )}
+        {isSupplier && d.my_quotation_id && (
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <h2 className="font-semibold mb-1">{tr('Certificats de votre devis', 'Certificates for your quote')}</h2>
+            <p className="text-xs text-slate-500 mb-2">{tr("Visibles de l'acheteur seulement : certificats de conformité, fiches techniques…", 'Visible to the buyer only: compliance certificates, datasheets…')}</p>
+            <TradeDocuments target="quotation" id={d.my_quotation_id} canUpload compact />
+          </div>
+        )}
         {isSupplier && !d.can_quote && open && (
           <p className="text-sm text-slate-500 bg-slate-50 rounded-lg p-3">{tr('Vous avez déjà répondu à cette demande, ou elle est réservée aux fournisseurs invités.', 'You already answered, or this request is for invited suppliers only.')}</p>
         )}
@@ -260,6 +268,21 @@ const LotRFQView = ({ rfqId }) => {
                 )}
               </div>
             ))}
+            {(() => {
+              // Certificats joints par chaque fournisseur à son devis (F4.5) : un bloc par devis
+              const seen = new Map();
+              cmp.lots.forEach((lot) => lot.offers.forEach((o) => { if (!seen.has(o.quotation_id)) seen.set(o.quotation_id, o.supplier); }));
+              return seen.size > 0 && (
+                <div className="border-t pt-3 space-y-2">
+                  <p className="text-sm font-medium">{tr('Certificats des fournisseurs', 'Supplier certificates')}</p>
+                  {[...seen.entries()].map(([qid, name]) => (
+                    <div key={qid} className="text-xs"><span className="text-slate-500">{name}</span>
+                      <TradeDocuments target="quotation" id={qid} compact />
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
             {open && (
               <div className="flex items-center justify-between flex-wrap gap-2 border-t pt-3">
                 <p className="text-xs text-slate-500">{tr("Une commande à payer est créée par fournisseur retenu, frais de livraison du devis inclus. Le paiement reste protégé jusqu'à la réception.", 'One order to pay is created per selected supplier, quote delivery fee included. Payment stays protected until receipt.')}</p>

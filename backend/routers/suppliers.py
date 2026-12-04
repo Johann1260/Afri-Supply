@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta, timezone
 
 from db.models import (BypassAttempt, Category, DeliveryRate, Dispute, Order, Product, Quotation, RFQ,
-                       RFQInvitation, Review, Storefront, SupplierRating, User)
+                       ProductView, QuotationLine, RFQInvitation, Review, Storefront, SupplierRating, User)
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, get_current_user_optional, require_supplier, require_active_supplier
@@ -128,6 +128,7 @@ _PERF_TARGETS = {
     "cancel_rate":       {"good": 2,  "warn": 5,  "higher_is_better": False},
     "dispute_rate":      {"good": 1,  "warn": 3,  "higher_is_better": False},
     "rfq_response_rate": {"good": 70, "warn": 40, "higher_is_better": True},
+    "quote_win_rate":    {"good": 30, "warn": 15, "higher_is_better": True},
 }
 
 
@@ -165,12 +166,23 @@ async def get_my_performance(days: int = Query(90, ge=7, le=365), u: dict = Depe
                                  .where(RFQInvitation.supplier_id == sid, RFQInvitation.created_at >= since))).one()
     rating, reviews = (await session.execute(select(func.avg(Review.rating), func.count())
                                              .where(Review.supplier_id == sid, Review.created_at >= since))).one()
+    # Devis gagnés : devis accepté, ou au moins un lot attribué (appel d'offres par lots)
+    won = (Quotation.status == "accepted") | select(QuotationLine.id).where(
+        QuotationLine.quotation_id == Quotation.id, QuotationLine.awarded.is_(True)).exists()
+    quotes = (await session.execute(select(func.count(), func.count().filter(won),
+                                           func.count().filter(Quotation.status != "pending"))
+                                    .where(Quotation.supplier_id == sid, Quotation.created_at >= since))).one()
+    viewers, viewed_products = (await session.execute(
+        select(func.count(), func.count(func.distinct(ProductView.product_id)))
+        .select_from(ProductView).join(Product, Product.id == ProductView.product_id)
+        .where(Product.supplier_id == sid, ProductView.viewed_at >= since))).one()
     values = {
         "acceptance_rate": _pct(accepted, total),
         "on_time_rate": _pct(on_time, with_deadline),
         "cancel_rate": _pct(cancelled, total),
         "dispute_rate": _pct(disputes, total),
         "rfq_response_rate": _pct(inv[1], inv[0]),
+        "quote_win_rate": _pct(quotes[1], quotes[2]),
     }
     indicators = []
     for key, v in values.items():
@@ -184,7 +196,9 @@ async def get_my_performance(days: int = Query(90, ge=7, le=365), u: dict = Depe
             "repeat_buyer_rate": _pct(repeat, buyers),
             "median_accept_hours": round(float(accept_hours), 1) if accept_hours is not None else None,
             "rating": round(float(rating), 2) if rating is not None else None, "reviews": reviews,
-            "rfq_invitations": inv[0], "indicators": indicators}
+            "rfq_invitations": inv[0], "quotes_sent": quotes[0], "quotes_won": quotes[1],
+            "product_views": viewers, "viewed_products": viewed_products,
+            "views_to_orders": _pct(total, viewers), "indicators": indicators}
 
 
 # ── Contact unlock status ────────────────────────────────────────────────────

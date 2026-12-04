@@ -176,6 +176,7 @@ export const ordersAPI = {
   getAll:       ()     => api.get('/orders'),
   getById:      (id)   => api.get(`/orders/${id}`),
   updateStatus: (id, status) => api.put(`/orders/${id}/status`, null, { params: { status } }),
+  markPrepared: (id)   => api.post(`/orders/${id}/prepared`),
   // Facture PDF
   getInvoice:   (id)   => `${API_URL}/api/orders/${id}/invoice`,
   // Tracking livraison
@@ -305,6 +306,8 @@ export const actualitesAPI = {
 export const notificationsAPI = {
   getAll:         ()    => api.get('/notifications'),
   getUnreadCount: ()    => api.get('/notifications/unread-count'),
+  getPreferences: ()    => api.get('/notifications/preferences'),
+  setPreferences: (preferences) => api.put('/notifications/preferences', { preferences }),
   markAsRead:     (id)  => api.post(`/notifications/${id}/read`),
   markAllAsRead:  ()    => api.post('/notifications/read-all'),
 };
@@ -503,6 +506,23 @@ export const disputesAPI = {
 };
 
 export const commissionAPI = { grid: () => api.get('/commission/grid') };
+
+export const addressesAPI = {
+  list:   ()         => api.get('/addresses'),
+  create: (data)     => api.post('/addresses', data),
+  update: (id, data) => api.put(`/addresses/${id}`, data),
+  remove: (id)       => api.delete(`/addresses/${id}`),
+};
+
+const docForm = (file, kind) => { const f = new FormData(); f.append('file', file); f.append('kind', kind || 'certificate'); return f; };
+export const documentsAPI = {
+  forOrder:        (id)             => api.get(`/documents/order/${id}`),
+  forQuotation:    (id)             => api.get(`/documents/quotation/${id}`),
+  attachOrder:     (id, file, kind) => api.post(`/documents/order/${id}`, docForm(file, kind)),
+  attachQuotation: (id, file, kind) => api.post(`/documents/quotation/${id}`, docForm(file, kind)),
+  file:            (docId)          => api.get(`/documents/${docId}/file`, { responseType: 'blob' }),
+  remove:          (docId)          => api.delete(`/documents/${docId}`),
+};
 
 export const sourcingAPI = {
   create:        (data)          => api.post('/rfq/lots', data),

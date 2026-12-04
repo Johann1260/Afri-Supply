@@ -37,6 +37,15 @@ _ORDER_EXTRA = ("shipping_address", "shipping_city", "shipping_country", "notes"
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
+def _slot(data) -> dict:
+    """Créneau de livraison souhaité (B3.3) : demain au plus tôt, 60 jours au plus."""
+    d = getattr(data, "delivery_date", None)
+    if d is not None:
+        today = _now().date()
+        if not (today + timedelta(days=1) <= d <= today + timedelta(days=60)):
+            raise HTTPException(400, "Date de livraison : entre demain et 60 jours")
+    return {"delivery_date": d, "delivery_window": getattr(data, "delivery_window", None)}
+
 async def _build_cart_snapshot(session: AsyncSession, user_id: str) -> list[dict]:
     """Fige le panier au moment où le paiement est initié : produits, quantités et prix.
     Seuls les produits approuvés et disponibles sont retenus. C'est ce snapshot — et lui seul —
@@ -168,6 +177,7 @@ async def _create_orders_from_snapshot(session: AsyncSession, tx: PaymentTransac
             status="pending", payment_status="paid", payment_method=method,
             subtotal=subtotal, delivery_fee=fee, total=subtotal + fee,
             trade_assurance=True, ta_status="held", delivery_code=order_svc.new_delivery_code(),
+            delivery_date=tx.delivery_date, delivery_window=tx.delivery_window,
             **{k: getattr(tx, k) or "" for k in _ORDER_EXTRA})
         order.items = items
         await order_svc.apply_commission(session, order)  # figée à la commande, visible du fournisseur
@@ -200,6 +210,7 @@ async def _settle_existing_order(session: AsyncSession, tx: PaymentTransaction, 
                          "La commande n'était plus disponible : le montant vous sera remboursé.")
         return []
     order.payment_status, order.payment_method, order.payment_transaction_id = "paid", method, tx.id
+    if tx.delivery_date: order.delivery_date, order.delivery_window = tx.delivery_date, tx.delivery_window
     order.trade_assurance, order.ta_status = True, "held"
     order.delivery_code = order_svc.new_delivery_code()
     order.created_at = _now()  # le délai d'acceptation de 72 h part du paiement
@@ -215,17 +226,14 @@ async def _settle_existing_order(session: AsyncSession, tx: PaymentTransaction, 
 async def _email_suppliers(session: AsyncSession, orders: list[Order]) -> None:
     """Après validation uniquement (après le commit) : un email ne se rattrape pas."""
     if not orders: return
-    emails = dict((await session.execute(select(User.id, User.email).where(
-        User.id.in_([o.supplier_id for o in orders])))).all())
+    from services.notification_prefs import dispatch  # email/SMS selon les préférences (U.21)
     for o in orders:
-        try:
-            if emails.get(o.supplier_id):
-                await send_email(emails[o.supplier_id], f"Nouvelle commande {o.order_number} — AfriSupply",
-                    f"<p>Vous avez reçu une nouvelle commande <b>{o.order_number}</b> "
-                    f"d'un montant de <b>{o.total:,.0f} XAF</b>.</p>"
-                    f"<p>Connectez-vous à votre tableau de bord pour la traiter.</p>")
-        except Exception:
-            pass  # notifications non bloquantes
+        await dispatch(session, o.supplier_id, "order", f"Nouvelle commande {o.order_number} — AfriSupply",
+                       f"AfriSupply : nouvelle commande {o.order_number} de {o.total:,.0f} XAF. "
+                       "Acceptez-la depuis votre tableau de bord.",
+                       f"<p>Vous avez reçu une nouvelle commande <b>{o.order_number}</b> "
+                       f"d'un montant de <b>{o.total:,.0f} XAF</b>.</p>"
+                       f"<p>Connectez-vous à votre tableau de bord pour la traiter.</p>")
 
 @router.post("/checkout/session")
 @_limiter.limit("10/minute")
@@ -256,7 +264,7 @@ async def create_session(data: CheckoutRequest, request: Request, u: dict = Depe
         trade_assurance=True, cart_snapshot=cart_snapshot,  # prix verrouillés
         delivery_quote=_quote_map(q),  # livraison verrouillée
         shipping_address=data.shipping_address, shipping_city=data.shipping_city,
-        shipping_country=data.shipping_country, notes=data.notes))
+        shipping_country=data.shipping_country, notes=data.notes, **_slot(data)))
     await session.commit()
     return {"url": s.url, "session_id": s.id}
 
@@ -340,7 +348,7 @@ async def mobile_money(data: MobileMoneyRequest, request: Request, u: dict = Dep
         phone_number=data.phone_number, network=data.network, cart_snapshot=cart_snapshot,
         delivery_quote=_quote_map(q),
         shipping_address=data.shipping_address, shipping_city=data.shipping_city,
-        shipping_country=data.shipping_country, notes=data.notes)
+        shipping_country=data.shipping_country, notes=data.notes, **_slot(data))
     session.add(tx)
     try:
         await session.commit()
@@ -376,7 +384,8 @@ async def confirm_mobile_money(transaction_id: str, admin: dict = Depends(requir
         await _email_suppliers(session, orders)
         try:  # Notify buyer (best-effort, never block payment confirmation)
             buyer = await session.get(User, tx.user_id)
-            if buyer and buyer.email:
+            from services.notification_prefs import wants
+            if buyer and buyer.email and wants(buyer.notification_prefs, "email", "order"):
                 await send_email(buyer.email, "Paiement confirmé — AfriSupply",
                     tpl_momo_confirmed(buyer.full_name or "", float(tx.amount_xaf),
                                        tx.network or "Mobile Money", transaction_id))
@@ -439,7 +448,7 @@ async def notchpay_checkout(data: NotchPayRequest, request: Request, u: dict = D
         amount_xaf=q["total"], phone_number=data.phone_number, network=data.network,
         cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True,
         shipping_address=data.shipping_address, shipping_city=data.shipping_city,
-        shipping_country=data.shipping_country, notes=data.notes)
+        shipping_country=data.shipping_country, notes=data.notes, **_slot(data))
     session.add(tx)
     await session.flush()
     try:
@@ -531,7 +540,7 @@ async def bank_transfer_checkout(data: BankTransferRequest, request: Request, u:
         cart_snapshot=cart_snapshot, delivery_quote=_quote_map(q), trade_assurance=True, stock_reserved=bool(qty),
         expires_at=_now() + timedelta(hours=settings.bank_transfer_hold_hours),
         shipping_address=data.shipping_address, shipping_city=data.shipping_city,
-        shipping_country=data.shipping_country, notes=data.notes)
+        shipping_country=data.shipping_country, notes=data.notes, **_slot(data))
     session.add(tx)
     await session.commit()
     await session.refresh(tx)

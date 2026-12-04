@@ -13,6 +13,7 @@ import { formatPrice, formatDate, getStatusColor, getStatusLabel, getImageUrl } 
 import { toast } from 'sonner';
 import OrderActions from '../components/orders/OrderActions';
 import DisputeThread from '../components/orders/DisputeThread';
+import TradeDocuments from '../components/orders/TradeDocuments';
 import { useTr } from '../lib/tr';
 
 const ORDER_STEPS = ['pending','confirmed','processing','quality_check','shipped','in_transit','delivered','completed'];
@@ -327,7 +328,22 @@ const OrderDetailPage = () => {
               </div>
             )}
 
+            {(order.delivery_date || order.prepared_at) && (
+              <div className="bg-white border border-slate-200 rounded-xl p-4 text-sm text-slate-700 space-y-1">
+                {order.delivery_date && (
+                  <p>{tr('Livraison souhaitée', 'Requested delivery')} : <strong>{formatDate(order.delivery_date)}</strong>
+                    {order.delivery_window && ` · ${tr(...({ morning: ['matin', 'morning'], afternoon: ['après-midi', 'afternoon'], evening: ['soir', 'evening'] }[order.delivery_window] || ['', '']))}`}</p>
+                )}
+                {order.prepared_at && <p className="text-emerald-700">{tr('Préparée le', 'Prepared on')} {formatDate(order.prepared_at)}</p>}
+              </div>
+            )}
+
             <OrderActions order={order} isBuyer={isMyOrder} onChanged={reload} />
+
+            {order.payment_status === 'paid' && (
+              <TradeDocuments target="order" id={order.id}
+                canUpload={!isMyOrder && !['cancelled', 'refunded'].includes(order.status)} />
+            )}
 
             {(order.status === 'disputed' || order.ta_status === 'disputed' || order.reception_status === 'partial' || order.reception_status === 'non_conforming') && (
               <DisputeThread orderId={order.id} />

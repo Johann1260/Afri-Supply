@@ -236,6 +236,9 @@ async def rfq_details(rfq_id: str, request: Request, u: dict = Depends(get_curre
     if u.get("user_type") == "supplier":
         inv = await session.get(RFQInvitation, (rfq.id, parse_uuid(u["id"])))
         out["invitation"] = row_to_dict(inv) if inv else None
+        mine = (await session.execute(select(Quotation.id).where(Quotation.rfq_id == rfq.id,
+                Quotation.supplier_id == parse_uuid(u["id"])).limit(1))).scalar_one_or_none()
+        out["my_quotation_id"] = str(mine) if mine else None   # pour y joindre certificats (F4.5)
     if _is_buyer(rfq, u) or is_admin:
         out["invited_count"] = (await session.execute(select(func.count()).select_from(RFQInvitation)
                                 .where(RFQInvitation.rfq_id == rfq.id))).scalar()

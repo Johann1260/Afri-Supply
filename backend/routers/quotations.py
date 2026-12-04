@@ -122,8 +122,10 @@ async def submit_quotation(
 
     # Email acheteur (best-effort, après validation)
     rfq_label = rfq.rfq_number or rfq.title or rfq_id
-    buyer_email = (await session.execute(select(User.email).where(User.id == rfq.buyer_id))).scalar_one_or_none()
-    if buyer_email:
+    from services.notification_prefs import wants
+    buyer_email, buyer_prefs = (await session.execute(select(User.email, User.notification_prefs)
+                                                      .where(User.id == rfq.buyer_id))).one_or_none() or (None, None)
+    if buyer_email and wants(buyer_prefs, "email", "quotation"):
         try:
             await send_email(
                 buyer_email,

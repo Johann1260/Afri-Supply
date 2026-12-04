@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
 from typing import Optional
 
 class CheckoutRequest(BaseModel):
@@ -8,6 +9,8 @@ class CheckoutRequest(BaseModel):
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
     order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
+    delivery_date: Optional[date] = None      # créneau souhaité (B3.3)
+    delivery_window: Optional[str] = Field(None, pattern="^(morning|afternoon|evening)$")
     trade_assurance: bool = False
 
 class MobileMoneyRequest(BaseModel):
@@ -19,6 +22,8 @@ class MobileMoneyRequest(BaseModel):
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
     order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
+    delivery_date: Optional[date] = None      # créneau souhaité (B3.3)
+    delivery_window: Optional[str] = Field(None, pattern="^(morning|afternoon|evening)$")
 
 class NotchPayRequest(BaseModel):
     phone_number: str = Field(..., pattern=r"^\+?237[0-9]{9}$")
@@ -28,6 +33,8 @@ class NotchPayRequest(BaseModel):
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
     order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
+    delivery_date: Optional[date] = None      # créneau souhaité (B3.3)
+    delivery_window: Optional[str] = Field(None, pattern="^(morning|afternoon|evening)$")
 
 class BankTransferRequest(BaseModel):
     shipping_address: Optional[str] = None
@@ -35,6 +42,8 @@ class BankTransferRequest(BaseModel):
     shipping_country: Optional[str] = None
     notes: Optional[str] = None
     order_id: Optional[str] = None   # payer une commande issue d'un devis (sinon : le panier)
+    delivery_date: Optional[date] = None      # créneau souhaité (B3.3)
+    delivery_window: Optional[str] = Field(None, pattern="^(morning|afternoon|evening)$")
 
 class CartItemAdd(BaseModel):
     product_id: str
