@@ -1,24 +1,27 @@
 # AfriSupply — état actuel face au logigramme cible
 
-Comparaison du site en production (version du 4 décembre 2026, commit `727541f`) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
+Comparaison du code au commit `c1276c1` (4 décembre 2026, pas encore déployé) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
 
-**Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `38fe520`).
+**Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `727541f`).
 
 ## En bref
 
 | | Étapes | Cible complète | Lancement (avant → maintenant) |
 |---|---:|---:|---:|
 | I Entrer | 17 | 82 % | 88 % → **88 %** (=) |
-| II Acheter | 56 | 75 % | 83 % → **86 %** (+3) |
-| III Vendre | 45 | 79 % | 89 % → **89 %** (=) |
+| II Acheter | 56 | 77 % | 86 % → **88 %** (+2) |
+| III Vendre | 45 | 84 % | 89 % → **95 %** (+6) |
 | IV Administrer | 42 | 87 % | 89 % → **89 %** (=) |
-| Clics universels | 21 | 76 % | 76 % → **76 %** (=) |
-| **Total** | **181** | **80 %** | 85 % → **86 %** (+1) |
+| Clics universels | 21 | 81 % | 76 % → **81 %** (+5) |
+| **Total** | **181** | **82 %** | 86 % → **89 %** (+3) |
 
 ## Ce qui a changé depuis le dernier relevé
 
-- **B1.1 Ville de livraison → prix livré** — choix de la ville dans le catalogue (mémorisé, ville du compte par défaut) : prix livré par unité à la quantité minimale sur chaque carte, total livré pour la quantité choisie sur la fiche, filtre « livre ma ville » (fait)
-- **B1.4 Tri pertinence / prix livré / délai / note** — tri « prix livré » ajouté aux tris pertinence, prix, délai et note (fait)
+- **B3.3 Carnet d'adresses et créneau** — adresses enregistrées (dépôt, chantier…), choisies au paiement ; date et créneau (matin, après-midi, soir) repris sur la commande (fait)
+- **F4.5 Joindre les certificats** — certificats et fiches techniques joints au devis, visibles de l'acheteur seulement (fait)
+- **F5.4 « Préparée » + certificats** — bouton « commande préparée » (acheteur prévenu) et certificats joints à la commande (fait)
+- **F6.4 Onglet Performance (vues, taux de gain)** — vues des produits, ratio commandes / vues et taux de devis gagnés ajoutés (fait)
+- **U.21 Choix des canaux de notification** — choix email / SMS par catégorie dans le profil ; les envois existants le respectent (fait)
 
 ## Par flux
 
@@ -27,9 +30,9 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 | C1 Découvrir et s'orienter | 7 | 79 % | 79 % | = | ████████░░ |
 | C2 Créer un compte | 5 | 70 % | 88 % | = | █████████░ |
 | C3 Se connecter | 5 | 100 % | 100 % | = | ██████████ |
-| B1 Rechercher et explorer | 9 | 94 % | 94 % | +16 | █████████░ |
+| B1 Rechercher et explorer | 9 | 94 % | 94 % | = | █████████░ |
 | B2 Fiche produit | 7 | 79 % | 79 % | = | ████████░░ |
-| B3 Panier et paiement protégé | 7 | 50 % | 70 % | = | ███████░░░ |
+| B3 Panier et paiement protégé | 7 | 64 % | 90 % | +20 | █████████░ |
 | B4 Suivre, réceptionner, évaluer | 7 | 100 % | 100 % | = | ██████████ |
 | B5 Décrire un besoin | 7 | 64 % | 75 % | = | ████████░░ |
 | B6 Comparer et attribuer | 8 | 100 % | 100 % | = | ██████████ |
@@ -38,25 +41,25 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 | F1 Onboarding fournisseur | 7 | 93 % | 93 % | = | █████████░ |
 | F2 Publier ses produits | 10 | 80 % | 89 % | = | █████████░ |
 | F3 Promotions et visibilité | 7 | 36 % | 83 % | = | ████████░░ |
-| F4 Répondre aux devis | 6 | 83 % | 83 % | = | ████████░░ |
-| F5 Exécuter une commande | 7 | 86 % | 86 % | = | █████████░ |
-| F6 Finances et boutique | 8 | 94 % | 94 % | = | █████████░ |
+| F4 Répondre aux devis | 6 | 100 % | 100 % | +17 | ██████████ |
+| F5 Exécuter une commande | 7 | 100 % | 100 % | +14 | ██████████ |
+| F6 Finances et boutique | 8 | 100 % | 100 % | +6 | ██████████ |
 | A1 Vérifier les fournisseurs | 7 | 93 % | 93 % | = | █████████░ |
 | A2 Modérer le catalogue | 6 | 75 % | 90 % | = | █████████░ |
 | A3 Traiter un sourcing | 10 | 85 % | 85 % | = | ████████░░ |
 | A4 Paiements et séquestre | 7 | 86 % | 86 % | = | █████████░ |
 | A5 Arbitrer un litige | 4 | 100 % | 100 % | = | ██████████ |
 | A6 Piloter et paramétrer | 8 | 88 % | 88 % | = | █████████░ |
-| U Clics universels | 21 | 76 % | 76 % | = | ████████░░ |
+| U Clics universels | 21 | 81 % | 81 % | +5 | ████████░░ |
 
 ## Flux les plus en retard (lancement)
 
 - **B7 Compte entreprise** — 50 %. Manque : étapes partielles seulement.
-- **B3 Panier et paiement protégé** — 70 %. Manque : Carnet d'adresses et créneau.
 - **B5 Décrire un besoin** — 75 %. Manque : étapes partielles seulement.
-- **U Clics universels** — 76 %. Manque : Choix des canaux de notification.
 - **C1 Découvrir et s'orienter** — 79 %. Manque : étapes partielles seulement.
 - **B2 Fiche produit** — 79 %. Manque : étapes partielles seulement.
+- **U Clics universels** — 81 %. Manque : étapes partielles seulement.
+- **F3 Promotions et visibilité** — 83 %. Manque : étapes partielles seulement.
 
 ## Détail des étapes
 
@@ -90,10 +93,10 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 
 ### B1 Rechercher et explorer
 
-- ✅ B1.1 Ville de livraison → prix livré 🆕
+- ✅ B1.1 Ville de livraison → prix livré
 - ✅ B1.2 Filtre famille
 - 🟡 B1.3 Filtres techniques (norme, dimension)
-- ✅ B1.4 Tri pertinence / prix livré / délai / note 🆕
+- ✅ B1.4 Tri pertinence / prix livré / délai / note
 - ✅ B1.5 Liste de résultats
 - ✅ B1.6 Cocher « Comparer »
 - ✅ B1.7 Comparateur flottant
@@ -114,7 +117,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 
 - 🟡 B3.1 Panier par fournisseur, HT, TVA, livraison
 - ✅ B3.2 « Commander » (contrôle livraison)
-- ❌ B3.3 Carnet d'adresses et créneau
+- ✅ B3.3 Carnet d'adresses et créneau 🆕
 - ✅ B3.4 Mobile Money (Notch Pay)
 - ✅ B3.5 Virement au-delà de 500 000 FCFA
 - ⏸ B3.6 Validation interne d'achat
@@ -207,7 +210,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 - ✅ F4.2 Poser une question
 - ✅ F4.3 Répondre par lot
 - ✅ F4.4 Déclarer la conformité
-- ❌ F4.5 Joindre les certificats
+- ✅ F4.5 Joindre les certificats 🆕
 - ✅ F4.6 Envoyer / décliner avec motif
 
 ### F5 Exécuter une commande
@@ -215,7 +218,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 - ✅ F5.1 Ouvrir la commande
 - ✅ F5.2 Accepter (délai engagé)
 - ✅ F5.3 Rupture partielle + remboursement auto
-- ❌ F5.4 « Préparée » + certificats
+- ✅ F5.4 « Préparée » + certificats 🆕
 - ✅ F5.5 Expédier (transporteur, suivi)
 - ✅ F5.6 Livré avec code de réception
 - ✅ F5.7 Alerte de retard
@@ -225,7 +228,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 - ✅ F6.1 Onglet Finances (séquestré, à verser, versé)
 - ✅ F6.2 Relevé mensuel PDF
 - ✅ F6.3 Coordonnées de versement
-- 🟡 F6.4 Onglet Performance (vues, taux de gain)
+- ✅ F6.4 Onglet Performance (vues, taux de gain) 🆕
 - ✅ F6.5 Répondre aux avis
 - ✅ F6.6 Personnaliser la boutique
 - ✅ F6.7 Publier la boutique
@@ -313,4 +316,4 @@ Comparaison du site en production (version du 4 décembre 2026, commit `727541f`
 - ✅ U.18 Partager le lien
 - 🟡 U.19 Signaler (produit, message, avis)
 - ✅ U.20 CGU / confidentialité / tarifs
-- ❌ U.21 Choix des canaux de notification
+- ✅ U.21 Choix des canaux de notification 🆕
