@@ -1,30 +1,24 @@
 # AfriSupply — état actuel face au logigramme cible
 
-Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
+Comparaison du code au commit `727541f` (4 décembre 2026 ; le prix livré de ce commit n'est pas encore déployé, le reste est en production) avec *AfriSupply — Logigramme du parcours utilisateur cible* (23 flux, 181 étapes dont 21 clics universels).
 
-**Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `b5974cd`).
+**Méthode.** Chaque étape reçoit 1 si elle est en place, 0,5 si elle l'est en partie, 0 si elle manque. Les étapes écartées du lancement (abonnements, mise en avant payante, comptes multi-utilisateurs, listes d'achat, référentiel produit) sont « reportées » : elles comptent dans le taux **cible complète**, pas dans le taux **lancement**. La colonne *avant* reprend le relevé précédent (commit `38fe520`).
 
 ## En bref
 
 | | Étapes | Cible complète | Lancement (avant → maintenant) |
 |---|---:|---:|---:|
 | I Entrer | 17 | 82 % | 88 % → **88 %** (=) |
-| II Acheter | 56 | 72 % | 83 % → **83 %** (=) |
+| II Acheter | 56 | 75 % | 83 % → **86 %** (+3) |
 | III Vendre | 45 | 79 % | 89 % → **89 %** (=) |
-| IV Administrer | 42 | 87 % | 71 % → **89 %** (+18) |
+| IV Administrer | 42 | 87 % | 89 % → **89 %** (=) |
 | Clics universels | 21 | 76 % | 76 % → **76 %** (=) |
-| **Total** | **181** | **79 %** | 81 % → **85 %** (+4) |
+| **Total** | **181** | **80 %** | 85 % → **86 %** (+1) |
 
 ## Ce qui a changé depuis le dernier relevé
 
-- **A4.1 Écarts de rapprochement** — 8 contrôles automatiques : paiement ↔ commandes et remboursements, séquestre, reversement, retards (fait)
-- **A4.2 Résoudre un écart** — explication obligatoire, conservée et journalisée (fait)
-- **A6.2 Détail par famille / ville / période** — onglet Indicateurs : par famille, ville ou mois, période libre (fait)
-- **A6.4 Publier la grille (préavis 30 j)** — hausse annoncée aux fournisseurs, appliquée après 30 jours ; baisses immédiates ; grille publique (fait)
-- **A3.2 Planifier un appel** — date d'appel planifiée, acheteur prévenu (fait)
-- **A3.9 Rédiger la recommandation** — recommandation rédigée par le chargé de sourcing (fait)
-- **A3.10 Publier à l'acheteur** — publiée à l'acheteur seulement, jamais aux fournisseurs (fait)
-- **A5.2 Médiation à trois** — fil commun acheteur / fournisseur / AfriSupply (fait)
+- **B1.1 Ville de livraison → prix livré** — choix de la ville dans le catalogue (mémorisé, ville du compte par défaut) : prix livré par unité à la quantité minimale sur chaque carte, total livré pour la quantité choisie sur la fiche, filtre « livre ma ville » (fait)
+- **B1.4 Tri pertinence / prix livré / délai / note** — tri « prix livré » ajouté aux tris pertinence, prix, délai et note (fait)
 
 ## Par flux
 
@@ -33,7 +27,7 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 | C1 Découvrir et s'orienter | 7 | 79 % | 79 % | = | ████████░░ |
 | C2 Créer un compte | 5 | 70 % | 88 % | = | █████████░ |
 | C3 Se connecter | 5 | 100 % | 100 % | = | ██████████ |
-| B1 Rechercher et explorer | 9 | 78 % | 78 % | = | ████████░░ |
+| B1 Rechercher et explorer | 9 | 94 % | 94 % | +16 | █████████░ |
 | B2 Fiche produit | 7 | 79 % | 79 % | = | ████████░░ |
 | B3 Panier et paiement protégé | 7 | 50 % | 70 % | = | ███████░░░ |
 | B4 Suivre, réceptionner, évaluer | 7 | 100 % | 100 % | = | ██████████ |
@@ -49,10 +43,10 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 | F6 Finances et boutique | 8 | 94 % | 94 % | = | █████████░ |
 | A1 Vérifier les fournisseurs | 7 | 93 % | 93 % | = | █████████░ |
 | A2 Modérer le catalogue | 6 | 75 % | 90 % | = | █████████░ |
-| A3 Traiter un sourcing | 10 | 85 % | 85 % | +25 | ████████░░ |
-| A4 Paiements et séquestre | 7 | 86 % | 86 % | +29 | █████████░ |
-| A5 Arbitrer un litige | 4 | 100 % | 100 % | +25 | ██████████ |
-| A6 Piloter et paramétrer | 8 | 88 % | 88 % | +26 | █████████░ |
+| A3 Traiter un sourcing | 10 | 85 % | 85 % | = | ████████░░ |
+| A4 Paiements et séquestre | 7 | 86 % | 86 % | = | █████████░ |
+| A5 Arbitrer un litige | 4 | 100 % | 100 % | = | ██████████ |
+| A6 Piloter et paramétrer | 8 | 88 % | 88 % | = | █████████░ |
 | U Clics universels | 21 | 76 % | 76 % | = | ████████░░ |
 
 ## Flux les plus en retard (lancement)
@@ -61,8 +55,8 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 - **B3 Panier et paiement protégé** — 70 %. Manque : Carnet d'adresses et créneau.
 - **B5 Décrire un besoin** — 75 %. Manque : étapes partielles seulement.
 - **U Clics universels** — 76 %. Manque : Choix des canaux de notification.
-- **B1 Rechercher et explorer** — 78 %. Manque : Ville de livraison → prix livré.
 - **C1 Découvrir et s'orienter** — 79 %. Manque : étapes partielles seulement.
+- **B2 Fiche produit** — 79 %. Manque : étapes partielles seulement.
 
 ## Détail des étapes
 
@@ -96,10 +90,10 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 
 ### B1 Rechercher et explorer
 
-- ❌ B1.1 Ville de livraison → prix livré
+- ✅ B1.1 Ville de livraison → prix livré 🆕
 - ✅ B1.2 Filtre famille
 - 🟡 B1.3 Filtres techniques (norme, dimension)
-- 🟡 B1.4 Tri pertinence / prix livré / délai / note
+- ✅ B1.4 Tri pertinence / prix livré / délai / note 🆕
 - ✅ B1.5 Liste de résultats
 - ✅ B1.6 Cocher « Comparer »
 - ✅ B1.7 Comparateur flottant
@@ -259,20 +253,20 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 ### A3 Traiter un sourcing
 
 - ✅ A3.1 Prendre en charge
-- ✅ A3.2 Planifier un appel 🆕
+- ✅ A3.2 Planifier un appel
 - 🟡 A3.3 Compléter la fiche besoin
 - 🟡 A3.4 Découper en lots
 - ✅ A3.5 Sélectionner 5–8 fournisseurs
 - ✅ A3.6 Consulter
 - ✅ A3.7 Relancer à J+2
 - 🟡 A3.8 Normaliser et annoter le comparatif
-- ✅ A3.9 Rédiger la recommandation 🆕
-- ✅ A3.10 Publier à l'acheteur 🆕
+- ✅ A3.9 Rédiger la recommandation
+- ✅ A3.10 Publier à l'acheteur
 
 ### A4 Paiements et séquestre
 
-- ✅ A4.1 Écarts de rapprochement 🆕
-- ✅ A4.2 Résoudre un écart 🆕
+- ✅ A4.1 Écarts de rapprochement
+- ✅ A4.2 Résoudre un écart
 - ✅ A4.3 Commandes payées / séquestre
 - ✅ A4.4 Préparer un lot de reversement
 - ✅ A4.5 1re signature
@@ -282,16 +276,16 @@ Comparaison du site en production (version du 4 décembre 2026, commit `38fe520`
 ### A5 Arbitrer un litige
 
 - ✅ A5.1 Ouvrir le litige
-- ✅ A5.2 Médiation à trois 🆕
+- ✅ A5.2 Médiation à trois
 - ✅ A5.3 Décision motivée
 - ✅ A5.4 Exécuter (remboursement / versement)
 
 ### A6 Piloter et paramétrer
 
 - 🟡 A6.1 Indicateurs (volume, revenu, liquidité RFQ)
-- ✅ A6.2 Détail par famille / ville / période 🆕
+- ✅ A6.2 Détail par famille / ville / période
 - ✅ A6.3 Commission par famille
-- ✅ A6.4 Publier la grille (préavis 30 j) 🆕
+- ✅ A6.4 Publier la grille (préavis 30 j)
 - 🟡 A6.5 Familles et attributs
 - ✅ A6.6 Alertes de contournement
 - ✅ A6.7 Suspendre un utilisateur
