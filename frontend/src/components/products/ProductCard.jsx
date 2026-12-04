@@ -134,9 +134,9 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
       <div className="relative aspect-square overflow-hidden bg-slate-100 flex-shrink-0">
         {product.images?.[0] ? (
           <img
-            src={getImageUrl(product.images[0])}
+            src={getImageUrl(product.images[0], 400)}
             alt={product.name}
-            loading="lazy"
+            loading="lazy" decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (

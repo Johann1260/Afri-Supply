@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatDate } from '../../lib/utils';
+import { exportCSV } from '../../lib/exportUtils';
 import { adminMgmtAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { StatusBadge } from './shared';
@@ -75,6 +76,9 @@ const UsersTab = ({ users, loading, onRefreshUsers }) => {
             ({filtered.length}{filtered.length !== users.length ? `/${users.length}` : ''})
           </span>
         </h2>
+        <button type="button" onClick={() => exportCSV(filtered, ['anonymous_id', 'user_type', 'account_status', 'company_name', 'city', 'created_at'], { anonymous_id: 'Identifiant', user_type: 'Type', account_status: 'Statut', company_name: 'Entreprise', city: 'Ville', created_at: 'Inscription' }, 'utilisateurs_admin')}
+          disabled={!filtered.length}
+          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">Exporter CSV</button>
         <div className="relative flex-1 sm:flex-none min-w-0">
           <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input value={search} onChange={(e) => handleSearch(e.target.value)}

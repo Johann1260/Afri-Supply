@@ -3,9 +3,21 @@ import { twMerge } from "tailwind-merge";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
-export const getImageUrl = (path) => {
+/** Adresse d'image. `width` demande une version réduite quand l'hébergeur le permet (Unsplash) :
+ * une vignette de 400 px pèse ~35 Ko au lieu de ~220 Ko (C1.1, chargement en 3G). */
+export const thumb = (url, width) => {
+  if (!width || !/^https:\/\/images\.unsplash\.com\//.test(url)) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set('w', String(width)); u.searchParams.set('q', '70');
+    u.searchParams.set('auto', 'format'); u.searchParams.set('fit', 'crop');
+    return u.toString();
+  } catch { return url; }
+};
+
+export const getImageUrl = (path, width) => {
   if (!path) return '';
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (path.startsWith('http://') || path.startsWith('https://')) return thumb(path, width);
   if (path.startsWith('/uploads/')) return `${BACKEND_URL}${path}`;
   return `${BACKEND_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 };

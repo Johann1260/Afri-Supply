@@ -171,7 +171,7 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
                     >
                       <div className="w-10 h-10 bg-slate-100 rounded-lg overflow-hidden flex-shrink-0">
                         {p.images?.[0] ? (
-                          <img src={getImageUrl(p.images[0])} alt="" className="w-full h-full object-cover" />
+                          <img src={getImageUrl(p.images[0], 400)} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <Package className="w-5 h-5 text-slate-400 m-auto" />
                         )}

@@ -141,7 +141,7 @@ export default function DashboardBuyer() {
                   className="flex items-center gap-2 bg-white border border-amber-200 rounded-lg px-3 py-2 text-sm hover:border-amber-400 transition-colors"
                 >
                   {item.product_image && (
-                    <img src={getImageUrl(item.product_image)} alt="" className="w-8 h-8 rounded object-cover" />
+                    <img src={getImageUrl(item.product_image, 200)} alt="" className="w-8 h-8 rounded object-cover" />
                   )}
                   <span className="font-medium line-clamp-1 max-w-[160px]">{item.product_name}</span>
                   <span className="text-amber-600 text-xs flex-shrink-0">{t('review.rateBtn')}</span>
@@ -275,7 +275,7 @@ export default function DashboardBuyer() {
                         className="border border-slate-200 rounded-xl p-4 hover:border-accent transition-colors">
                         <div className="aspect-video bg-slate-100 rounded-lg mb-3 overflow-hidden">
                           {product.images?.[0] && (
-                            <img src={getImageUrl(product.images[0])} alt={product.name} className="w-full h-full object-cover" />
+                            <img src={getImageUrl(product.images[0], 400)} alt={product.name} className="w-full h-full object-cover" />
                           )}
                         </div>
                         <h4 className="font-medium line-clamp-2">{product.name}</h4>

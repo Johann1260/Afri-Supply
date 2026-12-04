@@ -108,7 +108,7 @@ const CartPage = () => {
                 >
                   <div className="w-24 h-24 flex-shrink-0 bg-slate-100 rounded-lg overflow-hidden">
                     {item.product_image ? (
-                      <img src={getImageUrl(item.product_image)} alt={item.product_name} className="w-full h-full object-cover" />
+                      <img src={getImageUrl(item.product_image, 200)} alt={item.product_name} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
                         <ShoppingCart className="w-8 h-8 text-slate-300" />

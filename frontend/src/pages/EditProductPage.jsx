@@ -293,9 +293,14 @@ export default function EditProductPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full py-6 text-lg" disabled={saving}>
-                {saving ? t('common.loading') : t('product.form.save')}
-              </Button>
+              <div className="flex gap-3">
+                <Button type="button" variant="outline" className="py-6 px-6" disabled={saving} onClick={() => navigate(-1)}>
+                  Annuler
+                </Button>
+                <Button type="submit" className="flex-1 py-6 text-lg" disabled={saving}>
+                  {saving ? t('common.loading') : t('product.form.save')}
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>

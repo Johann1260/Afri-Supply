@@ -125,7 +125,7 @@ const StorefrontPage = () => {
               className="bg-white border border-slate-200 rounded-xl overflow-hidden hover:shadow-md transition-shadow group">
               <div className="aspect-square bg-slate-100 overflow-hidden">
                 {p.images?.[0] ? (
-                  <img src={getImageUrl(p.images[0])} alt={p.name} loading="lazy"
+                  <img src={getImageUrl(p.images[0], 400)} alt={p.name} loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-300"><Package className="w-12 h-12" /></div>

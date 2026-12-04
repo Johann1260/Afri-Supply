@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatPrice, formatDate, getStatusColor, getStatusLabel } from '../../lib/utils';
+import { exportCSV } from '../../lib/exportUtils';
 
 const ORDERS_PER_PAGE = 15;
 
@@ -25,6 +26,9 @@ const OrdersTab = ({ orders, loading }) => {
             ({filtered.length}{filtered.length !== orders.length ? `/${orders.length}` : ''})
           </span>
         </h2>
+        <button type="button" onClick={() => exportCSV(filtered, ['order_number', 'created_at', 'status', 'payment_status', 'total', 'buyer_name', 'supplier_name'], { order_number: 'N° commande', created_at: 'Date', status: 'Statut', payment_status: 'Paiement', total: 'Montant TTC', buyer_name: 'Acheteur', supplier_name: 'Fournisseur' }, 'commandes_admin')}
+          disabled={!filtered.length}
+          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">Exporter CSV</button>
         <select value={statusFilter} onChange={(e) => handleFilter(e.target.value)}
           className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-primary">
           <option value="all">Tous les statuts</option>

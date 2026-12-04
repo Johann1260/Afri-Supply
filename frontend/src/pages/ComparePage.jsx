@@ -65,7 +65,7 @@ const ComparePage = () => {
                   <th key={p.id} className="p-4 text-left align-top">
                     <div className="relative">
                       <button type="button" aria-label={tr('Retirer', 'Remove')} onClick={() => toggleCompare(p.id)} className="absolute -top-1 -right-1 text-slate-400 hover:text-red-600"><X className="w-4 h-4" /></button>
-                      {p.images?.[0] && <img src={getImageUrl(p.images[0])} alt="" className="w-20 h-20 object-cover rounded-lg mb-2" />}
+                      {p.images?.[0] && <img src={getImageUrl(p.images[0], 400)} alt="" className="w-20 h-20 object-cover rounded-lg mb-2" />}
                       <Link to={`/products/${p.id}`} className="font-semibold hover:text-accent line-clamp-2">{tf(p, 'name')}</Link>
                     </div>
                   </th>

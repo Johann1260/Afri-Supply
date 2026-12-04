@@ -190,7 +190,7 @@ const ProductDetailPage = () => {
           <div className="space-y-4">
             <div className="aspect-square bg-slate-100 rounded-lg overflow-hidden">
               {product.images?.[selectedImage] ? (
-                <img src={getImageUrl(product.images[selectedImage])} alt={tf(product, 'name')} className="w-full h-full object-cover" />
+                <img src={getImageUrl(product.images[selectedImage], 900)} alt={tf(product, 'name')} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-slate-400">
                   <Package className="w-24 h-24" />
@@ -203,7 +203,7 @@ const ProductDetailPage = () => {
                   <button key={i} onClick={() => setSelectedImage(i)}
                     className={`w-20 h-20 rounded-lg overflow-hidden border-2 transition-colors ${selectedImage === i ? 'border-accent' : 'border-slate-200'}`}
                   >
-                    <img src={getImageUrl(img)} alt="" className="w-full h-full object-cover" />
+                    <img src={getImageUrl(img, 200)} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>

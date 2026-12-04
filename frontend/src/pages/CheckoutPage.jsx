@@ -566,7 +566,7 @@ const CheckoutPage = () => {
                   <div key={item.product_id} className="flex gap-3">
                     <div className="w-12 h-12 bg-slate-100 rounded overflow-hidden flex-shrink-0">
                       {item.product_image && (
-                        <img src={getImageUrl(item.product_image)} alt="" className="w-full h-full object-cover" />
+                        <img src={getImageUrl(item.product_image, 200)} alt="" className="w-full h-full object-cover" />
                       )}
                     </div>
                     <div className="flex-1 min-w-0">

@@ -184,7 +184,7 @@ const ProductsPage = () => {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
           <div>
             <h1 className="section-heading">{currentCategoryName || t('products.title')}</h1>
-            <p className="text-slate-500 mt-1">{totalCount} {t('products.count')}</p>
+            <p className="text-slate-500 mt-1">{loading ? "…" : totalCount} {t('products.count')}</p>
           </div>
           <div className="flex items-center gap-3">
             <Select value={`${sortBy}-${sortOrder}`} onValueChange={(val) => {

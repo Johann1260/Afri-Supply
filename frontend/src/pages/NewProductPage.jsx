@@ -263,9 +263,15 @@ export default function NewProductPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full py-6 text-lg" disabled={loading}>
-                {loading ? t('common.loading') : t('product.form.publish')}
-              </Button>
+              <div className="flex gap-3">
+                <Button type="button" variant="outline" className="py-6 px-6" disabled={loading}
+                  onClick={() => { if (window.confirm('Abandonner cette fiche ? Le brouillon sera effacé.')) { localStorage.removeItem(DRAFT_KEY); navigate('/dashboard'); } }}>
+                  Annuler
+                </Button>
+                <Button type="submit" className="flex-1 py-6 text-lg" disabled={loading}>
+                  {loading ? t('common.loading') : t('product.form.publish')}
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>

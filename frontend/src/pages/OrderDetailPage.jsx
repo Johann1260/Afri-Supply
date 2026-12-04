@@ -202,7 +202,7 @@ const OrderDetailPage = () => {
                   <div key={i} className="flex gap-4 p-5">
                     <div className="w-16 h-16 bg-slate-100 rounded-lg flex-shrink-0 overflow-hidden">
                       {item.product_image
-                        ? <img src={getImageUrl(item.product_image)} alt={item.product_name} className="w-full h-full object-cover" />
+                        ? <img src={getImageUrl(item.product_image, 200)} alt={item.product_name} className="w-full h-full object-cover" />
                         : <div className="w-full h-full flex items-center justify-center"><Package className="w-7 h-7 text-slate-300" /></div>}
                     </div>
                     <div className="flex-1 min-w-0">

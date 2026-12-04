@@ -132,7 +132,10 @@ const LotRFQCreate = ({ open, onClose }) => {
           </div>
           <p className="text-xs text-slate-500">{tr("Plans et cahiers des charges : ajoutez-les depuis la page de la demande une fois publiée (relus par l'équipe avant diffusion).", 'Drawings and specs: attach them from the request page once published (reviewed by the team first).')}</p>
           <p className="text-xs text-slate-400">{tr("N'indiquez pas de téléphone ni d'email : les échanges passent par AfriSupply.", 'Do not include phone or email: exchanges go through AfriSupply.')}</p>
-          <Button className="w-full bg-accent hover:bg-accent-hover" disabled={busy || !valid} onClick={submit}>{tr('Publier la demande', 'Publish request')}</Button>
+          <div className="flex gap-2">
+            <Button variant="outline" disabled={busy} onClick={onClose}>{tr('Annuler', 'Cancel')}</Button>
+            <Button className="flex-1 bg-accent hover:bg-accent-hover" disabled={busy || !valid} onClick={submit}>{tr('Publier la demande', 'Publish request')}</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

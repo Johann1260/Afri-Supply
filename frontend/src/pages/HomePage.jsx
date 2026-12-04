@@ -17,6 +17,7 @@ import {
 // import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { categoriesAPI, productsAPI, statsAPI } from '../lib/api';
+import { thumb } from '../lib/utils';
 import { categoryIcon } from '../lib/categoryIcons';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
@@ -206,7 +207,7 @@ const HomePage = () => {
                   data-testid={`category-card-${category.id}`}
                 >
                   <img
-                    src={category.image_url || '/hero-bg.webp'}
+                    src={thumb(category.image_url, 600) || "/hero-bg.webp"} loading="lazy" decoding="async"
                     alt={category.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />

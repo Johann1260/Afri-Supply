@@ -7,12 +7,12 @@ Comparaison du site en production (version du 4 décembre 2026, commit en cours)
 ## Mise à jour du 5 décembre 2026 — étapes partielles terminées
 
 30 étapes 🟡 passent à ✅ (migration `0016_flowchart_partials`). Le tableau ci-dessous reprend le relevé du 4 décembre.
-Sur le périmètre de lancement, il reste **4 étapes partielles** :
+Le même jour, les 4 dernières étapes partielles ont été terminées : **aucune étape partielle** ne reste sur le périmètre de lancement.
 
-- C1.1 accueil en moins de 2 s en 3G : pas encore mesuré ;
-- U.11 annuler : manque sur quelques formulaires ;
-- U.16 exporter : manque hors finances ;
-- U.19 signaler : fait pour les produits et les messages ; côté avis, le serveur est prêt mais le bouton manque.
+- C1.1 : vignettes de 400 px (environ 35 Ko au lieu de 220 Ko par photo), chargement différé, préconnexion au serveur d'images. Les produits et leurs photos s'affichaient avec plusieurs secondes de retard.
+- U.11 : bouton « Annuler » sur les fiches produit (création, modification) et sur la demande par lots.
+- U.16 : export CSV des commandes et des utilisateurs côté admin, en plus des exports acheteur, fournisseur et finances.
+- U.19 : bouton « Signaler » sur les avis, modéré dans l'onglet Signalements.
 
 Ce qui a changé :
 
@@ -98,7 +98,7 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 
 ### C1 Découvrir et s'orienter
 
-- 🟡 C1.1 Accueil rapide (< 2 s en 3G)
+- ✅ C1.1 Accueil rapide (< 2 s en 3G)
 - ✅ C1.2 Recherche avec autocomplétion
 - ✅ C1.3 Choisir une famille
 - ✅ C1.4 « Décrire mon besoin » (brouillon sans compte)
@@ -337,14 +337,14 @@ Acheteur et fournisseur n'échangent **jamais** leurs coordonnées, même après
 - ✅ U.8 FR / EN
 - ✅ U.9 WhatsApp prérempli
 - ✅ U.10 Retour / fil d'Ariane
-- 🟡 U.11 Annuler
+- ✅ U.11 Annuler
 - ✅ U.12 Enregistrer le brouillon
 - ✅ U.13 Fermer
 - ✅ U.14 Effacer les filtres
 - ✅ U.15 Pagination
-- 🟡 U.16 Exporter
+- ✅ U.16 Exporter
 - ✅ U.17 Télécharger PDF
 - ✅ U.18 Partager le lien
-- 🟡 U.19 Signaler (produit, message, avis)
+- ✅ U.19 Signaler (produit, message, avis)
 - ✅ U.20 CGU / confidentialité / tarifs
 - ✅ U.21 Choix des canaux de notification

@@ -3,7 +3,7 @@ import { Flag, Clock, FileText, Seal } from '@phosphor-icons/react';
 import { Button } from '../ui/button';
 import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
-import { reviewsV2API } from '../../lib/api';
+import { reviewsV2API, extrasAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
@@ -122,8 +122,21 @@ export const ReviewExtras = ({ review, onReplied }) => {
     catch (e) { toast.error(apiError(e, tr('Réponse impossible', 'Could not reply'))); }
     finally { setBusy(false); }
   };
+  // U.19 : signaler un avis (propos injurieux, faux avis, coordonnées…) à l'équipe
+  const canReport = user?.id && String(review.user_id) !== String(user.id);
+  const report = async () => {
+    const reason = window.prompt(tr('Pourquoi signalez-vous cet avis ? (faux avis, propos injurieux…)', 'Why are you reporting this review?'), tr('Faux avis', 'Fake review'));
+    if (!reason || reason.trim().length < 2) return;
+    try { await extrasAPI.report({ kind: 'review', target_id: review.id, reason: reason.trim().slice(0, 80) }); toast.success(tr("Merci, l'équipe AfriSupply va examiner cet avis.", 'Thanks, the team will review it.')); }
+    catch (e) { toast.error(apiError(e, tr('Signalement impossible', 'Could not report'))); }
+  };
   return (
     <>
+      {canReport && (
+        <button type="button" onClick={report} className="text-xs text-slate-400 hover:text-red-500 underline float-right" data-testid="report-review">
+          {tr('Signaler', 'Report')}
+        </button>
+      )}
       {crit.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 mb-2">
           {crit.map(([k, v]) => <span key={k}>{tr(...(CRIT[k] || [k, k]))} : <strong className="text-slate-700">{v}/5</strong></span>)}
