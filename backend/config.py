@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     # Redis
     redis_url: str = "redis://localhost:6379"
+    # Stockage commun des quotas de débit (ex. redis://…). Vide : mémoire de chaque instance.
+    rate_limit_storage_uri: str = ""
 
     # JWT
     jwt_secret: str

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from passlib.context import CryptContext
-from jose import jwt
+import jwt
 from config import get_settings
 
 settings = get_settings()

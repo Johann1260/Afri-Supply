@@ -3,10 +3,11 @@ from models.otp import OTPSend, OTPVerify
 from dependencies import get_current_user
 from services.otp_service import send_otp, verify_otp
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
 
 router = APIRouter(prefix="/otp", tags=["otp"])
-limiter = Limiter(key_func=get_remote_address)
+limiter = make_limiter()
 
 # Finalités autorisées sur l'endpoint générique. "change_email" et "reset_password" ont leurs
 # propres flux dédiés (auth.py) : les exposer ici permettait d'obtenir le code sur une cible arbitraire.

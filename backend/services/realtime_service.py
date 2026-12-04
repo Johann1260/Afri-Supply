@@ -19,7 +19,7 @@ import logging
 import time
 
 import httpx
-from jose import jwt
+import jwt
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 

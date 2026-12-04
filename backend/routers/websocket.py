@@ -1,5 +1,6 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from database import get_redis
 from db.session import get_sessionmaker
 from services import message_service as ms, realtime_service

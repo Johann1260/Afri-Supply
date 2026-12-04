@@ -24,11 +24,12 @@ from services.bypass_service import generate_anonymous_id, localize_anonymous_id
 from services.storage_service import StorageError, delete_public, upload_document, upload_image as _upload_image
 from config import get_settings
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
 
 router = APIRouter(prefix="/products", tags=["products"])
 settings = get_settings()
-limiter = Limiter(key_func=get_remote_address)
+limiter = make_limiter()
 
 def _get_lang(request) -> str:
     accept = getattr(request, "headers", {}).get("accept-language", "fr") if request else "fr"

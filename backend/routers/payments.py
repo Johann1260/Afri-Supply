@@ -23,12 +23,13 @@ from services import order_service as order_svc
 from services import notchpay_service as notchpay
 
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
 
 router = APIRouter(tags=["payments"])
 settings = get_settings()
 stripe.api_key = settings.stripe_api_key
-_limiter = Limiter(key_func=get_remote_address)
+_limiter = make_limiter()
 logger = logging.getLogger(__name__)
 
 MOMO_NETWORKS = {"MTN", "Orange", "Airtel"}
@@ -235,6 +236,13 @@ async def _email_suppliers(session: AsyncSession, orders: list[Order]) -> None:
                        f"d'un montant de <b>{o.total:,.0f} XAF</b>.</p>"
                        f"<p>Connectez-vous à votre tableau de bord pour la traiter.</p>")
 
+def _return_base(origin: str) -> str:
+    """Adresse de retour après Stripe : seulement une origine autorisée (pas de redirection ouverte)."""
+    origin = (origin or "").rstrip("/")
+    allowed = {o.rstrip("/") for o in settings.cors_origins} | {settings.frontend_url.rstrip("/")}
+    return origin if origin in allowed else settings.frontend_url.rstrip("/")
+
+
 @router.post("/checkout/session")
 @_limiter.limit("10/minute")
 async def create_session(data: CheckoutRequest, request: Request, u: dict = Depends(get_current_user),
@@ -252,8 +260,8 @@ async def create_session(data: CheckoutRequest, request: Request, u: dict = Depe
                 "product_data": {"name": "AfriSupply Order"},
                 "unit_amount": int(total_usd * 100)}, "quantity": 1}],
             mode="payment",
-            success_url=f"{data.origin_url}/checkout?session_id={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{data.origin_url}/cart",
+            success_url=f"{_return_base(data.origin_url)}/checkout?session_id={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{_return_base(data.origin_url)}/cart",
             metadata={"user_id": u["id"], "cart_total_xaf": str(total)}
         )
     except stripe.error.StripeError as e:

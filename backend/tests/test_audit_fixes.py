@@ -1,7 +1,7 @@
 """Régressions des correctifs d'audit, vérifiées par le comportement (et non plus en lisant
 les fichiers sources). Les cas qui ont besoin de la base sont dans test_auth.py
 (refresh), test_orders_cart_messages.py (stock, confirmation Mobile Money, limit ≤ 100)."""
-from jose import jwt
+import jwt
 
 from config import get_settings
 from services.auth_service import create_access_token, create_refresh_token

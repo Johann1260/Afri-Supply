@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +22,7 @@ from services import storage_service as storage
 from services.notification_service import add_notification
 
 router = APIRouter(prefix="/documents", tags=["documents"])
-limiter = Limiter(key_func=get_remote_address)
+limiter = make_limiter()
 
 KINDS = ("certificate", "datasheet", "invoice", "other")
 MAX_PER_TARGET = 8

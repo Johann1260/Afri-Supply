@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +21,7 @@ from services import message_service as ms, realtime_service, storage_service as
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
 
 router = APIRouter(prefix="/messages", tags=["messages"])
-limiter = Limiter(key_func=get_remote_address)
+limiter = make_limiter()
 
 def _get_lang(request) -> str:
     accept = getattr(request, "headers", {}).get("accept-language", "fr") if request else "fr"

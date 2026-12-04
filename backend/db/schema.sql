@@ -51,7 +51,8 @@ begin
 end $$;
 
 -- Mise à jour automatique de updated_at
-create or replace function public.set_updated_at() returns trigger language plpgsql as $$
+create or replace function public.set_updated_at() returns trigger language plpgsql
+  set search_path = public, pg_temp as $$
 begin
   new.updated_at := now();
   return new;
@@ -554,21 +555,6 @@ alter default privileges in schema public revoke all on tables    from anon, aut
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
 alter default privileges in schema public revoke all on functions from anon, authenticated;
 
--- Lecture seule de « mes lignes », uniquement là où le navigateur s'abonne (Realtime).
--- Aucune politique INSERT/UPDATE/DELETE : toute écriture passe par l'API.
-grant select on public.messages, public.notifications, public.orders, public.order_tracking
-  to authenticated;
-
-create policy messages_select_own on public.messages for select to authenticated
-  using (sender_id = auth.uid() or receiver_id = auth.uid());
-
-create policy notifications_select_own on public.notifications for select to authenticated
-  using (user_id = auth.uid());
-
-create policy orders_select_party on public.orders for select to authenticated
-  using (buyer_id = auth.uid() or supplier_id = auth.uid());
-
-create policy order_tracking_select_party on public.order_tracking for select to authenticated
-  using (exists (select 1 from public.orders o
-                 where o.id = order_tracking.order_id
-                   and (o.buyer_id = auth.uid() or o.supplier_id = auth.uid())));
+-- Aucun accès direct aux tables pour anon / authenticated : toute lecture et toute écriture
+-- passent par l'API. Le jeton Realtime ne sert qu'à Broadcast (politique sur realtime.messages).
+-- (Les lectures sur orders, messages, notifications et order_tracking ont été retirées : voir 0014.)

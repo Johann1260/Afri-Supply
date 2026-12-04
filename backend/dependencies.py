@@ -1,7 +1,8 @@
 import json
 from fastapi import Depends, HTTPException, Request, Cookie
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 from typing import Optional
 from database import get_redis
 from config import get_settings

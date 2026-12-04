@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from services.rate_limit import make_limiter
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -114,7 +115,7 @@ async def lifespan(app: FastAPI):
     await dispose_engine()
 
 
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
+limiter = make_limiter(default_limits=["200/minute"])
 app = FastAPI(title="AfriSupply API", version="2.0.0",
     docs_url="/docs" if not settings.is_prod else None,
     redoc_url="/redoc" if not settings.is_prod else None,

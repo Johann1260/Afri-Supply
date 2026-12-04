@@ -1,8 +1,8 @@
 # ====================== CORE ======================
-fastapi==0.115.0
+fastapi==0.165.1
 uvicorn[standard]==0.30.6
 gunicorn==22.0.0
-starlette==0.37.2
+starlette==1.10.0
 
 # ====================== DATABASE ======================
 # PostgreSQL (Supabase) — cible de la migration
@@ -10,16 +10,15 @@ sqlalchemy[asyncio]==2.1.9
 asyncpg==0.32.0
 alembic==1.20.1
 # MongoDB — plus utilisé par l'API ; gardé pour le script de migration des données (étape 5)
-motor==3.5.1
-pymongo==4.5.0
+motor==3.7.1
+pymongo==4.20.2
 redis[asyncio]==5.0.8
 
 # ====================== AUTH & SECURITY ======================
-python-jose[cryptography]==3.3.0
+PyJWT==2.15.1
 passlib[bcrypt]==1.7.4
-PyJWT==2.11.0
 bcrypt==4.1.3
-cryptography==46.0.5
+cryptography==51.0.1
 
 # ====================== VALIDATION ======================
 pydantic
@@ -38,24 +37,24 @@ aiosmtplib>=5.1.0
 reportlab==4.2.5
 
 # ====================== UTILITIES ======================
-python-multipart==0.0.12
-python-dotenv==1.2.1
+python-multipart==0.0.34
+python-dotenv==1.2.4
 slowapi==0.1.9
 httpx==0.27.2
-requests==2.32.5
-Pillow==12.1.1
+requests==2.34.2
+Pillow==13.0.0
 Jinja2==3.1.6
 
 # ====================== DEVELOPMENT ======================
-black==26.1.0
+black==26.10.1
 isort==8.0.0
 flake8==7.3.0
-pytest==9.0.2
+pytest==9.2.0
 pytest-asyncio==1.5.0
 mypy==1.19.1
 
 # ====================== OTHERS ======================
-aiohttp==3.13.3
+aiohttp==3.14.5
 websockets==16.0
 python-dateutil==2.9.0.post0
 pytz==2025.1

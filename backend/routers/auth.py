@@ -22,12 +22,14 @@ from models.common import EmailRequest, ResetPasswordRequest
 from config import get_settings
 from services.storage_service import StorageError, upload_document as _upload_document
 from slowapi import Limiter
+from services.rate_limit import make_limiter
 from slowapi.util import get_remote_address
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError as JWTError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
-limiter = Limiter(key_func=get_remote_address)
+limiter = make_limiter()
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str, is_prod: bool) -> None:
