@@ -7,7 +7,8 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
-import { productsAPI, categoriesAPI } from '../lib/api';
+import { productsAPI, categoriesAPI, deliveryAPI } from '../lib/api';
+import { useDeliveryCity } from '../lib/deliveryCity';
 import { formatPrice } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { toast } from 'sonner';
@@ -37,6 +38,12 @@ const ProductsPage = () => {
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('desc');
   const promoOnly = searchParams.get('promo') === '1';
+  const [city, setCity] = useDeliveryCity();
+  const [cities, setCities] = useState([]);
+  const [deliverableOnly, setDeliverableOnly] = useState(false);
+  useEffect(() => { deliveryAPI.cities().then((r) => setCities(r.data?.cities || [])).catch(() => {}); }, []);
+  // Le tri « prix livré » n'a de sens qu'avec une ville
+  useEffect(() => { if (!city && sortBy === 'delivered_price') { setSortBy('created_at'); setSortOrder('desc'); } }, [city, sortBy]);
   const togglePromo = () => { const sp = new URLSearchParams(searchParams); if (promoOnly) sp.delete('promo'); else sp.set('promo', '1'); setSearchParams(sp); };
 
   // Cursor mode actif quand sort par date (défaut) et pas de recherche texte
@@ -67,6 +74,8 @@ const ProductsPage = () => {
         max_price: committedPrice[1] < 10000000 ? committedPrice[1] : undefined,
         sort_by: sortBy, sort_order: sortOrder,
         promo_only: promoOnly || undefined,
+        city: city || undefined,
+        deliverable_only: (city && deliverableOnly) || undefined,
         limit: ITEMS_PER_PAGE,
       };
       const [pageRes, countRes] = await Promise.all([
@@ -74,6 +83,7 @@ const ProductsPage = () => {
         productsAPI.getCount({
           search: base.search, category_id: base.category_id,
           min_price: base.min_price, max_price: base.max_price,
+          promo_only: base.promo_only, city: base.city, deliverable_only: base.deliverable_only,
         }),
       ]);
       const fetched = pageRes.data || [];
@@ -86,7 +96,7 @@ const ProductsPage = () => {
       }
     } catch { setProducts([]); setTotalCount(0); setHasMore(false); }
     finally { setLoading(false); }
-  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, promoOnly]);
+  }, [debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, promoOnly, city, deliverableOnly]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -102,6 +112,8 @@ const ProductsPage = () => {
         max_price: committedPrice[1] < 10000000 ? committedPrice[1] : undefined,
         sort_by: sortBy, sort_order: sortOrder,
         promo_only: promoOnly || undefined,
+        city: city || undefined,
+        deliverable_only: (city && deliverableOnly) || undefined,
         limit: ITEMS_PER_PAGE,
         ...(useCursor && afterCursor
           ? { after_cursor: afterCursor }
@@ -116,7 +128,7 @@ const ProductsPage = () => {
       }
     } catch { toast.error(t('common.error')); }
     finally { setLoadingMore(false); }
-  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length, promoOnly]);
+  }, [loadingMore, hasMore, debouncedSearch, categoryId, committedPrice, sortBy, sortOrder, useCursor, afterCursor, products.length, promoOnly, city, deliverableOnly]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -169,6 +181,7 @@ const ProductsPage = () => {
                 <SelectItem value="price-desc">{t('products.sort.priceDesc')}</SelectItem>
                 <SelectItem value="rating-desc">Mieux notés</SelectItem>
                 <SelectItem value="lead_time_days-asc">Délai le plus court</SelectItem>
+                {city && <SelectItem value="delivered_price-asc">Prix livré à {city}</SelectItem>}
               </SelectContent>
             </Select>
             <Button variant="outline" className="lg:hidden" onClick={() => setShowFilters(!showFilters)}>
@@ -194,6 +207,22 @@ const ProductsPage = () => {
                     <MagnifyingGlass className="w-5 h-5" />
                   </button>
                 </form>
+              </div>
+              <div className="mb-6">
+                <label className="text-sm font-semibold text-slate-700 mb-2 block">Livrer à</label>
+                <Select value={city || 'none'} onValueChange={(v) => setCity(v === 'none' ? '' : v)}>
+                  <SelectTrigger data-testid="delivery-city"><SelectValue placeholder="Choisir une ville" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Toutes villes (prix départ)</SelectItem>
+                    {(cities.includes(city) || !city ? cities : [city, ...cities]).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {city && (
+                  <label className="flex items-center gap-2 text-sm text-slate-700 mt-2 cursor-pointer">
+                    <input type="checkbox" checked={deliverableOnly} onChange={(e) => setDeliverableOnly(e.target.checked)} />
+                    Seulement les fournisseurs qui livrent {city}
+                  </label>
+                )}
               </div>
               <div className="mb-6">
                 <label className="text-sm font-semibold text-slate-700 mb-2 block">{t('products.filter.category')}</label>

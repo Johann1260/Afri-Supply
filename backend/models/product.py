@@ -39,6 +39,13 @@ class ProductOut(BaseModel):
     promo_ends_at: Optional[str] = None
     on_promo: bool = False
     effective_price: Optional[float] = None
+    # Prix livré (B1.1), présent quand l'acheteur a choisi sa ville
+    delivery_city: Optional[str] = None
+    delivers_to_city: Optional[bool] = None
+    delivery_fee: Optional[float] = None
+    delivery_lead_days: Optional[int] = None
+    delivered_total_moq: Optional[float] = None
+    delivered_unit_price: Optional[float] = None
     is_approved: bool = False
     is_hidden: bool = False
     reject_reason: Optional[str] = None

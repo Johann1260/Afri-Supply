@@ -209,6 +209,13 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
               <p className="text-xs text-slate-500">
                 {t('products.minOrder')} {product.min_order_quantity} {product.unit}
               </p>
+              {product.delivery_city && (product.delivers_to_city ? (
+                <p className="text-xs text-emerald-700 mt-0.5" title={`${formatPrice(product.delivered_total_moq)} livrés pour ${product.min_order_quantity} ${product.unit}, frais ${formatPrice(product.delivery_fee)}`}>
+                  {formatPrice(product.delivered_unit_price)} livré à {product.delivery_city}{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} j` : ''}
+                </p>
+              ) : (
+                <p className="text-xs text-slate-400 mt-0.5">Ne livre pas {product.delivery_city}</p>
+              ))}
             </div>
 
             {canBuy && <Button

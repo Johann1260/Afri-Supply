@@ -22,6 +22,7 @@ import { formatPrice, formatDate, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 import { PriceBlock, ReportProduct, ReviewExtras, unitPriceFor } from '../components/products/ProductPricing';
 import ShareButton from '../components/common/ShareButton';
+import { useDeliveryCity } from '../lib/deliveryCity';
 
 const ProductDetailPage = () => {
   const { id } = useParams();
@@ -54,13 +55,14 @@ const ProductDetailPage = () => {
     delivery_deadline: '', specifications: '', notes: ''
   });
   const [contactMessage, setContactMessage] = useState('');
+  const [city] = useDeliveryCity();
 
   useEffect(() => {
     const fetchProduct = async () => {
       try {
         setLoading(true);
         const [productRes, reviewsRes] = await Promise.all([
-          productsAPI.getById(id),
+          productsAPI.getById(id, city ? { city } : undefined),
           reviewsAPI.getByProduct(id),
         ]);
         setProduct(productRes.data);
@@ -81,7 +83,7 @@ const ProductDetailPage = () => {
       }
     };
     fetchProduct();
-  }, [id, navigate]);
+  }, [id, navigate, city]);
 
   const handleAddToCart = async () => {
     if (!isAuthenticated) { toast.error(t('common.loginRequired')); navigate('/login'); return; }
@@ -316,6 +318,21 @@ const ProductDetailPage = () => {
 
             {/* Price */}
             <PriceBlock product={product} quantity={quantity} t={t} />
+            {product.delivery_city && (
+              <div className={`mt-3 rounded-lg border p-3 text-sm ${product.delivers_to_city ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                {product.delivers_to_city ? (<>
+                  <p className="font-semibold text-emerald-800">
+                    {formatPrice(unitPriceFor(product, quantity) * quantity + product.delivery_fee)} livrés à {product.delivery_city} pour {quantity} {product.unit}
+                  </p>
+                  <p className="text-xs text-emerald-700">
+                    Livraison {formatPrice(product.delivery_fee)} par commande{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} jour(s) après expédition` : ''}
+                    {' · '}soit {formatPrice(Math.round((unitPriceFor(product, quantity) * quantity + product.delivery_fee) / Math.max(1, quantity)))} / {product.unit}
+                  </p>
+                </>) : (
+                  <p className="text-slate-600">Ce fournisseur n'a pas de tarif de livraison pour {product.delivery_city}. Demandez un devis ou contactez-le.</p>
+                )}
+              </div>
+            )}
 
             {/* Stock */}
             <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium mb-6 ${

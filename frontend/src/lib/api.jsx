@@ -140,7 +140,7 @@ export const productsAPI = {
   getAll:              (params) => api.get('/products', { params }),
   getPopular:          (limit = 8) => api.get('/products/popular', { params: { limit } }),
   getRecommendations:  ()     => api.get('/products/recommendations'),
-  getById:             (id)   => api.get(`/products/${id}`),
+  getById:             (id, params) => api.get(`/products/${id}`, { params }),
   getCount:            (params) => api.get('/products/count', { params }),
   getProductSheet:     (id)   => `${API_URL}/api/products/${id}/sheet`,
   getSupplierProducts: ()     => api.get('/supplier/products'),

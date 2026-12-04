@@ -108,3 +108,34 @@ async def test_conversation_resolved_reopens_on_new_message(client, buyer, suppl
                       json={"receiver_id": supplier["id"], "content": "Et pour la facture ?"})
     rows = (await client.get("/api/messages/conversations", headers=supplier["headers"])).json()
     assert conv(rows)["resolved"] is False
+
+
+async def test_delivered_price_by_city(client, make_user, make_product, category):
+    from db.models import DeliveryRate
+    near, far = await make_user("supplier"), await make_user("supplier")
+    cheap_far = await make_product(far, category, name="Tube far", price=Decimal("8000"), min_order_quantity=10)
+    dear_near = await make_product(near, category, name="Tube near", price=Decimal("8200"), min_order_quantity=10)
+    async with get_sessionmaker()() as s:
+        s.add_all([DeliveryRate(supplier_id=uuid.UUID(near["id"]), city="Douala", fee=Decimal("2000"), lead_days=1),
+                   DeliveryRate(supplier_id=uuid.UUID(far["id"]), city="Garoua", fee=Decimal("90000"), lead_days=5)])
+        await s.commit()
+    # Douala : seul le fournisseur local livre ; prix livré = (8 200 × 10 + 2 000) / 10
+    r = await client.get("/api/products", params={"category_id": category["id"], "city": "douala",
+                                                  "deliverable_only": True, "sort_by": "delivered_price",
+                                                  "sort_order": "asc"})
+    assert r.status_code == 200, r.text
+    rows = r.json()
+    assert [p["id"] for p in rows] == [dear_near["id"]]
+    assert rows[0]["delivery_city"] == "Douala" and rows[0]["delivered_unit_price"] == 8400.0
+    assert rows[0]["delivered_total_moq"] == 84000.0
+    # Garoua sans filtre : les deux produits, le non-livrable signalé et trié en dernier
+    rows = (await client.get("/api/products", params={"category_id": category["id"], "city": "Garoua",
+                                                      "sort_by": "delivered_price", "sort_order": "asc"})).json()
+    assert rows[0]["id"] == cheap_far["id"] and rows[0]["delivered_unit_price"] == 17000.0
+    assert rows[-1]["delivers_to_city"] is False
+    count = (await client.get("/api/products/count", params={"category_id": category["id"], "city": "Garoua",
+                                                             "deliverable_only": True})).json()
+    assert count["count"] == 1
+    detail = (await client.get(f"/api/products/{dear_near['id']}", params={"city": "Douala"})).json()
+    assert detail["delivery_fee"] == 2000.0 and detail["delivery_lead_days"] == 1
+    assert (await client.get("/api/products", params={"sort_by": "delivered_price"})).status_code == 400

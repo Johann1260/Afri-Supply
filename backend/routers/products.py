@@ -7,16 +7,17 @@ from datetime import datetime, timezone
 from decimal import Decimal
 import uuid, json, re, html
 
-from sqlalchemy import false, func, or_, select
+from sqlalchemy import and_, case, false, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import Category, Favorite, Order, OrderItem, Product, ProductReport, ProductView, Review, User
+from db.models import Category, DeliveryRate, Favorite, Order, OrderItem, Product, ProductReport, ProductView, Review, User
 from db.serialize import parse_uuid, row_to_dict
 from db.session import get_session
 from dependencies import get_current_user, get_current_user_optional, require_active_supplier, require_onboarding_supplier
 from models.product import ProductOut as ProductResponse
 from services.pricing import clean_tiers, promo_active, unit_price
+from services.delivery_service import OTHER_CITIES, canonical_city, pick_rate, rates_for
 from services.cache_service import cache_get, cache_set, cache_del_pattern, CACHE_TTL
 from services.pdf_service import generate_product_pdf
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
@@ -44,9 +45,30 @@ _SORTABLE = {"created_at": Product.created_at, "price": Product.price, "rating":
 def _like_escape(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
+def _fee_for(city: str):
+    """Frais de livraison du fournisseur du produit vers `city` (tarif de la ville, sinon « autres villes »)."""
+    canon = canonical_city(city)
+    exact = select(DeliveryRate.fee).where(DeliveryRate.supplier_id == Product.supplier_id,
+                                           func.lower(DeliveryRate.city) == canon.lower()).scalar_subquery()
+    other = select(DeliveryRate.fee).where(DeliveryRate.supplier_id == Product.supplier_id,
+                                           DeliveryRate.city == OTHER_CITIES).scalar_subquery()
+    return func.coalesce(exact, other)
+
+
+def _delivered_unit_sql(city: str):
+    """Prix livré par unité pour la quantité minimale (prix promo si en cours ; paliers ignorés pour le tri)."""
+    now = datetime.now(timezone.utc)
+    price = case((and_(Product.promo_price.is_not(None), Product.promo_starts_at <= now, Product.promo_ends_at > now),
+                  Product.promo_price), else_=Product.price)
+    moq = func.greatest(Product.min_order_quantity, 1)
+    return (price * moq + _fee_for(city)) / moq
+
+
 def _filters(category_id=None, supplier_id=None, search=None, min_price=None, max_price=None,
-             is_available=None, public=True, promo_only=False) -> list:
+             is_available=None, public=True, promo_only=False, deliver_city=None) -> list:
     conds = []
+    if deliver_city:   # seulement les fournisseurs qui livrent cette ville (ou toutes les villes)
+        conds.append(_fee_for(deliver_city).is_not(None))
     for col, raw in ((Product.category_id, category_id), (Product.supplier_id, supplier_id)):
         if raw:
             val = parse_uuid(raw)
@@ -99,12 +121,49 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
         out.append(d)
     return out
 
+
+def _price_at(d: dict, qty: int) -> Decimal:
+    """unit_price() sur un produit déjà sérialisé (les listes en cache ne gardent que le dict)."""
+    if d.get("on_promo") and d.get("promo_price") is not None:
+        return Decimal(str(d["promo_price"]))
+    best = Decimal(str(d["price"]))
+    for t in d.get("price_tiers") or []:
+        try:
+            if qty >= int(t["min_qty"]) and Decimal(str(t["price"])) < best:
+                best = Decimal(str(t["price"]))
+        except (KeyError, ValueError, TypeError):
+            continue
+    return best
+
+
+async def _with_delivery(session: AsyncSession, items: list[dict], city: Optional[str]) -> list[dict]:
+    """Ajoute le prix livré vers `city` : marchandise à la quantité minimale + frais du fournisseur.
+    Les frais sont par commande : le prix unitaire livré baisse quand la quantité augmente."""
+    if not city or not items: return items
+    canon = canonical_city(city)
+    rates = await rates_for(session, list({uuid.UUID(d["supplier_id"]) for d in items}))
+    out = []
+    for d in items:
+        d = dict(d)
+        r = pick_rate(rates.get(uuid.UUID(d["supplier_id"])), canon)
+        moq = max(1, int(d.get("min_order_quantity") or 1))
+        d["delivery_city"], d["delivers_to_city"] = canon, r is not None
+        if r is not None:
+            goods = _price_at(d, moq) * moq
+            d["delivery_fee"], d["delivery_lead_days"] = float(r.fee), r.lead_days
+            d["delivered_total_moq"] = float(goods + r.fee)
+            d["delivered_unit_price"] = float(((goods + r.fee) / moq).quantize(Decimal("1")))
+        out.append(d)
+    return out
+
 @router.get("/count")
 @limiter.limit("100/minute")
 async def count_products(request: Request, category_id: Optional[str]=None, supplier_id: Optional[str]=None,
     search: Optional[str]=None, min_price: Optional[float]=None, max_price: Optional[float]=None,
-    is_available: Optional[bool]=None, promo_only: bool = False, session: AsyncSession = Depends(get_session)):
-    conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available, promo_only=promo_only)
+    is_available: Optional[bool]=None, promo_only: bool = False, city: Optional[str] = None,
+    deliverable_only: bool = False, session: AsyncSession = Depends(get_session)):
+    conds = _filters(category_id, supplier_id, search, min_price, max_price, is_available, promo_only=promo_only,
+                     deliver_city=city.strip()[:80] if city and deliverable_only else None)
     n = (await session.execute(select(func.count()).select_from(Product).where(*conds))).scalar_one()
     return {"count": n}
 
@@ -149,18 +208,25 @@ async def get_products(
     # Pagination par curseur : `after_cursor` = created_at ISO du dernier produit reçu
     # (uniquement avec sort_by=created_at). Évite les OFFSET profonds.
     after_cursor: Optional[str] = None, promo_only: bool = False,
+    # Prix livré (B1.1) : ville de livraison de l'acheteur, filtre « livrable », tri sur le prix livré
+    city: Optional[str] = None, deliverable_only: bool = False,
     session: AsyncSession = Depends(get_session),
 ):
     lang = _get_lang(request)
     limit = max(1, min(limit, 100))
     skip = max(0, skip)
-    if sort_by not in _SORTABLE:
-        raise HTTPException(400, f"Tri non supporté. Valeurs : {', '.join(_SORTABLE)}")
+    city = city.strip()[:80] if city and city.strip() else None
+    if sort_by == "delivered_price":
+        if not city: raise HTTPException(400, "Choisissez une ville pour trier par prix livré")
+        col = _delivered_unit_sql(city)
+    elif sort_by not in _SORTABLE:
+        raise HTTPException(400, f"Tri non supporté. Valeurs : {', '.join(_SORTABLE)}, delivered_price")
+    else:
+        col = _SORTABLE[sort_by]
     desc = sort_order != "asc"
-    col = _SORTABLE[sort_by]
-    order = (col.desc(), Product.id.desc()) if desc else (col.asc(), Product.id.asc())
+    order = (col.desc().nulls_last(), Product.id.desc()) if desc else (col.asc().nulls_last(), Product.id.asc())
     q = select(Product).where(*_filters(category_id, supplier_id, search, min_price, max_price, is_available,
-                                        promo_only=promo_only))
+                                        promo_only=promo_only, deliver_city=city if deliverable_only else None))
 
     if after_cursor and sort_by == "created_at" and not search:
         try:
@@ -169,18 +235,19 @@ async def get_products(
             raise HTTPException(400, "Curseur invalide")
         q = q.where(Product.created_at < cursor if desc else Product.created_at > cursor)
         rows = (await session.execute(q.order_by(*order).limit(limit))).scalars().all()
-        return await _enrich(session, rows, lang)
+        return await _with_delivery(session, await _enrich(session, rows, lang), city)
 
     use_cache = not search and skip == 0 and limit <= 20 and not after_cursor
     if use_cache:
-        ck = f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{promo_only}:{sort_by}:{sort_order}:{limit}:{lang}"
+        ck = (f"products:{category_id}:{supplier_id}:{min_price}:{max_price}:{is_available}:{promo_only}:"
+              f"{sort_by}:{sort_order}:{limit}:{lang}:{canonical_city(city) if city else ''}:{deliverable_only}")
         cached = await cache_get(ck)
-        if cached: return cached
+        if cached: return await _with_delivery(session, cached, city)
     rows = (await session.execute(q.order_by(*order).offset(skip).limit(limit))).scalars().all()
     result = await _enrich(session, rows, lang)
     if use_cache:
         await cache_set(ck, result, CACHE_TTL["product_list"])
-    return result
+    return await _with_delivery(session, result, city)
 
 async def _get_product_or_404(session: AsyncSession, product_id: str) -> Product:
     pid = parse_uuid(product_id)
@@ -196,8 +263,8 @@ def _visible_to(product: Product, u: Optional[dict]) -> bool:
 
 @router.get("/{product_id}", response_model=ProductResponse)
 @limiter.limit("100/minute")
-async def get_product(request: Request, product_id: str, u: dict = Depends(get_current_user_optional),
-                      session: AsyncSession = Depends(get_session)):
+async def get_product(request: Request, product_id: str, city: Optional[str] = None,
+                      u: dict = Depends(get_current_user_optional), session: AsyncSession = Depends(get_session)):
     lang = _get_lang(request)
     ck = f"product:{product_id}:{lang}"
     cached = await cache_get(ck)
@@ -213,7 +280,7 @@ async def get_product(request: Request, product_id: str, u: dict = Depends(get_c
             pg_insert(ProductView).values(user_id=parse_uuid(u["id"]), product_id=parse_uuid(cached["id"]))
             .on_conflict_do_update(index_elements=["user_id", "product_id"], set_={"viewed_at": func.now()}))
         await session.commit()
-    return cached
+    return (await _with_delivery(session, [cached], city.strip()[:80] if city and city.strip() else None))[0]
 
 @router.get("/{product_id}/sheet")
 @limiter.limit("20/minute")
