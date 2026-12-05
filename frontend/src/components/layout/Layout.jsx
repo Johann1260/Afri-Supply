@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MemoizedHeader as Header } from './Header';
 import { Footer } from './Footer';
+import { QuickRail } from './QuickRail';
 import { Toaster } from '../ui/sonner';
 import { useLocale } from '../../context/LocaleContext';
 
@@ -94,6 +95,9 @@ export const Layout = ({ children, title, description }) => {
       <Footer />
       {/* Sur la messagerie, le bouton flottant recouvrirait le champ d'envoi. */}
       {!location.pathname.startsWith('/messages') && <WhatsAppButton t={t} />}
+      {!location.pathname.startsWith('/messages') && !location.pathname.startsWith('/rfq') && (
+        <QuickRail mobileRfq={location.pathname === '/' || location.pathname === '/apercu-accueil'} />
+      )}
       <Toaster position="top-right" richColors />
     </div>
   );

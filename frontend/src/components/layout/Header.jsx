@@ -113,16 +113,10 @@ export const Header = () => {
           </Link>
 
           {/* Search — autocomplete */}
-          <div className={`hidden md:flex flex-1 max-w-xl transition-all duration-300 ${showHeaderSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
+          <div className={`hidden md:flex flex-1 max-w-2xl transition-all duration-300 ${showHeaderSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
             aria-hidden={!showHeaderSearch}>
-            <SearchAutocomplete className="w-full" />
+            <SearchAutocomplete className="w-full" variant="header" />
           </div>
-
-          {/* Demande de devis : toujours à portée, même sans compte */}
-          <Link to="/rfq" className="hidden lg:inline-flex items-center gap-1.5 shrink-0 rounded-full border border-accent/30 bg-accent/5 hover:bg-accent/10 text-accent font-semibold text-sm px-3.5 py-2 transition-colors" data-testid="header-rfq">
-            <FileText className="w-4 h-4" weight="bold" />
-            {locale === 'en' ? 'Request a quote' : 'Demande de devis'}
-          </Link>
 
           {/* Actions */}
           <div className="flex items-center gap-0.5 sm:gap-2 ml-auto">

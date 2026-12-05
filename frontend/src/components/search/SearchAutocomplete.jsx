@@ -20,7 +20,8 @@ const saveRecent = (q) => {
   localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...prev].slice(0, MAX_RECENT)));
 };
 
-const SearchAutocomplete = ({ className = '', onClose }) => {
+const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) => {
+  const header = variant === 'header'; // version de l'en-tête : contour dégradé et bouton Rechercher
   const navigate  = useNavigate();
   const { locale } = useLocale();
   const [query,   setQuery]   = useState('');
@@ -78,8 +79,10 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
 
   return (
     <div className={`relative ${className}`}>
-      <div className="relative">
-        <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+      <div className={header
+        ? 'relative flex items-center rounded-full p-[1.5px] bg-gradient-to-r from-[#FF3D00] via-accent to-amber-400 shadow-sm focus-within:shadow-[0_6px_20px_-8px_rgba(255,106,0,0.55)] transition-shadow'
+        : 'relative'}>
+        {!header && <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />}
         <input
           ref={inputRef}
           type="text"
@@ -92,7 +95,9 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
             if (e.key === 'Escape') { setOpen(false); setQuery(''); }
           }}
           placeholder={locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
-          className="w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white"
+          className={header
+            ? 'w-full pl-5 pr-32 h-10 rounded-full text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-white'
+            : 'w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white'}
           data-testid="search-input"
           autoComplete="off"
         />
@@ -100,9 +105,19 @@ const SearchAutocomplete = ({ className = '', onClose }) => {
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 ${header ? 'right-[118px]' : 'right-3'}`}
+            aria-label="Effacer"
           >
             <X className="w-4 h-4" />
+          </button>
+        )}
+        {header && (
+          <button type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (query.trim() ? handleSelect(query.trim()) : navigate('/products'))}
+            className="absolute right-[3px] top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 h-[34px] px-4 rounded-full bg-gradient-to-r from-amber-400 via-accent to-[#FF3D00] hover:brightness-105 active:scale-[0.98] text-white text-sm font-semibold transition">
+            <MagnifyingGlass className="w-4 h-4" weight="bold" />
+            {locale === 'fr' ? 'Rechercher' : 'Search'}
           </button>
         )}
       </div>

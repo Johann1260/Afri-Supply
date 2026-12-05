@@ -6,8 +6,7 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
-import { categoriesAPI, sourcingAPI, productsAPI, extrasAPI } from '../../lib/api';
-import { loadPhoto, clearPhoto, photoFile } from '../../lib/rfqPhoto';
+import { categoriesAPI, sourcingAPI, productsAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
@@ -27,8 +26,6 @@ const LotRFQCreate = ({ open, onClose }) => {
   const [f, setF] = useState(() => loadDraft() || blank());
   const [hadDraft] = useState(() => !!loadDraft());
   const [names, setNames] = useState([]);
-  const [photo, setPhoto] = useState(() => loadPhoto()); // recherche par image
-  useEffect(() => { if (open) setPhoto(loadPhoto()); }, [open]);
   useEffect(() => { if (open) categoriesAPI.getAll().then((r) => setCats(r.data || [])).catch(() => {}); }, [open]);
   // Brouillon : enregistré à chaque modification
   useEffect(() => { if (open) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch { /* quota */ } } }, [f, open]);
@@ -61,10 +58,6 @@ const LotRFQCreate = ({ open, onClose }) => {
           certificates: (l.certificates || '').split(',').map((c) => c.trim()).filter(Boolean) })),
       });
       localStorage.removeItem(DRAFT_KEY);
-      if (photo) {  // photo de la recherche par image : jointe à la demande, relue par l'équipe
-        try { await extrasAPI.addRfqAttachment(r.data.id, photoFile(photo)); clearPhoto(); }
-        catch { toast.warning(tr('La photo n’a pas pu être jointe : ajoutez-la depuis la page de la demande.', 'Photo could not be attached: add it from the request page.')); }
-      }
       toast.success(f.mode === 'express' && r.data.invited
         ? tr(`${r.data.invited} fournisseurs qualifiés invités`, `${r.data.invited} qualified suppliers invited`)
         : tr('Demande publiée', 'Request published'));
@@ -91,16 +84,6 @@ const LotRFQCreate = ({ open, onClose }) => {
             <div className="flex items-center justify-between text-xs bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
               <span>{tr("Brouillon repris là où vous l'aviez laissé.", 'Draft restored.')}</span>
               <button type="button" className="underline" onClick={resetDraft}>{tr('Recommencer', 'Start over')}</button>
-            </div>
-          )}
-          {photo && (
-            <div className="flex items-center gap-3 border border-slate-200 rounded-lg p-2.5 bg-slate-50">
-              <img src={photo} alt={tr('Photo du produit', 'Product photo')} className="w-16 h-16 rounded-md object-cover" />
-              <div className="flex-1 text-xs text-slate-600">
-                <p className="font-medium text-slate-900 text-sm">{tr('Photo du produit jointe', 'Product photo attached')}</p>
-                {tr("Les fournisseurs la verront après relecture par l'équipe. Précisez la quantité et l'usage.", 'Suppliers will see it after a team review. Add the quantity and use.')}
-              </div>
-              <button type="button" className="text-xs underline text-slate-500" onClick={() => { clearPhoto(); setPhoto(null); }}>{tr('Retirer', 'Remove')}</button>
             </div>
           )}
           <datalist id="rfq-lot-names">{names.map((n) => <option key={n} value={n} />)}</datalist>

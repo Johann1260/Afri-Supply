@@ -18,7 +18,6 @@ import { useAuth } from '../context/AuthContext';
 const DRAFT_KEY = 'afs_rfq_draft';
 const UNITS = ['unité', 'tonne', 'sac', 'kg', 'litre', 'mètre', 'carton', 'pièce', 'palette'];
 const CITIES = ['Douala', 'Yaoundé', 'Bafoussam', 'Garoua', 'Bamenda', 'Kribi', 'Limbé', 'Ngaoundéré', 'Bertoua', 'Maroua'];
-const POPULAR_SEARCHES = ['Ciment', 'Fer à béton', 'Tôles', 'Riz', 'Huile de palme', 'Sacs tissés', 'Groupe électrogène', 'Tenues de travail'];
 
 const price = (p) => p.effective_price ?? p.promo_price ?? p.price;
 const firstImage = (p, w) => thumb(p.images?.[0], w) || '/hero-bg.webp';
@@ -167,13 +166,13 @@ export default function HomeMockupPage() {
   return (
     <Layout>
       <div className="bg-slate-100/70 pb-12">
-        {/* Bandeau de recherche (seule barre de recherche de la page : celle de l'en-tête apparaît au défilement) */}
+        {/* Bandeau de recherche (celle de l'en-tête n'apparaît qu'au défilement) */}
         <div className="bg-gradient-to-br from-orange-50 via-white to-rose-50 border-b border-slate-200/70">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
             <p className="text-center font-heading font-bold text-lg sm:text-2xl text-slate-900 mb-4">
               Trouvez vos fournisseurs industriels au Cameroun
             </p>
-            <HeroSearch popular={POPULAR_SEARCHES} />
+            <HeroSearch />
           </div>
         </div>
 
@@ -337,8 +336,7 @@ export default function HomeMockupPage() {
                 {suppliers.map((s) => (
                   <Link key={s.id} to={`/suppliers/${s.id}`} className="bg-white rounded-xl border border-slate-200 hover:border-accent/50 p-4 flex flex-col gap-2">
                     <div className="flex items-center gap-3">
-                      <span className="w-11 h-11 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Storefront size={22} weight="duotone" /></span>
-                      <span className="min-w-0">
+                                            <span className="min-w-0">
                         <span className="flex items-center gap-1 text-[11px] text-sky-700"><SealCheck size={13} weight="fill" /> Vérifié</span>
                         <span className="flex items-center gap-1 text-xs text-slate-500"><MapPin size={12} />{s.city || 'Cameroun'}</span>
                       </span>
@@ -365,10 +363,6 @@ export default function HomeMockupPage() {
         </div>
       </div>
 
-      {/* Mobile : demande de devis toujours accessible */}
-      <Link to="/rfq" className="lg:hidden fixed bottom-4 left-4 z-40 inline-flex items-center gap-2 bg-accent text-white font-semibold text-sm px-4 py-3 rounded-full shadow-lg">
-        <FileText size={18} /> Demander un devis
-      </Link>
     </Layout>
   );
 }
