@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Heart, Star, Minus, Plus, MapPin, Package,
-  Truck, Shield, ChatCircle, CaretLeft, FileText, FilePdf, CheckCircle, SealCheck, Storefront,
+  Truck, Shield, ChatCircle, CaretLeft, FileText, FilePdf, CheckCircle, SealCheck,
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { ProductGrid } from '../components/products';
@@ -453,7 +453,7 @@ const ProductDetailPage = () => {
                 {supplier?.member_since && <p className="mt-3 text-xs text-slate-500">Sur AfriSupply depuis {new Date(supplier.member_since).getFullYear()}</p>}
                 <div className="mt-4 flex gap-2">
                   <Link to={`/suppliers/${product.supplier_id}`} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 h-10 transition-colors">
-                    <Storefront size={16} /> Boutique
+                    Voir le fournisseur
                   </Link>
                   {canBuy && (
                     <button type="button" onClick={() => setContactDialogOpen(true)} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-primary hover:bg-primary-light text-white text-sm font-semibold h-10 transition-colors">

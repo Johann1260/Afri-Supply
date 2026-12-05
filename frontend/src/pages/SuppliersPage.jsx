@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Users, SealCheck, IdentificationCard, ShieldCheck, Storefront, ArrowRight, ArrowDown, MapPin } from '@phosphor-icons/react';
+import { Users, SealCheck, IdentificationCard, ShieldCheck, ArrowRight, ArrowDown, MapPin } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import SupplierStore from '../components/suppliers/SupplierStore';
 import { supplierAPI, productsAPI, categoriesAPI } from '../lib/api';
@@ -71,8 +71,8 @@ function SuppliersList() {
           title={catName ? tr(`Fournisseurs ${catName}`, `${catName} suppliers`) : tr('Fournisseurs vérifiés', 'Verified suppliers')}
           sub={<>{list ? sorted.length : '…'} {tr('entreprises contrôlées par AfriSupply, partout au Cameroun', 'companies checked by AfriSupply across Cameroon')}</>}
           aside={(
-            <Link to="/register?type=supplier" className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full bg-primary hover:bg-primary-light text-white text-sm font-semibold h-10 px-5">
-              <Storefront size={16} />{tr('Devenir fournisseur', 'Become a supplier')}
+            <Link to="/register?type=supplier" className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-white text-sm font-semibold h-10 px-5">
+              {tr('Devenir fournisseur', 'Become a supplier')}<ArrowRight size={16} />
             </Link>
           )}
         >

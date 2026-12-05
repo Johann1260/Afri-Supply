@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CaretRight, SealCheck, MapPin, Star, Package, Storefront, ChatText } from '@phosphor-icons/react';
+import { CaretRight, SealCheck, MapPin, Star, Package, ChatText } from '@phosphor-icons/react';
 import { formatPrice, thumb } from '../../lib/utils';
 
 /* Éléments de mise en page communs, repris de la page d'accueil :
@@ -151,7 +151,7 @@ export function SupplierCard({ s, products = [] }) {
 
       <div className="px-5 pb-5 flex gap-2">
         <Link to={`/suppliers/${s.id}`} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 py-2 transition-colors">
-          <Storefront size={16} /> <span className="sm:hidden">Profil</span><span className="hidden sm:inline">Voir le fournisseur</span>
+          <span className="sm:hidden">Profil</span><span className="hidden sm:inline">Voir le fournisseur</span>
         </Link>
         <Link to="/rfq" className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover text-white text-sm font-semibold py-2 transition-colors">
           <ChatText size={16} /> <span className="sm:hidden">Devis</span><span className="hidden sm:inline">Demander un devis</span>

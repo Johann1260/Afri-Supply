@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash, Plus, Minus, ShoppingCart, ArrowRight, Clock, Truck, MapPin, Storefront, ShieldCheck, SealCheck, ChatText } from '@phosphor-icons/react';
+import { Trash, Plus, Minus, ShoppingCart, ArrowRight, Clock, Truck, MapPin, Buildings, ShieldCheck, SealCheck, ChatText } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -106,7 +106,7 @@ const CartPage = () => {
                     {g.supplier_name && (
                       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100">
                         <span className="inline-flex items-center gap-2 min-w-0">
-                          <Storefront size={18} className="text-slate-500 shrink-0" />
+                          <Buildings size={18} className="text-slate-500 shrink-0" />
                           <span className="font-semibold text-slate-900 truncate">{localizeAnon(g.supplier_name)}</span>
                           <SealCheck size={15} weight="fill" className="text-sky-600 shrink-0" />
                         </span>

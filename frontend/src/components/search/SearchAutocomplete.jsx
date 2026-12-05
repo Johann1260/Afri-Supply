@@ -83,7 +83,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
   return (
     <div className={`relative ${className}`}>
       <div className={header
-        ? 'relative flex items-center rounded-full p-[1.5px] bg-gradient-to-r from-[#FF3D00] via-accent to-amber-400 shadow-sm focus-within:shadow-[0_6px_20px_-8px_rgba(255,106,0,0.55)] transition-shadow'
+        ? 'flex items-center gap-1 h-11 rounded-full border-2 border-accent bg-white pl-4 sm:pl-5 pr-1 focus-within:ring-4 focus-within:ring-accent/15 transition-shadow'
         : 'relative'}>
         {!header && <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />}
         <input
@@ -99,7 +99,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           }}
           placeholder={header && locale === 'fr' ? `Essayez : ${example}` : locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
           className={header
-            ? 'w-full pl-4 sm:pl-5 pr-16 sm:pr-32 h-10 rounded-full text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-white'
+            ? 'flex-1 min-w-0 h-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none'
             : 'w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white'}
           data-testid="search-input"
           autoComplete="off"
@@ -108,7 +108,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQuery('')}
-            className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 ${header ? 'right-14 sm:right-[118px]' : 'right-3'}`}
+            className={header ? 'shrink-0 p-1 text-slate-400 hover:text-slate-600' : 'absolute top-1/2 -translate-y-1/2 right-3 text-slate-400 hover:text-slate-600'}
             aria-label="Effacer"
           >
             <X className="w-4 h-4" />
@@ -119,9 +119,9 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => (query.trim() ? handleSelect(query.trim()) : navigate('/products'))}
             aria-label={locale === 'fr' ? 'Rechercher' : 'Search'}
-            className="absolute right-[3px] top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 h-[34px] px-3.5 sm:px-4 rounded-full bg-gradient-to-r from-amber-400 via-accent to-[#FF3D00] hover:brightness-105 active:scale-[0.98] text-white text-sm font-semibold transition">
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 h-9 w-9 lg:w-auto lg:px-5 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.98] text-white text-sm font-semibold transition">
             <MagnifyingGlass className="w-4 h-4" weight="bold" />
-            <span className="hidden sm:inline">{locale === 'fr' ? 'Rechercher' : 'Search'}</span>
+            <span className="hidden lg:inline">{locale === 'fr' ? 'Rechercher' : 'Search'}</span>
           </button>
         )}
       </div>

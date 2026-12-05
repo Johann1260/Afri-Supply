@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle, XCircle, Spinner, Storefront } from '@phosphor-icons/react';
+import { CheckCircle, XCircle, Spinner } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { authAPI } from '../lib/api';

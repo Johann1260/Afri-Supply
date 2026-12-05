@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   UserPlus, IdentificationCard, Package, ShoppingCart, Truck, Wallet,
-  ShieldCheck, Megaphone, FileText, Percent, Storefront, ArrowRight, Plus, CheckCircle,
+  ShieldCheck, Megaphone, FileText, Percent, ArrowRight, Plus, CheckCircle,
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { PageShell, Panel, Crumbs, SectionTitle } from '../components/design';
@@ -61,7 +61,7 @@ const SellPage = () => {
                   {tr("Pas d'abonnement : 5 % sur la marchandise vendue, rien d'autre.", 'No subscription: 5% on goods sold, nothing else.')}
                 </p>
                 <div className="mt-7 flex flex-wrap gap-3">
-                  <Link to="/register?type=supplier" className={`${btn} bg-accent hover:bg-accent-hover text-white`}><Storefront size={18} />{tr('Ouvrir mon compte fournisseur', 'Open my supplier account')}</Link>
+                  <Link to="/register?type=supplier" className={`${btn} bg-accent hover:bg-accent-hover text-white`}>{tr('Ouvrir mon compte fournisseur', 'Open my supplier account')} <ArrowRight size={16} /></Link>
                   <Link to="/rfq" className={`${btn} border border-white/40 hover:bg-white/10 text-white`}>{tr('Voir les demandes de devis', 'See quote requests')} <ArrowRight size={16} /></Link>
                 </div>
               </div>
