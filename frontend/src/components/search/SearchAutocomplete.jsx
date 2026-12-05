@@ -6,6 +6,7 @@ import { productsAPI, extrasAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, formatPrice } from '../../lib/utils';
 import { useLocale } from '../../context/LocaleContext';
+import { useRotatingExample } from './examples';
 
 const RECENT_KEY = 'afrisupply_recent_searches';
 const MAX_RECENT = 5;
@@ -33,6 +34,8 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
   const [open,    setOpen]    = useState(false);
   const inputRef  = useRef(null);
   const timer     = useRef(null);
+  // En-tête : exemples qui défilent dans la barre vide, comme sur l'accueil
+  const example = useRotatingExample(!header || open || !!query);
 
   const search = useCallback(async (q) => {
     if (!q || q.length < 2) { setResults([]); setMine({ rfqs: [], orders: [] }); return; }
@@ -94,7 +97,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
             if (e.key === 'Enter' && query.trim()) handleSelect(query.trim());
             if (e.key === 'Escape') { setOpen(false); setQuery(''); }
           }}
-          placeholder={locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
+          placeholder={header && locale === 'fr' ? `Essayez : ${example}` : locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
           className={header
             ? 'w-full pl-4 sm:pl-5 pr-16 sm:pr-32 h-10 rounded-full text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-white'
             : 'w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white'}
