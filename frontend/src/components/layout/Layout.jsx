@@ -28,8 +28,8 @@ const DEFAULT_META = (locale) => ({
 
 const SCHEMA = {
   "@context": "https://schema.org", "@type": "Organization",
-  "name": "AfriSupply", "url": "https://www.afrisupply.com",
-  "logo": "https://www.afrisupply.com/logo.webp",
+  "name": "AfriSupply", "url": "https://afri-supply.vercel.app",
+  "logo": "https://afri-supply.vercel.app/logo.png",
   "areaServed": ["CM"],
   "contactPoint": { "@type": "ContactPoint", "telephone": "+237-656-179-221", "contactType": "customer service" }
 };

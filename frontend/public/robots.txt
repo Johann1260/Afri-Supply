@@ -11,4 +11,4 @@ Disallow: /invoices
 Disallow: /orders
 
 # L'hébergeur doit renvoyer /sitemap.xml vers l'API : <API>/api/stats/sitemap.xml
-Sitemap: https://www.afrisupply.com/sitemap.xml
+Sitemap: https://afri-supply.vercel.app/sitemap.xml
