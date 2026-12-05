@@ -343,6 +343,7 @@ const T = {
     'profile.logout.sub':  'Vous devrez vous reconnecter pour accéder à votre compte.',
     'profile.type.buyer':  'Acheteur',
     'profile.type.supplier':'Fournisseur',
+    'profile.type.admin':  'Administrateur',
 
     // ── Blog ──────────────────────────────────────────────────────────────────
     'blog.title':         'Le blog AfriSupply',
@@ -1555,6 +1556,7 @@ const T = {
     'profile.logout.sub':  'You will need to sign in again to access your account.',
     'profile.type.buyer':  'Buyer',
     'profile.type.supplier':'Supplier',
+    'profile.type.admin':  'Administrator',
 
     // ── Blog ──────────────────────────────────────────────────────────────────
     'blog.title':         'AfriSupply Blog',

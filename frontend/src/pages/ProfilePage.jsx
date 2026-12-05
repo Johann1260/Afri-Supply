@@ -128,7 +128,7 @@ const ProfilePage = () => {
               <Envelope className="w-3.5 h-3.5 mr-1" />Changer l'email
             </Button>
             <span className="px-3 py-1 bg-primary/10 text-primary text-sm font-medium rounded-full capitalize">
-              {user?.user_type === 'buyer' ? t('profile.type.buyer') : t('profile.type.supplier')}
+              {user?.user_type === 'admin' ? t('profile.type.admin') : user?.user_type === 'buyer' ? t('profile.type.buyer') : t('profile.type.supplier')}
             </span>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLocale } from '@/context/LocaleContext';
 
 export default function DashboardRedirect() {
-  const { loading, isAuthenticated, isBuyer, isSupplier, accountStatus } = useAuth();
+  const { loading, isAuthenticated, isBuyer, isSupplier, isAdmin, accountStatus } = useAuth();
   const { t } = useLocale();
 
   if (loading) {
@@ -30,6 +30,7 @@ export default function DashboardRedirect() {
     );
   }
 
+  if (isAdmin)    return <Navigate to="/admin" replace />;
   if (isSupplier) return <Navigate to="/dashboard/supplier" replace />;
   if (isBuyer)    return <Navigate to="/dashboard/buyer" replace />;
   return <Navigate to="/" replace />;
