@@ -101,22 +101,22 @@ export const Header = () => {
     <header ref={headerRef} className={`sticky top-0 z-50 bg-white border-b border-slate-200 transition-shadow ${compact ? 'shadow-[0_4px_20px_-8px_rgba(3,65,104,0.25)]' : ''}`}
       onMouseLeave={closeMenu}>
       {/* Ligne principale : logo, recherche, actions */}
-      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 sm:gap-6 h-16 sm:h-[68px]`}>
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 lg:gap-6 h-16 sm:h-[68px]`}>
         <Link to="/" className="flex items-center flex-shrink-0" data-testid="logo-link">
           <img src="/logo.webp" alt="AfriSupply" className="h-8 sm:h-9 w-auto" />
         </Link>
 
-        <div className={`hidden md:flex flex-1 max-w-2xl transition-all duration-200 ${showSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
+        <div className={`hidden md:flex flex-1 min-w-0 max-w-2xl transition-all duration-200 ${showSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
           aria-hidden={!showSearch}>
           <SearchAutocomplete className="w-full" variant="header" />
         </div>
 
-        <div className="flex items-center gap-0.5 sm:gap-1.5 ml-auto">
+        <div className="flex items-center shrink-0 gap-0.5 sm:gap-1 lg:gap-1.5 ml-auto">
           {/* Langue */}
           <button type="button" onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
             className="hidden sm:inline-flex items-center gap-1.5 px-2 py-2 rounded-full text-sm text-slate-700 hover:text-accent hover:bg-slate-100 transition-colors"
             title={locale === 'fr' ? 'Switch to English' : 'Passer en français'}>
-            <Globe className="w-5 h-5" /> {locale === 'fr' ? 'Français' : 'English'}
+            <Globe className="w-5 h-5" /> <span className="hidden lg:inline">{locale === 'fr' ? 'Français' : 'English'}</span>
           </button>
 
           {(!isAuthenticated || isBuyer) && (
@@ -145,11 +145,11 @@ export const Header = () => {
             {isAuthenticated ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="flex items-center gap-2 px-2 sm:px-4" data-testid="user-menu-trigger">
+                  <Button variant="ghost" className="flex items-center gap-2 px-1.5 lg:px-4" data-testid="user-menu-trigger">
                     <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
                       <User className="w-5 h-5 text-primary" weight="bold" />
                     </div>
-                    <span className="hidden sm:block text-sm font-medium text-slate-700">
+                    <span className="hidden lg:block max-w-[9rem] truncate text-sm font-medium text-slate-700">
                       {user?.full_name?.split(' ')[0]}
                     </span>
                   </Button>
@@ -231,11 +231,11 @@ export const Header = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1 sm:gap-3">
-                <Link to="/login" className="hidden sm:inline-flex items-center gap-2 px-2 py-2 text-sm font-medium text-slate-700 hover:text-accent" data-testid="login-button">
-                  <User className="w-6 h-6" />{t('nav.login')}
+              <div className="flex items-center gap-1 lg:gap-3">
+                <Link to="/login" className="hidden sm:inline-flex items-center gap-2 px-2 py-2 text-sm font-medium text-slate-700 hover:text-accent" data-testid="login-button" aria-label={t('nav.login')}>
+                  <User className="w-6 h-6" /><span className="hidden lg:inline">{t('nav.login')}</span>
                 </Link>
-                <Link to="/register"><Button size="sm" className="bg-accent hover:bg-accent-hover rounded-full px-3 sm:px-4" data-testid="register-button">{t('nav.register')}</Button></Link>
+                <Link to="/register"><Button size="sm" className="bg-accent hover:bg-accent-hover rounded-full px-3 lg:px-4 whitespace-nowrap" data-testid="register-button">{t('nav.register')}</Button></Link>
               </div>
             )}
 
