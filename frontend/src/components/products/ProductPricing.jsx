@@ -23,37 +23,57 @@ export const unitPriceFor = (p, qty) => {
   return best;
 };
 
-/** Bloc prix : promotion, paliers dégressifs, délai, normes et fiches techniques. */
-export const PriceBlock = ({ product: p, quantity, t }) => {
+/** Bloc prix : promotion, paliers dégressifs côte à côte, délai, normes et fiches techniques. */
+export const PriceBlock = ({ product: p, quantity, t, onPick }) => {
   const tr = useTr();
   const promo = promoActive(p);
   const unit = unitPriceFor(p, quantity);
+  const u = p.unit || tr('unité', 'unit');
+  // Paliers : le prix de base dès la quantité minimale, puis chaque palier du fournisseur
+  const tiers = [{ min_qty: p.min_order_quantity || 1, price: Number(p.price) },
+    ...(p.price_tiers || []).map((x) => ({ min_qty: Number(x.min_qty), price: Number(x.price) }))]
+    .sort((x, y) => x.min_qty - y.min_qty);
+  let active = 0;
+  tiers.forEach((x, i) => { if (quantity >= x.min_qty) active = i; });
+  const showTiers = !promo && tiers.length > 1;
   return (
-    <div className="mb-6 space-y-3">
-      <div>
-        {promo && <span className="inline-block text-xs font-bold bg-red-600 text-white px-2 py-0.5 rounded mb-1">
-          {tr('Promo', 'Sale')} −{Math.round((1 - p.promo_price / p.price) * 100)} % · {tr("jusqu'au", 'until')} {formatDate(p.promo_ends_at)}</span>}
-        <p className="font-heading font-bold text-3xl text-primary">
-          {formatPrice(unit)}
-          {unit < Number(p.price) && <span className="ml-2 text-base font-normal text-slate-400 line-through">{formatPrice(p.price)}</span>}
+    <div className="mb-5 space-y-3">
+      <div className="rounded-xl bg-gradient-to-br from-orange-50 to-rose-50/60 border border-orange-100 p-4">
+        {showTiers ? (
+          <div className={`grid gap-1 sm:gap-2 grid-cols-1 ${tiers.length >= 4 ? 'sm:grid-cols-4' : tiers.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} data-testid="price-tiers">
+            {tiers.map((x, i) => {
+              const next = tiers[i + 1];
+              const range = next ? `${x.min_qty} – ${next.min_qty - 1} ${u}` : `≥ ${x.min_qty} ${u}`;
+              const on = i === active;
+              return (
+                <button key={x.min_qty} type="button" disabled={!onPick} onClick={() => onPick?.(x.min_qty)}
+                  title={onPick ? tr(`Commander ${x.min_qty} ${u}`, `Order ${x.min_qty} ${u}`) : undefined}
+                  className={`text-left flex sm:block items-baseline justify-between gap-3 rounded-lg px-3 py-1.5 sm:py-2 transition-colors disabled:cursor-default ${on ? 'bg-white shadow-sm ring-1 ring-accent/40' : onPick ? 'hover:bg-white/70' : ''}`}>
+                  <span className="block text-xs text-slate-500">{range}</span>
+                  <span className={`block font-heading font-bold leading-tight whitespace-nowrap ${on ? 'text-accent text-xl sm:text-2xl' : 'text-slate-900 text-base sm:text-xl'}`}>{formatPrice(x.price)}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div>
+            {promo && <span className="inline-block text-xs font-bold bg-accent text-white px-2 py-0.5 rounded mb-1.5">
+              {tr('Promo', 'Sale')} −{Math.round((1 - p.promo_price / p.price) * 100)} % · {tr("jusqu'au", 'until')} {formatDate(p.promo_ends_at)}</span>}
+            <p className="font-heading font-bold text-3xl text-accent leading-tight">
+              {formatPrice(unit)}
+              <span className="text-sm font-normal text-slate-500"> / {u}</span>
+              {unit < Number(p.price) && <span className="ml-2 text-base font-normal text-slate-400 line-through">{formatPrice(p.price)}</span>}
+            </p>
+          </div>
+        )}
+        <p className="text-xs text-slate-600 mt-2">
+          {t('products.minOrder')} <strong>{p.min_order_quantity} {u}</strong>
+          {showTiers && <> · {tr('prix unitaire selon la quantité commandée', 'unit price depends on quantity')}</>}
         </p>
-        <p className="text-slate-500 mt-1">{t('products.price')} / {p.unit} • {t('products.minOrder')} {p.min_order_quantity} {p.unit}s</p>
       </div>
-      {!promo && (p.price_tiers || []).length > 0 && (
-        <table className="text-sm border border-slate-200 rounded-lg overflow-hidden">
-          <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-3 py-1 text-left">{tr('Quantité', 'Quantity')}</th><th className="px-3 py-1 text-right">{tr('Prix unitaire', 'Unit price')}</th></tr></thead>
-          <tbody>
-            <tr className={unit === Number(p.price) ? 'bg-primary/5 font-medium' : ''}><td className="px-3 py-1">{p.min_order_quantity}+</td><td className="px-3 py-1 text-right">{formatPrice(p.price)}</td></tr>
-            {p.price_tiers.map((tier) => (
-              <tr key={tier.min_qty} className={unit === Number(tier.price) ? 'bg-primary/5 font-medium' : ''}>
-                <td className="px-3 py-1">{tier.min_qty}+</td><td className="px-3 py-1 text-right">{formatPrice(tier.price)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-        <span className="inline-flex items-center gap-1"><Clock className="w-4 h-4" />{tr(`Expédié sous ${p.lead_time_days ?? 3} j après acceptation`, `Ships within ${p.lead_time_days ?? 3} days of acceptance`)}</span>
-        {p.norms && <span className="inline-flex items-center gap-1"><Seal className="w-4 h-4" />{p.norms}</span>}
+        <span className="inline-flex items-center gap-1"><Clock className="w-4 h-4 text-slate-400" />{tr(`Expédié sous ${p.lead_time_days ?? 3} j après acceptation`, `Ships within ${p.lead_time_days ?? 3} days of acceptance`)}</span>
+        {p.norms && <span className="inline-flex items-center gap-1"><Seal className="w-4 h-4 text-slate-400" />{p.norms}</span>}
       </div>
       {(p.documents || []).length > 0 && (
         <ul className="text-sm space-y-1">

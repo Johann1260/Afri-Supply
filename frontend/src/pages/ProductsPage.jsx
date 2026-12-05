@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams, Link, useNavigate } from 'react-router-dom';
-import { Funnel, SortAscending, MagnifyingGlass, ArrowDown } from '@phosphor-icons/react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Funnel, SortAscending, MagnifyingGlass, ArrowDown, X, Check, Lightning, CircleNotch, SquaresFour } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { ProductGrid } from '../components/products';
 import { Button } from '../components/ui/button';
@@ -12,6 +12,8 @@ import { useDeliveryCity } from '../lib/deliveryCity';
 import { formatPrice } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { toast } from 'sonner';
+import { categoryIcon } from '../lib/categoryIcons';
+import { PageShell, PageBanner, Panel, RfqBanner } from '../components/design';
 
 const ITEMS_PER_PAGE = 24; // plus grand batch pour le load-more
 
@@ -169,66 +171,104 @@ const ProductsPage = () => {
     navigate('/rfq', { state: { selectedProducts: selectedForRfq } });
   };
 
+  // Les liens de l'en-tête (catégories, recherche) changent l'adresse sans recharger la page : on suit l'adresse.
+  const urlCategory = searchParams.get('category_id') || '';
+  const urlSearch = searchParams.get('search') || '';
+  useEffect(() => { setCategoryId(urlCategory); }, [urlCategory]);
+  useEffect(() => { setSearch(urlSearch); setDebouncedSearch(urlSearch); }, [urlSearch]);
+  const chooseCategory = (id) => {
+    setSearchParams((p) => { const sp = new URLSearchParams(p); id ? sp.set('category_id', id) : sp.delete('category_id'); return sp; });
+    setShowFilters(false);
+  };
+  const clearSearch = () => { setSearch(''); setDebouncedSearch(''); setSearchParams((p) => { const sp = new URLSearchParams(p); sp.delete('search'); return sp; }); };
+
   const activeFiltersCount = [search, categoryId, committedPrice[0] > 0 || committedPrice[1] < 10000000, tech.norm, tech.spec_key && tech.spec_value].filter(Boolean).length;
   const currentCategoryName = categories.find((c) => c.id === categoryId)?.name;
+  const title = debouncedSearch ? `Résultats pour « ${debouncedSearch} »` : (currentCategoryName || t('products.title'));
+
+  // Filtres actifs, retirables d'un clic
+  const chips = [
+    debouncedSearch && [`« ${debouncedSearch} »`, clearSearch],
+    currentCategoryName && [currentCategoryName, () => chooseCategory('')],
+    (committedPrice[0] > 0 || committedPrice[1] < 10000000) && [`${formatPrice(committedPrice[0])} – ${formatPrice(committedPrice[1])}`, () => { setPriceRange([0, 10000000]); setCommittedPrice([0, 10000000]); }],
+    tech.norm && [`Norme ${tech.norm}`, () => { setNorm(''); setTech((x) => ({ ...x, norm: '' })); }],
+    tech.spec_key && tech.spec_value && [`${tech.spec_key} = ${tech.spec_value}`, () => { setSpecKey(''); setSpecValue(''); setTech((x) => ({ ...x, spec_key: '', spec_value: '' })); }],
+    promoOnly && ['En promotion', togglePromo],
+    city && deliverableOnly && [`Livre à ${city}`, () => setDeliverableOnly(false)],
+  ].filter(Boolean);
+
+  const label = 'text-[13px] font-bold text-slate-900 mb-2 block';
+  const section = 'py-4 border-t border-slate-100 first:border-t-0 first:pt-0';
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <nav className="flex items-center gap-2 text-sm mb-6">
-          <Link to="/" className="text-slate-500 hover:text-primary">Accueil</Link>
-          <span className="text-slate-400">/</span>
-          <span className="text-slate-900">{currentCategoryName || t('products.title')}</span>
-        </nav>
+      <PageShell>
+        <PageBanner
+          crumbs={[['Accueil', '/'], ...(currentCategoryName || debouncedSearch ? [['Produits', '/products'], [currentCategoryName || 'Recherche']] : [['Produits']])]}
+          title={title}
+          sub={<>{loading ? '…' : totalCount.toLocaleString('fr-FR')} {t('products.count')} · fournisseurs vérifiés du Cameroun</>}
+        >
+          {categories.length > 0 && (
+            <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto no-scrollbar" role="list" aria-label="Catégories">
+              {[{ id: '', name: 'Toutes les catégories' }, ...categories].map((c) => {
+                const on = (categoryId || '') === c.id;
+                const Icon = c.id ? categoryIcon(c.icon) : SquaresFour;
+                return (
+                  <button key={c.id || 'all'} type="button" role="listitem" onClick={() => chooseCategory(c.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
+                      on ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-accent hover:text-accent'}`}>
+                    <Icon size={16} weight={on ? 'fill' : 'duotone'} />{c.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </PageBanner>
 
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
-          <div>
-            <h1 className="section-heading">{currentCategoryName || t('products.title')}</h1>
-            <p className="text-slate-500 mt-1">{loading ? "…" : totalCount} {t('products.count')}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Select value={`${sortBy}-${sortOrder}`} onValueChange={(val) => {
-              const [by, order] = val.split('-'); setSortBy(by); setSortOrder(order);
-            }}>
-              <SelectTrigger className="w-[180px]">
-                <SortAscending className="w-4 h-4 mr-2" />
-                <SelectValue placeholder={t('common.sort')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="created_at-desc">{t('products.sort.recent')}</SelectItem>
-                <SelectItem value="price-asc">{t('products.sort.priceAsc')}</SelectItem>
-                <SelectItem value="price-desc">{t('products.sort.priceDesc')}</SelectItem>
-                <SelectItem value="rating-desc">Mieux notés</SelectItem>
-                <SelectItem value="lead_time_days-asc">Délai le plus court</SelectItem>
-                {city && <SelectItem value="delivered_price-asc">Prix livré à {city}</SelectItem>}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" className="lg:hidden" onClick={() => setShowFilters(!showFilters)}>
-              <Funnel className="w-4 h-4 mr-2" />{t('common.filters')} {activeFiltersCount > 0 && `(${activeFiltersCount})`}
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-col lg:flex-row gap-8">
-          <aside className={`lg:w-64 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}>
-            <div className="bg-white border border-slate-200 rounded-lg p-6 sticky top-24">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="font-heading font-bold text-lg">{t('common.filters')}</h2>
-                {activeFiltersCount > 0 && (
-                  <button onClick={clearFilters} className="text-sm text-accent hover:underline">{t('products.filter.clear')}</button>
-                )}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          {/* Filtres : colonne collante sur grand écran, panneau latéral sur mobile */}
+          <aside className={showFilters ? 'fixed inset-0 z-[60] flex lg:static lg:z-auto lg:block' : 'hidden lg:block'}>
+            {showFilters && <button type="button" aria-label="Fermer les filtres" onClick={() => setShowFilters(false)} className="lg:hidden absolute inset-0 bg-slate-900/40" />}
+            <div className="relative w-[86%] max-w-sm h-full overflow-y-auto bg-white p-5 lg:w-auto lg:max-w-none lg:h-auto lg:overflow-visible lg:rounded-xl lg:border lg:border-slate-200 lg:sticky lg:top-[128px]">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-heading font-bold text-base flex items-center gap-2"><Funnel size={18} />{t('common.filters')}</h2>
+                <div className="flex items-center gap-3">
+                  {activeFiltersCount > 0 && (
+                    <button onClick={clearFilters} className="text-xs font-medium text-accent hover:underline">{t('products.filter.clear')}</button>
+                  )}
+                  <button type="button" onClick={() => setShowFilters(false)} className="lg:hidden p-1 text-slate-500" aria-label="Fermer"><X size={18} /></button>
+                </div>
               </div>
-              <div className="mb-6">
-                <label className="text-sm font-semibold text-slate-700 mb-2 block">{t('common.search')}</label>
+
+              <div className={section}>
+                <label className={label}>{t('common.search')}</label>
                 <form onSubmit={handleSearch} className="relative">
-                  <Input placeholder={t('products.filter.search')} value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10" />
-                  <button type="submit" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary">
-                    <MagnifyingGlass className="w-5 h-5" />
+                  <Input placeholder={t('products.filter.search')} value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10 rounded-full" />
+                  <button type="submit" aria-label={t('common.search')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-accent">
+                    <MagnifyingGlass className="w-4 h-4" />
                   </button>
                 </form>
               </div>
-              <div className="mb-6">
-                <label className="text-sm font-semibold text-slate-700 mb-2 block">Livrer à</label>
+
+              <div className={section}>
+                <span className={label}>{t('products.filter.category')}</span>
+                <ul className="max-h-64 overflow-y-auto -mx-2 pr-1">
+                  {[{ id: '', name: t('products.filter.all') }, ...categories].map((c) => {
+                    const on = (categoryId || '') === c.id;
+                    return (
+                      <li key={c.id || 'all'}>
+                        <button type="button" onClick={() => chooseCategory(c.id)}
+                          className={`w-full text-left flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${on ? 'bg-accent/10 text-accent font-semibold' : 'text-slate-700 hover:bg-slate-50 hover:text-accent'}`}>
+                          <span className="truncate">{c.name}</span>{on && <Check size={14} weight="bold" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className={section}>
+                <label className={label}>Livrer à</label>
                 <Select value={city || 'none'} onValueChange={(v) => setCity(v === 'none' ? '' : v)}>
                   <SelectTrigger data-testid="delivery-city"><SelectValue placeholder="Choisir une ville" /></SelectTrigger>
                   <SelectContent>
@@ -238,30 +278,22 @@ const ProductsPage = () => {
                 </Select>
                 {city && (
                   <label className="flex items-center gap-2 text-sm text-slate-700 mt-2 cursor-pointer">
-                    <input type="checkbox" checked={deliverableOnly} onChange={(e) => setDeliverableOnly(e.target.checked)} />
+                    <input type="checkbox" className="accent-[#FF6A00]" checked={deliverableOnly} onChange={(e) => setDeliverableOnly(e.target.checked)} />
                     Seulement les fournisseurs qui livrent {city}
                   </label>
                 )}
               </div>
-              <div className="mb-6">
-                <label className="text-sm font-semibold text-slate-700 mb-2 block">{t('products.filter.category')}</label>
-                <Select value={categoryId || 'all'} onValueChange={(v) => { setCategoryId(v === 'all' ? '' : v); }}>
-                  <SelectTrigger><SelectValue placeholder={t('products.filter.all')} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t('products.filter.all')}</SelectItem>
-                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="mb-6">
-                <label className="text-sm font-semibold text-slate-700 mb-4 block">{t('products.filter.price')}</label>
-                <Slider value={priceRange} onValueChange={setPriceRange} onValueCommit={(v) => { setCommittedPrice(v); }} min={0} max={10000000} step={50000} className="mb-4" />
-                <div className="flex justify-between text-sm text-slate-600">
+
+              <div className={section}>
+                <label className={label}>{t('products.filter.price')}</label>
+                <Slider value={priceRange} onValueChange={setPriceRange} onValueCommit={(v) => { setCommittedPrice(v); }} min={0} max={10000000} step={50000} className="my-3" />
+                <div className="flex justify-between text-xs text-slate-600">
                   <span>{formatPrice(priceRange[0])}</span><span>{formatPrice(priceRange[1])}</span>
                 </div>
               </div>
-              <form onSubmit={applyTech} className="mb-6 space-y-2" data-testid="tech-filters">
-                <label className="text-sm font-semibold text-slate-700 block">Caractéristiques techniques</label>
+
+              <form onSubmit={applyTech} className={`${section} space-y-2`} data-testid="tech-filters">
+                <label className={label}>Caractéristiques techniques</label>
                 <Input placeholder="Norme (ex. NF EN 10025)" value={norm} onChange={(e) => setNorm(e.target.value)} />
                 {catAttributes.length > 0 ? (
                   <Select value={specKey || 'none'} onValueChange={(v) => setSpecKey(v === 'none' ? '' : v)}>
@@ -275,49 +307,88 @@ const ProductsPage = () => {
                   <Input placeholder="Attribut (ex. Nuance)" value={specKey} onChange={(e) => setSpecKey(e.target.value)} />
                 )}
                 <Input placeholder="Valeur (ex. S275)" value={specValue} onChange={(e) => setSpecValue(e.target.value)} />
-                <Button type="submit" variant="outline" size="sm" className="w-full">Appliquer</Button>
+                <button type="submit" className="w-full h-9 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 transition-colors">Appliquer</button>
               </form>
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 mb-6 cursor-pointer">
-                <input type="checkbox" checked={promoOnly} onChange={togglePromo} data-testid="promo-only" />
-                En promotion uniquement
-              </label>
-              <Button className="w-full lg:hidden mt-4" onClick={() => setShowFilters(false)}>{t('products.filter.apply')}</Button>
+
+              <div className={section}>
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                  <input type="checkbox" className="accent-[#FF6A00]" checked={promoOnly} onChange={togglePromo} data-testid="promo-only" />
+                  En promotion uniquement
+                </label>
+              </div>
+
+              <button type="button" className="w-full lg:hidden mt-2 h-11 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold text-sm" onClick={() => setShowFilters(false)}>
+                {t('products.filter.apply')}{!loading ? ` · ${totalCount} ${t('products.count')}` : ''}
+              </button>
             </div>
           </aside>
 
-          <div className="flex-1">
-            <ProductGrid products={products} loading={loading} />
-            {/* Load More — cursor-based (O(log N)) quand sort=date, sinon skip */}
-            {!loading && hasMore && (
-              <div className="mt-10 flex flex-col items-center gap-2">
-                <Button
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  variant="outline"
-                  className="px-8 py-3 border-slate-300 hover:border-primary hover:text-primary transition-colors"
-                >
-                  {loadingMore ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                      Chargement…
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <ArrowDown className="w-4 h-4" />
-                      Voir plus de produits
-                    </span>
-                  )}
-                </Button>
-                <p className="text-xs text-slate-400">
-                  {products.length} / {totalCount} produits
+          <div className="min-w-0">
+            {/* Barre d'outils : filtres actifs, promo, tri */}
+            <Panel className="mb-3 px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setShowFilters(true)}
+                className="lg:hidden inline-flex items-center gap-1.5 rounded-full border border-slate-300 px-3 h-9 text-sm font-semibold text-slate-800">
+                <Funnel size={16} />{t('common.filters')}{activeFiltersCount > 0 && <span className="ml-0.5 min-w-5 h-5 px-1 rounded-full bg-accent text-white text-[11px] flex items-center justify-center">{activeFiltersCount}</span>}
+              </button>
+              <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">
+                {chips.length === 0 ? (
+                  <span className="hidden sm:inline text-sm text-slate-500">{loading ? 'Chargement…' : `${totalCount.toLocaleString('fr-FR')} ${t('products.count')}`}</span>
+                ) : chips.map(([text, remove]) => (
+                  <span key={text} className="inline-flex items-center gap-1 rounded-full bg-accent/10 text-accent text-xs font-medium pl-2.5 pr-1 py-1">
+                    {text}
+                    <button type="button" onClick={remove} aria-label={`Retirer ${text}`} className="w-4 h-4 rounded-full hover:bg-accent/20 flex items-center justify-center"><X size={10} weight="bold" /></button>
+                  </span>
+                ))}
+              </div>
+              <button type="button" onClick={togglePromo}
+                className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-3 h-9 text-sm font-medium transition-colors ${promoOnly ? 'bg-accent border-accent text-white' : 'border-slate-300 text-slate-700 hover:border-accent hover:text-accent'}`}>
+                <Lightning size={15} weight="fill" /> Promotions
+              </button>
+              <Select value={`${sortBy}-${sortOrder}`} onValueChange={(val) => {
+                const [by, order] = val.split('-'); setSortBy(by); setSortOrder(order);
+              }}>
+                <SelectTrigger className="w-auto min-w-[150px] h-9 rounded-full text-sm">
+                  <SortAscending className="w-4 h-4 mr-1.5 shrink-0" />
+                  <SelectValue placeholder={t('common.sort')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="created_at-desc">{t('products.sort.recent')}</SelectItem>
+                  <SelectItem value="price-asc">{t('products.sort.priceAsc')}</SelectItem>
+                  <SelectItem value="price-desc">{t('products.sort.priceDesc')}</SelectItem>
+                  <SelectItem value="rating-desc">Mieux notés</SelectItem>
+                  <SelectItem value="lead_time_days-asc">Délai le plus court</SelectItem>
+                  {city && <SelectItem value="delivered_price-asc">Prix livré à {city}</SelectItem>}
+                </SelectContent>
+              </Select>
+            </Panel>
+
+            <ProductGrid products={products} loading={loading} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" skeletons={12}
+              empty={(
+                <Panel className="text-center py-12 px-6">
+                  <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center"><MagnifyingGlass size={22} /></span>
+                  <p className="font-heading font-bold text-lg text-slate-900">Aucun produit ne correspond</p>
+                  <p className="text-sm text-slate-500 mt-1">Retirez un filtre, ou demandez un devis : les fournisseurs vous proposent leurs offres.</p>
+                  {activeFiltersCount > 0 && <button type="button" onClick={clearFilters} className="mt-4 inline-flex items-center rounded-full border border-slate-300 hover:border-slate-900 px-5 h-10 text-sm font-semibold">{t('products.filter.clear')}</button>}
+                </Panel>
+              )} />
+
+            {/* Voir plus : par curseur quand on trie par date, sinon par décalage */}
+            {!loading && products.length > 0 && (
+              <div className="mt-6 flex flex-col items-center gap-2">
+                {hasMore ? (
+                  <button type="button" onClick={loadMore} disabled={loadingMore}
+                    className="inline-flex items-center gap-2 rounded-full bg-slate-900 hover:bg-primary text-white px-6 py-2.5 text-sm font-semibold transition-colors disabled:opacity-70">
+                    {loadingMore ? <CircleNotch size={16} className="animate-spin" /> : <ArrowDown size={16} />}
+                    {loadingMore ? 'Chargement…' : 'Voir plus de produits'}
+                  </button>
+                ) : null}
+                <p className="text-xs text-slate-500">
+                  {hasMore ? `${products.length} sur ${totalCount} produits` : `${products.length} produit${products.length !== 1 ? 's' : ''} affiché${products.length !== 1 ? 's' : ''}`}
                 </p>
               </div>
             )}
-            {!loading && !hasMore && products.length > 0 && (
-              <p className="mt-10 text-center text-sm text-slate-400">
-                {products.length} produit{products.length !== 1 ? 's' : ''} affiché{products.length !== 1 ? 's' : ''}
-              </p>
-            )}
+
+            <div className="mt-8"><RfqBanner initialProduct={debouncedSearch} title={debouncedSearch ? `Pas exactement « ${debouncedSearch} » ?` : 'Vous ne trouvez pas votre produit ?'} /></div>
           </div>
         </div>
 
@@ -327,7 +398,7 @@ const ProductsPage = () => {
             <Button onClick={handleFinishRfqSelection} className="w-full bg-accent hover:bg-accent-hover">Terminer ma demande de devis</Button>
           </div>
         )}
-      </div>
+      </PageShell>
     </Layout>
   );
 };

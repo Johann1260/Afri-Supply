@@ -225,7 +225,7 @@ const SuppliersPage = () => {
               <h2 className="font-heading font-semibold mb-4">
                 {lang === 'fr' ? 'Produits' : 'Products'} ({supplierProducts.length})
               </h2>
-              <ProductGrid products={supplierProducts} loading={loading} />
+              <ProductGrid products={supplierProducts} loading={loading} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" />
             </div>
           </div>
         </div>
