@@ -36,6 +36,7 @@ import { paymentAPI, mobileMoneyAPI, deliveryAPI, checkoutAPI, ordersAPI, addres
 import { useTr, apiError } from '../lib/tr';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
+import { PageShell, PageBanner, CheckoutSteps } from '../components/design';
 
 // P1 FIX: liste des pays CEMAC pour le sélecteur d'adresse
 const CEMAC_COUNTRIES = ['Cameroun']; // marchés ouverts : ajouter un pays quand livraison et paiement y sont actifs
@@ -325,11 +326,11 @@ const CheckoutPage = () => {
   if (paymentStatus === 'checking') {
     return (
       <Layout>
-        <div className="max-w-md mx-auto px-4 py-20 text-center">
+        <div className="bg-slate-100/70 min-h-[60vh] py-12 px-4"><div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 px-6 py-10 text-center">
           <Spinner className="w-12 h-12 mx-auto text-accent animate-spin mb-4" />
           <h1 className="font-heading font-bold text-2xl mb-2">{t('checkout.checking')}</h1>
           <p className="text-slate-500">{t('checkout.please.wait')}</p>
-        </div>
+        </div></div>
       </Layout>
     );
   }
@@ -337,7 +338,7 @@ const CheckoutPage = () => {
   if (paymentStatus === 'success') {
     return (
       <Layout>
-        <div className="max-w-md mx-auto px-4 py-20 text-center">
+        <div className="bg-slate-100/70 min-h-[60vh] py-12 px-4"><div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 px-6 py-10 text-center">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle className="w-10 h-10 text-green-600" weight="fill" />
           </div>
@@ -360,7 +361,7 @@ const CheckoutPage = () => {
               </Button>
             )}
           </div>
-        </div>
+        </div></div>
       </Layout>
     );
   }
@@ -368,7 +369,7 @@ const CheckoutPage = () => {
   if (paymentStatus === 'failed') {
     return (
       <Layout>
-        <div className="max-w-md mx-auto px-4 py-20 text-center">
+        <div className="bg-slate-100/70 min-h-[60vh] py-12 px-4"><div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 px-6 py-10 text-center">
           <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <XCircle className="w-10 h-10 text-red-600" weight="fill" />
           </div>
@@ -382,7 +383,7 @@ const CheckoutPage = () => {
           >
             Retour au panier
           </Button>
-        </div>
+        </div></div>
       </Layout>
     );
   }
@@ -392,19 +393,25 @@ const CheckoutPage = () => {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h1 className="section-heading mb-8">{t('checkout.title')}</h1>
-
-        <div className="grid lg:grid-cols-3 gap-8">
+      <PageShell>
+      <PageBanner
+        crumbs={[[tr('Accueil', 'Home'), '/'], ...(payOrder ? [] : [[t('cart.title'), '/cart']]), [t('checkout.title')]]}
+        title={t('checkout.title')}
+        sub={tr('Adresse, moyen de paiement, puis validation. Le paiement reste bloqué jusqu’à la livraison.', 'Address, payment method, then confirm. Payment is held until delivery.')}
+      >
+        <CheckoutSteps step={2} labels={[tr('Panier', 'Cart'), tr('Livraison et paiement', 'Delivery and payment'), tr('Confirmation', 'Confirmation')]} />
+      </PageBanner>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mt-4 grid lg:grid-cols-[1fr_22rem] gap-4 lg:gap-6 items-start">
           {/* Checkout form */}
-          <div className="lg:col-span-2">
-            <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="min-w-0">
+            <form onSubmit={handleSubmit} className="space-y-4">
 
               {/* P1 FIX: Adresse de livraison */}
-              <div className="bg-white border border-slate-200 rounded-lg p-6">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                    <MapPin className="w-5 h-5 text-primary" />
+                  <div className="w-10 h-10 bg-accent/10 rounded-full flex items-center justify-center">
+                    <MapPin className="w-5 h-5 text-accent" weight="duotone" />
                   </div>
                   <h2 className="font-heading font-bold text-lg">{t('checkout.address')}</h2>
                 </div>
@@ -498,10 +505,10 @@ const CheckoutPage = () => {
               </div>
 
               {/* Payment method */}
-              <div className="bg-white border border-slate-200 rounded-lg p-6">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                    <CreditCard className="w-5 h-5 text-primary" />
+                  <div className="w-10 h-10 bg-accent/10 rounded-full flex items-center justify-center">
+                    <CreditCard className="w-5 h-5 text-accent" weight="duotone" />
                   </div>
                   <h2 className="font-heading font-bold text-lg">{t('checkout.payment')}</h2>
                 </div>
@@ -517,8 +524,8 @@ const CheckoutPage = () => {
                     };
                     const [Icon, title, sub] = META[m];
                     return (
-                      <label key={m} className={`flex items-center gap-4 p-4 border rounded-lg cursor-pointer transition-colors ${
-                        formData.payment_method === m ? 'border-accent bg-accent/5' : 'border-slate-200'}`}>
+                      <label key={m} className={`flex items-center gap-4 p-4 border rounded-xl cursor-pointer transition-colors ${
+                        formData.payment_method === m ? 'border-accent bg-accent/5 ring-1 ring-accent/30' : 'border-slate-200 hover:border-slate-300'}`}>
                         <input type="radio" name="payment_method" value={m} checked={formData.payment_method === m}
                           onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })} className="w-4 h-4 text-accent" />
                         <Icon className="w-6 h-6 text-slate-600" />
@@ -533,7 +540,7 @@ const CheckoutPage = () => {
               </div>
 
               {/* Notes */}
-              <div className="bg-white border border-slate-200 rounded-lg p-6">
+              <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
                 <Label htmlFor="notes">{t('checkout.notes')}</Label>
                 <Textarea
                   id="notes"
@@ -547,7 +554,7 @@ const CheckoutPage = () => {
               <Button 
                 type="submit"
                 size="lg"
-                className="w-full bg-accent hover:bg-accent-hover"
+                className="w-full h-12 rounded-full text-base bg-accent hover:bg-accent-hover"
                 disabled={loading || !formData.payment_method || (!payOrderId && (quoting || !quote || undeliverable))}
                 data-testid="submit-order"
               >
@@ -557,8 +564,8 @@ const CheckoutPage = () => {
           </div>
 
           {/* Order summary */}
-          <div className="lg:col-span-1">
-            <div className="bg-white border border-slate-200 rounded-lg p-6 sticky top-24">
+          <aside className="lg:sticky lg:top-[128px]">
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
               <h2 className="font-heading font-bold text-lg mb-4">{t('cart.summary')}</h2>
               
               <div className="space-y-3 mb-4 max-h-64 overflow-y-auto">
@@ -622,7 +629,7 @@ const CheckoutPage = () => {
 
                 <div className="border-t pt-2 flex justify-between font-heading font-bold text-lg">
                   <span>{t('cart.total')}</span>
-                  <span className="text-primary">{formatPrice(total)}</span>
+                  <span className="font-heading font-black text-2xl text-slate-900">{formatPrice(total)}</span>
                 </div>
               </div>
 
@@ -633,9 +640,10 @@ const CheckoutPage = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
+      </PageShell>
 
       {/* Mobile Money Dialog */}
       <Dialog open={mobileMoneyDialogOpen} onOpenChange={setMobileMoneyDialogOpen}>

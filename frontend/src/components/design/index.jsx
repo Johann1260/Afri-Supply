@@ -248,3 +248,23 @@ export function PhotoTile({ to, img, title, sub, className = 'aspect-[4/3]' }) {
 export const Panel = ({ as: Tag = 'section', className = '', children, ...rest }) => (
   <Tag className={`bg-white rounded-xl border border-slate-200 ${className}`} {...rest}>{children}</Tag>
 );
+
+/** Étapes du parcours d'achat : panier, livraison et paiement, confirmation. */
+export function CheckoutSteps({ step = 1, labels = ['Panier', 'Livraison et paiement', 'Confirmation'] }) {
+  return (
+    <ol className="mt-4 flex items-center gap-2 sm:gap-3 text-xs sm:text-sm" aria-label="Étapes de la commande">
+      {labels.map((l, i) => {
+        const n = i + 1; const done = n < step; const on = n === step;
+        return (
+          <React.Fragment key={l}>
+            {i > 0 && <span className={`h-px flex-1 max-w-16 ${done || on ? 'bg-accent' : 'bg-slate-300'}`} />}
+            <li className={`flex items-center gap-1.5 shrink-0 ${on ? 'text-slate-900 font-semibold' : done ? 'text-accent' : 'text-slate-400'}`} aria-current={on ? 'step' : undefined}>
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${on ? 'bg-accent text-white' : done ? 'bg-accent/15 text-accent' : 'bg-slate-200 text-slate-500'}`}>{done ? '✓' : n}</span>
+              <span className={on ? '' : 'hidden sm:inline'}>{l}</span>
+            </li>
+          </React.Fragment>
+        );
+      })}
+    </ol>
+  );
+}

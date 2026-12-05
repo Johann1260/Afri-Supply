@@ -19,6 +19,7 @@ import { rfqAPI, quotationsAPI, productsAPI, categoriesAPI } from '../lib/api';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
 import LotRFQCreate from '../components/rfq/LotRFQCreate';
+import { PageShell, PageBanner, Panel } from '../components/design';
 
 // ── Status meta (labels resolved via t() at render time) ─────────────────────
 const STATUS_KEYS = {
@@ -45,21 +46,21 @@ function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
   const { t } = useLocale();
   const isPublic = rfq.rfq_type === 'public';
   return (
-    <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => onView(rfq.id)}>
-      <CardContent className="p-4 space-y-2">
+    <article className="bg-white rounded-xl border border-slate-200 hover:border-accent/50 hover:shadow-md transition cursor-pointer" onClick={() => onView(rfq.id)}>
+      <div className="p-4 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {isPublic
-              ? <Globe size={16} className="text-blue-500 shrink-0" />
-              : <Lock size={16} className="text-gray-400 shrink-0" />}
-            <span className="font-medium text-sm truncate">
+              ? <Globe size={16} className="text-sky-600 shrink-0" />
+              : <Lock size={16} className="text-slate-400 shrink-0" />}
+            <span className="font-heading font-bold text-[15px] text-slate-900 truncate">
               {rfq.title || rfq.product_name || rfq.rfq_number}
             </span>
           </div>
           <StatusBadge status={rfq.status} />
         </div>
 
-        <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">
           <span>{t('rfq.qty')} : <strong className="text-gray-800">{rfq.quantity} {rfq.unit || 'unités'}</strong></span>
           {rfq.target_price && <span>{t('rfq.budget')} : <strong className="text-gray-800">{formatPrice(rfq.target_price)}</strong></span>}
           {rfq.quote_count > 0 && <span>{t('rfq.quote')} : <strong className="text-blue-600">{rfq.quote_count}</strong></span>}
@@ -70,17 +71,19 @@ function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
           <span className="text-xs text-gray-400">{rfq.rfq_number}</span>
           <div className="flex gap-2" onClick={e => e.stopPropagation()}>
             {isSupplier && rfq.status === 'open' && (
-              <Button size="sm" variant="outline" onClick={() => (rfq.unit === 'lot' ? onView(rfq.id) : onSubmitQuote(rfq))}>
+              <button type="button" onClick={() => (rfq.unit === 'lot' ? onView(rfq.id) : onSubmitQuote(rfq))}
+                className="rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold px-3.5 h-8">
                 {t('rfq.submitQuote')}
-              </Button>
+              </button>
             )}
-            <Button size="sm" variant="ghost" onClick={() => onView(rfq.id)}>
-              {t('rfq.view')} <ArrowRight size={14} className="ml-1" />
-            </Button>
+            <button type="button" onClick={() => onView(rfq.id)}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-300 hover:border-slate-900 text-xs font-semibold text-slate-800 px-3.5 h-8">
+              {t('rfq.view')} <ArrowRight size={13} />
+            </button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }
 
@@ -404,138 +407,137 @@ export default function RFQPage() {
 
   const totalPages = Math.ceil(total / LIMIT);
 
+  const tr = (fr, en) => (locale === 'en' ? en : fr);
+  const chip = (on) => `shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs sm:text-sm transition-colors ${on ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-accent hover:text-accent'}`;
+  const title = !user ? tr('Demande de devis', 'Request a quote') : isSupplier ? t('rfq.publicTitle') : t('rfq.myTitle');
+
   return (
     <Layout>
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">
-              {!user ? (locale === 'en' ? 'Request a quote' : 'Demande de devis') : isSupplier ? t('rfq.publicTitle') : t('rfq.myTitle')}
-            </h1>
-            <p className="text-sm text-gray-500 mt-0.5">
-              {!user
-                ? (locale === 'en' ? 'Describe your need, verified suppliers send you their offers.' : 'Décrivez votre besoin, des fournisseurs vérifiés vous envoient leurs offres.')
-                : isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
-            </p>
-          </div>
-          {isBuyer && (
+      <PageShell>
+        <PageBanner
+          crumbs={[[tr('Accueil', 'Home'), '/'], [title]]}
+          title={title}
+          sub={!user
+            ? tr('Décrivez votre besoin, des fournisseurs vérifiés vous envoient leurs offres.', 'Describe your need, verified suppliers send you their offers.')
+            : isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
+          aside={isBuyer && (
             <div className="flex gap-2 flex-wrap">
-              <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
-                <Plus size={16} className="mr-1" /> {locale === 'en' ? 'Multi-lot request / sourcing' : 'Demande par lots / sourcing'}
-              </Button>
-              <Button variant="outline" onClick={() => setShowCreate(true)}>
-                <Plus size={16} className="mr-1" /> {t('rfq.newRequest')}
-              </Button>
+              <button type="button" onClick={() => setShowLots(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover text-white text-sm font-semibold h-10 px-5 transition-colors">
+                <Plus size={16} /> {tr('Demande par lots / sourcing', 'Multi-lot request / sourcing')}
+              </button>
+              <button type="button" onClick={() => setShowCreate(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 hover:border-slate-900 bg-white text-slate-800 text-sm font-semibold h-10 px-5 transition-colors">
+                <Plus size={16} /> {t('rfq.newRequest')}
+              </button>
             </div>
           )}
-          <LotRFQCreate open={showLots} onClose={() => setShowLots(false)} />
-        </div>
+        />
+        <LotRFQCreate open={showLots} onClose={() => setShowLots(false)} />
 
-        {/* Visiteur : explication et formulaire, sans liste */}
-        {!user && (
-          <Card>
-            <CardContent className="p-6 sm:p-8">
-              <ol className="grid gap-5 sm:grid-cols-3">
-                {[
-                  ['1', locale === 'en' ? 'Describe your need' : 'Décrivez votre besoin', locale === 'en' ? 'Product, quantity, delivery city. No account needed.' : 'Produit, quantité, ville de livraison. Sans compte.'],
-                  ['2', locale === 'en' ? 'Receive offers' : 'Recevez des offres', locale === 'en' ? 'Verified suppliers reply with price and lead time.' : 'Des fournisseurs vérifiés répondent avec prix et délai.'],
-                  ['3', locale === 'en' ? 'Compare and order' : 'Comparez et commandez', locale === 'en' ? 'Payment held until delivery.' : 'Paiement bloqué jusqu’à la livraison.'],
-                ].map(([n, title, sub]) => (
-                  <li key={n} className="flex gap-3">
-                    <span className="w-8 h-8 shrink-0 rounded-full bg-accent text-white font-bold flex items-center justify-center">{n}</span>
-                    <div><p className="font-semibold text-slate-900">{title}</p><p className="text-sm text-slate-500">{sub}</p></div>
-                  </li>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Visiteur : explication et formulaire, sans liste */}
+          {!user && (
+            <>
+              <section className="mt-4 rounded-xl overflow-hidden bg-primary text-white grid lg:grid-cols-[1fr_22rem]">
+                <div className="p-6 sm:p-8">
+                  <p className="text-accent-light text-xs font-semibold uppercase tracking-wider">{tr('Comment ça marche', 'How it works')}</p>
+                  <h2 className="font-heading font-black text-2xl sm:text-3xl mt-1">{tr('Un besoin, plusieurs offres', 'One need, several offers')}</h2>
+                  <ol className="mt-5 grid sm:grid-cols-3 gap-4">
+                    {[
+                      ['1', tr('Décrivez votre besoin', 'Describe your need'), tr('Produit, quantité, ville de livraison. Sans compte.', 'Product, quantity, delivery city. No account needed.')],
+                      ['2', tr('Recevez des offres', 'Receive offers'), tr('Des fournisseurs vérifiés répondent avec prix et délai.', 'Verified suppliers reply with price and lead time.')],
+                      ['3', tr('Comparez et commandez', 'Compare and order'), tr('Paiement bloqué jusqu’à la livraison.', 'Payment held until delivery.')],
+                    ].map(([n, h, s]) => (
+                      <li key={n} className="flex gap-3">
+                        <span className="w-8 h-8 shrink-0 rounded-full bg-accent text-white font-bold flex items-center justify-center">{n}</span>
+                        <span><span className="block font-semibold">{h}</span><span className="block text-sm text-white/70">{s}</span></span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+                <div className="bg-white text-slate-900 p-5 sm:p-6 lg:m-4 lg:rounded-xl flex flex-col justify-center">
+                  <p className="font-bold">{tr('Commencez maintenant', 'Start now')}</p>
+                  <p className="text-sm text-slate-500 mt-1">{tr('Un produit ou plusieurs lots, en quelques minutes.', 'One product or several lots, in a few minutes.')}</p>
+                  <button type="button" onClick={() => setShowLots(true)}
+                    className="mt-4 w-full h-11 rounded-md bg-accent hover:bg-accent-hover text-white font-semibold text-sm inline-flex items-center justify-center gap-1.5 transition-colors">
+                    <Plus size={18} /> {tr('Commencer ma demande', 'Start my request')}
+                  </button>
+                  <p className="text-[11px] text-slate-500 text-center mt-2">
+                    {tr('Votre brouillon est conservé. Un compte n’est demandé que pour publier.', 'Your draft is kept. An account is only asked to publish.')}
+                  </p>
+                </div>
+              </section>
+              <div className="mt-4 bg-white rounded-xl border border-slate-200 grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+                {[[Buildings, tr('Fournisseurs vérifiés', 'Verified suppliers'), tr('Identité et entreprise contrôlées', 'Identity and business checked')],
+                  [Tag, tr('Prix comparables', 'Comparable prices'), tr('Offres côte à côte, prix livré compris', 'Offers side by side, delivery included')],
+                  [CheckCircle, tr('Paiement protégé', 'Protected payment'), tr('Le fournisseur est payé après la livraison', 'Supplier paid after delivery')]].map(([Icon, t1, t2]) => (
+                  <div key={t1} className="flex items-center gap-3 p-4">
+                    <Icon size={28} weight="duotone" className="text-primary shrink-0" />
+                    <div><p className="text-sm font-semibold text-slate-900">{t1}</p><p className="text-xs text-slate-500">{t2}</p></div>
+                  </div>
                 ))}
-              </ol>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Button size="lg" onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
-                  <Plus size={18} className="mr-1" /> {locale === 'en' ? 'Start my request' : 'Commencer ma demande'}
-                </Button>
-                <span className="text-xs text-slate-500">
-                  {locale === 'en' ? 'Your draft is kept. An account is only asked to publish.' : 'Votre brouillon est conservé. Un compte n’est demandé que pour publier.'}
-                </span>
               </div>
-            </CardContent>
-          </Card>
-        )}
+            </>
+          )}
 
-        {user && (<>
-        {/* Filters */}
-        <div className="flex gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-48">
-            <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <Input className="pl-9" placeholder={t('common.search') + '...'} value={search}
-              onChange={e => setSearch(e.target.value)} />
-          </div>
-          <Select value={statusFilter} onValueChange={v => { setStatusFilter(v === 'all' ? '' : v); setPage(1); }}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder={t('rfq.allStatuses')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('rfq.allStatuses')}</SelectItem>
+          {user && (<>
+          {/* Barre : recherche et statuts */}
+          <Panel className="mt-4 mb-3 px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input className="w-full h-9 rounded-full border border-slate-300 bg-white pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/40"
+                placeholder={t('common.search') + '...'} value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
+            <div className="w-full sm:w-auto sm:flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" className={chip(!statusFilter)} onClick={() => { setStatusFilter(''); setPage(1); }}>{t('rfq.allStatuses')}</button>
               {Object.entries(STATUS_KEYS).map(([k, v]) => (
-                <SelectItem key={k} value={k}>{t(v.tKey)}</SelectItem>
+                <button key={k} type="button" className={chip(statusFilter === k)} onClick={() => { setStatusFilter(k); setPage(1); }}>{t(v.tKey)}</button>
               ))}
-            </SelectContent>
-          </Select>
-        </div>
+            </div>
+          </Panel>
 
-        {/* Stats bar (buyer only) */}
-        {isBuyer && !loading && (
-          <div className="flex gap-4 text-sm text-gray-500 flex-wrap">
-            {Object.entries(STATUS_KEYS).map(([k, v]) => {
-              const count = rfqs.filter(r => r.status === k).length;
-              if (!count) return null;
-              return (
-                <span key={k}>
-                  <span className={`inline-block w-2 h-2 rounded-full mr-1 ${v.color.split(' ')[0]}`} />
-                  {t(v.tKey)} : <strong>{count}</strong>
-                </span>
-              );
-            })}
-          </div>
-        )}
-
-        {/* List */}
-        {loading ? (
-          <div className="flex justify-center py-16">
-            <Spinner size={32} className="animate-spin text-blue-500" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <Card>
-            <CardContent className="py-16 text-center text-gray-400">
-              <FileText size={48} className="mx-auto mb-3 opacity-30" />
-              <p className="font-medium">{t('rfq.none')}</p>
+          {/* List */}
+          {loading ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[...Array(4)].map((_, i) => <div key={i} className="h-36 bg-white rounded-xl border border-slate-200 animate-pulse" />)}
+            </div>
+          ) : filtered.length === 0 ? (
+            <Panel className="text-center py-14 px-6">
+              <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center"><FileText size={22} /></span>
+              <p className="font-heading font-bold text-lg text-slate-900">{t('rfq.none')}</p>
               {isBuyer && (
-                <Button className="mt-4" onClick={() => setShowCreate(true)}>
-                  <Plus size={16} className="mr-1" /> {t('rfq.create')}
-                </Button>
+                <button type="button" onClick={() => setShowLots(true)}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-accent hover:bg-accent-hover text-white px-5 h-10 text-sm font-semibold">
+                  <Plus size={16} /> {t('rfq.create')}
+                </button>
               )}
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {filtered.map(rfq => (
-              <RFQCard key={rfq.id} rfq={rfq}
-                isBuyer={isBuyer} isSupplier={isSupplier}
-                onView={id => navigate(`/rfq/${id}`)}
-                onSubmitQuote={r => setQuoteTarget(r)}
-              />
-            ))}
-          </div>
-        )}
+            </Panel>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {filtered.map(rfq => (
+                <RFQCard key={rfq.id} rfq={rfq}
+                  isBuyer={isBuyer} isSupplier={isSupplier}
+                  onView={id => navigate(`/rfq/${id}`)}
+                  onSubmitQuote={r => setQuoteTarget(r)}
+                />
+              ))}
+            </div>
+          )}
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>{t('rfq.prev')}</Button>
-            <span className="text-sm text-gray-500">{page} / {totalPages}</span>
-            <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>{t('rfq.next')}</Button>
-          </div>
-        )}
-        </>)}
-      </div>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-4">
+              <button type="button" disabled={page === 1} onClick={() => setPage(p => p - 1)}
+                className="rounded-full border border-slate-300 bg-white px-4 h-9 text-sm font-medium disabled:opacity-40">{t('rfq.prev')}</button>
+              <span className="text-sm text-slate-500">{page} / {totalPages}</span>
+              <button type="button" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}
+                className="rounded-full border border-slate-300 bg-white px-4 h-9 text-sm font-medium disabled:opacity-40">{t('rfq.next')}</button>
+            </div>
+          )}
+          </>)}
+        </div>
+      </PageShell>
 
       {/* Modals */}
       <CreateRFQModal open={showCreate} onClose={() => setShowCreate(false)} onSuccess={fetchRfqs} />
