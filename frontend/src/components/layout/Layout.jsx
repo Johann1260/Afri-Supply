@@ -75,6 +75,8 @@ const WhatsAppButton = ({ t }) => (
   </a>
 );
 
+const APP_AREA = /^\/(dashboard|messages|notifications|profile|invoices|orders|admin|onboarding|verify-phone|compare|rfq\/.)/;
+
 export const Layout = ({ children, title, description }) => {
   const location = useLocation();
   const { locale, t } = useLocale();
@@ -91,7 +93,8 @@ export const Layout = ({ children, title, description }) => {
   return (
     <div className="min-h-screen flex flex-col bg-background overflow-x-clip w-full">
       <Header />
-      <main className="flex-1">{children}</main>
+      {/* Espaces connectés : même fond gris clair que les pages vitrine, les blocs blancs s'en détachent. */}
+      <main className={`flex-1 ${APP_AREA.test(location.pathname) ? 'bg-slate-100/70' : ''}`}>{children}</main>
       <Footer />
       {/* Sur la messagerie, le bouton flottant recouvrirait le champ d'envoi. */}
       {!location.pathname.startsWith('/messages') && <WhatsAppButton t={t} />}

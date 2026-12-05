@@ -300,7 +300,7 @@ export default function RFQDetailPage() {
               className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 mb-2">
               <ArrowLeft size={15} /> Mes demandes
             </button>
-            <h1 className="text-xl font-bold">
+            <h1 className="font-heading font-black text-xl sm:text-2xl text-slate-900">
               {rfq.title || rfq.product_name || rfq.rfq_number}
             </h1>
             <div className="flex items-center gap-2 mt-1">

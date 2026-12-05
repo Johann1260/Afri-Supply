@@ -161,7 +161,7 @@ const OrderDetailPage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
             <p className="text-sm text-slate-500 font-mono">{order.order_number}</p>
-            <h1 className="font-heading font-bold text-2xl text-slate-900 mt-1">{t('orders.detail.title')}</h1>
+            <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900 mt-1">{t('orders.detail.title')}</h1>
             <p className="text-sm text-slate-500 mt-1">{t('orders.detail.placedOn')} {formatDate(order.created_at)}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

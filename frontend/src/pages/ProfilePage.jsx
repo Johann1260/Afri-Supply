@@ -120,7 +120,7 @@ const ProfilePage = () => {
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
           <div className="min-w-0">
-            <h1 className="font-heading font-bold text-2xl text-slate-900">{t('profile.title')}</h1>
+            <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900">{t('profile.title')}</h1>
             <p className="text-slate-500 mt-1 break-all">{user?.email}</p>
           </div>
           <div className="flex items-center gap-2">

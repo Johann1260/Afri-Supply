@@ -89,7 +89,7 @@
     }
     
     .section-heading {
-        @apply text-2xl md:text-3xl font-heading font-bold text-[#034168] tracking-tight;
+        @apply text-2xl md:text-3xl font-heading font-black text-slate-900 tracking-tight;
     }
     
     .overline {

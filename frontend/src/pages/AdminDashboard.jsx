@@ -157,7 +157,7 @@ export default function AdminDashboard() {
   }, [t]);
 
   return (
-    <div className="min-h-screen bg-slate-50 lg:flex">
+    <div className="min-h-screen bg-slate-100/70 lg:flex">
       <AdminSidebar active={tab} setActive={setTab} badges={badges} user={user} onLogout={logout}
         mobileOpen={mobileMenuOpen} onMobileClose={() => setMobileMenuOpen(false)} />
       <header className="lg:hidden sticky top-0 z-40 bg-primary text-white flex items-center gap-3 px-4 h-14 shadow">

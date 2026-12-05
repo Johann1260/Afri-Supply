@@ -128,7 +128,7 @@ export default function DashboardSupplier() {
     <Layout>
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold">{t('dash.supplier.title')}</h1>
+          <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900">{t('dash.supplier.title')}</h1>
           <div className="flex flex-wrap gap-2">
             {/* Onboarding link si pas encore de produits */}
             {products.length === 0 && (

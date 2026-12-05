@@ -33,7 +33,7 @@ export const StatCard = ({ icon: Icon, label, value, color = 'primary', trend })
           </span>
         )}
       </div>
-      <p className="text-base sm:text-2xl font-bold text-slate-900 break-words leading-tight">{value}</p>
+      <p className="font-heading font-black text-base sm:text-xl 2xl:text-2xl text-slate-900 break-words leading-tight">{value}</p>
       <p className="text-xs sm:text-sm text-slate-500 mt-0.5">{label}</p>
     </div>
   );

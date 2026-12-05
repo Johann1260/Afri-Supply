@@ -84,7 +84,7 @@ export default function InvoicesPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
-            <h1 className="font-heading font-bold text-2xl text-slate-900 flex items-center gap-3">
+            <h1 className="font-heading font-black text-2xl sm:text-3xl text-slate-900 flex items-center gap-3">
               <Receipt className="w-7 h-7 text-primary" weight="duotone" />
               {t('invoices.title')}
             </h1>
