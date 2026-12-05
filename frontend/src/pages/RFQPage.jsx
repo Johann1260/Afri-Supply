@@ -411,17 +411,14 @@ export default function RFQPage() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-bold">
-              {isSupplier ? t('rfq.publicTitle') : t('rfq.myTitle')}
+              {!user ? (locale === 'en' ? 'Request a quote' : 'Demande de devis') : isSupplier ? t('rfq.publicTitle') : t('rfq.myTitle')}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
+              {!user
+                ? (locale === 'en' ? 'Describe your need, verified suppliers send you their offers.' : 'Décrivez votre besoin, des fournisseurs vérifiés vous envoient leurs offres.')
+                : isSupplier ? t('rfq.publicSub') : t('rfq.mySub')}
             </p>
           </div>
-          {!user && (
-            <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
-              <Plus size={16} className="mr-1" /> {locale === 'en' ? 'Prepare a request' : 'Préparer une demande (sans compte)'}
-            </Button>
-          )}
           {isBuyer && (
             <div className="flex gap-2 flex-wrap">
               <Button onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
@@ -435,6 +432,35 @@ export default function RFQPage() {
           <LotRFQCreate open={showLots} onClose={() => setShowLots(false)} />
         </div>
 
+        {/* Visiteur : explication et formulaire, sans liste */}
+        {!user && (
+          <Card>
+            <CardContent className="p-6 sm:p-8">
+              <ol className="grid gap-5 sm:grid-cols-3">
+                {[
+                  ['1', locale === 'en' ? 'Describe your need' : 'Décrivez votre besoin', locale === 'en' ? 'Product, quantity, delivery city. No account needed.' : 'Produit, quantité, ville de livraison. Sans compte.'],
+                  ['2', locale === 'en' ? 'Receive offers' : 'Recevez des offres', locale === 'en' ? 'Verified suppliers reply with price and lead time.' : 'Des fournisseurs vérifiés répondent avec prix et délai.'],
+                  ['3', locale === 'en' ? 'Compare and order' : 'Comparez et commandez', locale === 'en' ? 'Payment held until delivery.' : 'Paiement bloqué jusqu’à la livraison.'],
+                ].map(([n, title, sub]) => (
+                  <li key={n} className="flex gap-3">
+                    <span className="w-8 h-8 shrink-0 rounded-full bg-accent text-white font-bold flex items-center justify-center">{n}</span>
+                    <div><p className="font-semibold text-slate-900">{title}</p><p className="text-sm text-slate-500">{sub}</p></div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Button size="lg" onClick={() => setShowLots(true)} className="bg-accent hover:bg-accent-hover">
+                  <Plus size={18} className="mr-1" /> {locale === 'en' ? 'Start my request' : 'Commencer ma demande'}
+                </Button>
+                <span className="text-xs text-slate-500">
+                  {locale === 'en' ? 'Your draft is kept. An account is only asked to publish.' : 'Votre brouillon est conservé. Un compte n’est demandé que pour publier.'}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {user && (<>
         {/* Filters */}
         <div className="flex gap-3 flex-wrap">
           <div className="relative flex-1 min-w-48">
@@ -508,6 +534,7 @@ export default function RFQPage() {
             <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>{t('rfq.next')}</Button>
           </div>
         )}
+        </>)}
       </div>
 
       {/* Modals */}

@@ -14,6 +14,7 @@ import PwaStatus from "./components/pwa/PwaStatus";
 
 // ── Pages publiques ───────────────────────────────────────────────────────────
 const HomePage             = lazyRetry(() => import("./pages/HomePage"));
+const HomeMockupPage       = lazyRetry(() => import("./pages/HomeMockupPage")); // maquette (aperçu)
 const ProductsPage         = lazyRetry(() => import("./pages/ProductsPage"));
 const PromotionsPage       = lazyRetry(() => import("./pages/PromotionsPage"));
 const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));
@@ -79,6 +80,7 @@ function App() {
                 <Routes>
                 {/* ── Publiques ──────────────────────────────────── */}
                 <Route path="/"                       element={<HomePage />} />
+                <Route path="/apercu-accueil"         element={<HomeMockupPage />} />
                 <Route path="/products"               element={<ProductsPage />} />
                 <Route path="/promotions"             element={<PromotionsPage />} />
                 <Route path="/compare"                element={<ComparePage />} />
@@ -95,6 +97,8 @@ function App() {
                 <Route path="/verify-email"           element={<VerifyEmailPage />} />
                 <Route path="/vendre"                 element={<SellPage />} />
                 <Route path="/sell"                   element={<SellPage />} />
+                {/* Demande de devis : ouverte à tous, le compte n'est demandé qu'au moment de publier */}
+                <Route path="/rfq"                    element={<RFQPage />} />
                 <Route path="/blog"                   element={<BlogPage />} />
                 <Route path="/blog/:id"               element={<BlogPage />} />
                 <Route path="/terms"                  element={<LegalPage />} />
@@ -110,7 +114,6 @@ function App() {
                   <Route path="/messages/:partnerId"     element={<MessagesPage />} />
                   <Route path="/notifications"           element={<NotificationsPage />} />
                   <Route path="/profile"                 element={<ProfilePage />} />
-                  <Route path="/rfq"                     element={<RFQPage />} />
                   <Route path="/rfq/:rfqId"              element={<RFQDetailPage />} />
                   <Route path="/invoices"                element={<InvoicesPage />} />
                   <Route path="/verify-phone"            element={<VerifyPhonePage />} />

@@ -26,6 +26,27 @@ export const Header = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount]       = useState(0);
+  // En-tête collant : il se compacte au défilement (barre du haut et menu masqués).
+  // Sur l'accueil, la grande recherche de la page suffit : celle de l'en-tête n'apparaît qu'une fois dépassée.
+  const [scrollY, setScrollY] = useState(0);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        setScrollY(y);
+        // hystérésis : évite le clignotement autour du seuil quand la hauteur de l'en-tête change
+        setCompact((c) => (c ? y > 40 : y > 140));
+      });
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, []);
+  const isHome = location.pathname === '/' || location.pathname === '/apercu-accueil';
+  const showHeaderSearch = !isHome || scrollY > 300;
 
   useEffect(() => {
     if (!isAuthenticated) { setUnreadCount(0); return; }
@@ -61,9 +82,9 @@ export const Header = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-50 glass-header">
+    <header className={`sticky top-0 z-50 glass-header transition-shadow ${compact ? '!bg-white/95 shadow-[0_4px_20px_-8px_rgba(3,65,104,0.25)]' : ''}`}>
       {/* Top bar */}
-      <div className="bg-primary text-white py-2">
+      <div className={`bg-primary text-white py-2 ${compact ? 'hidden' : ''}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center text-sm">
           <p className="hidden sm:block">
             {t('nav.tagline')}
@@ -85,16 +106,23 @@ export const Header = () => {
       </div>
 
       {/* Main header */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-[padding] ${compact ? 'py-2.5' : 'py-4'}`}>
         <div className="flex items-center gap-2 sm:gap-4">
           <Link to="/" className="flex items-center gap-2 flex-shrink-0" data-testid="logo-link">
             <img src="/logo.webp" alt="AfriSupply" className="h-8 sm:h-10 w-auto" />
           </Link>
 
           {/* Search — autocomplete */}
-          <div className="hidden md:flex flex-1 max-w-xl">
+          <div className={`hidden md:flex flex-1 max-w-xl transition-all duration-300 ${showHeaderSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
+            aria-hidden={!showHeaderSearch}>
             <SearchAutocomplete className="w-full" />
           </div>
+
+          {/* Demande de devis : toujours à portée, même sans compte */}
+          <Link to="/rfq" className="hidden lg:inline-flex items-center gap-1.5 shrink-0 rounded-full border border-accent/30 bg-accent/5 hover:bg-accent/10 text-accent font-semibold text-sm px-3.5 py-2 transition-colors" data-testid="header-rfq">
+            <FileText className="w-4 h-4" weight="bold" />
+            {locale === 'en' ? 'Request a quote' : 'Demande de devis'}
+          </Link>
 
           {/* Actions */}
           <div className="flex items-center gap-0.5 sm:gap-2 ml-auto">
@@ -227,7 +255,7 @@ export const Header = () => {
         </div>
 
         {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-6 mt-4 pt-4 border-t border-slate-200">
+        <nav className={`hidden md:flex items-center gap-6 mt-4 pt-4 border-t border-slate-200 ${compact ? '!hidden' : ''}`}>
           {navLinks.map((link) => (
             <Link
               key={link.href}
