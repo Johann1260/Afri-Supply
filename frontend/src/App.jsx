@@ -10,6 +10,7 @@ import { RequireBuyer }    from "./components/auth/RequireBuyer";
 import { RequireSupplier } from "./components/auth/RequireSupplier";
 import { RequireAdmin }    from "./components/auth/RequireAdmin";
 import ErrorBoundary from "./ErrorBoundary";
+import PwaStatus from "./components/pwa/PwaStatus";
 
 // ── Pages publiques ───────────────────────────────────────────────────────────
 const HomePage             = lazyRetry(() => import("./pages/HomePage"));
@@ -155,6 +156,7 @@ function App() {
             <CompareBar />
           </BrowserRouter>
           <Toaster position="top-right" richColors />
+          <PwaStatus />
         </CartProvider>
       </AuthProvider>
     </LocaleProvider>

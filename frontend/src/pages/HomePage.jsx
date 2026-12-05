@@ -49,8 +49,8 @@ const HomePage = () => {
         ]);
         setPublicStats(statsRes?.data || null);
 
-        setCategories(catRes?.data || []);
-        setPopularProducts(prodRes?.data || []);
+        setCategories(Array.isArray(catRes?.data) ? catRes.data : []);
+        setPopularProducts(Array.isArray(prodRes?.data) ? prodRes.data : []);
       } catch (error) {
         console.error('Failed to fetch data:', error);
       } finally {
