@@ -96,7 +96,7 @@ export const Layout = ({ children, title, description }) => {
       {/* Sur la messagerie, le bouton flottant recouvrirait le champ d'envoi. */}
       {!location.pathname.startsWith('/messages') && <WhatsAppButton t={t} />}
       {!location.pathname.startsWith('/messages') && !location.pathname.startsWith('/rfq') && (
-        <QuickRail mobileRfq={location.pathname === '/' || location.pathname === '/apercu-accueil'} />
+        <QuickRail mobileRfq={location.pathname === '/'} />
       )}
       <Toaster position="top-right" richColors />
     </div>

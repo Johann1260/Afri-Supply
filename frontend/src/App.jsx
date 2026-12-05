@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import { lazyRetry } from "./lib/lazyRetry";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { LocaleProvider } from "./context/LocaleContext";
@@ -14,7 +14,6 @@ import PwaStatus from "./components/pwa/PwaStatus";
 
 // ── Pages publiques ───────────────────────────────────────────────────────────
 const HomePage             = lazyRetry(() => import("./pages/HomePage"));
-const HomeMockupPage       = lazyRetry(() => import("./pages/HomeMockupPage")); // maquette (aperçu)
 const ProductsPage         = lazyRetry(() => import("./pages/ProductsPage"));
 const PromotionsPage       = lazyRetry(() => import("./pages/PromotionsPage"));
 const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));
@@ -82,7 +81,7 @@ function App() {
                 <Routes>
                 {/* ── Publiques ──────────────────────────────────── */}
                 <Route path="/"                       element={<HomePage />} />
-                <Route path="/apercu-accueil"         element={<HomeMockupPage />} />
+                <Route path="/apercu-accueil"         element={<Navigate to="/" replace />} />
                 <Route path="/products"               element={<ProductsPage />} />
                 <Route path="/promotions"             element={<PromotionsPage />} />
                 <Route path="/compare"                element={<ComparePage />} />
