@@ -4,6 +4,7 @@ import { ArrowRight } from '@phosphor-icons/react';
 import { categoriesAPI, statsAPI, productsAPI, blogAPI } from '../../lib/api';
 import { categoryIcon } from '../../lib/categoryIcons';
 import { getImageUrl, thumb, formatPrice } from '../../lib/utils';
+import { withRetry } from '../../lib/retry';
 
 // Panneaux déroulants de la navigation (au survol), inspirés des grands sites B2B :
 // une carte d'accroche avec chiffres clés, des vignettes avec de vraies photos du site
@@ -15,13 +16,16 @@ const loadMenuData = () => {
   if (cache) return Promise.resolve(cache);
   if (!pending) {
     pending = Promise.all([
-      categoriesAPI.getAll().then(arr).catch(() => []),
-      statsAPI.getPublic().then((r) => r?.data || {}).catch(() => ({})),
-      productsAPI.getPopular(6).then(arr).catch(() => []),
-      productsAPI.getAll({ promo_only: true, limit: 6 }).then(arr).catch(() => []),
-      blogAPI.getAll({ limit: 3 }).then(arr).catch(() => []),
+      withRetry(() => categoriesAPI.getAll()).then(arr).catch(() => null),
+      withRetry(() => statsAPI.getPublic()).then((r) => r?.data || {}).catch(() => null),
+      withRetry(() => productsAPI.getPopular(6)).then(arr).catch(() => null),
+      withRetry(() => productsAPI.getAll({ promo_only: true, limit: 6 })).then(arr).catch(() => null),
+      withRetry(() => blogAPI.getAll({ limit: 3 })).then(arr).catch(() => null),
     ]).then(([cats, stats, popular, promos, posts]) => {
-      cache = { cats, stats, popular, promos, posts };
+      const data = { cats: cats || [], stats: stats || {}, popular: popular || [], promos: promos || [], posts: posts || [] };
+      // en cas d'échec partiel, on ne garde pas le résultat : le prochain survol réessaiera
+      if ([cats, stats, popular, promos, posts].some((x) => x === null)) { pending = null; return data; }
+      cache = data;
       // préchargement des photos des panneaux, pour qu'elles soient prêtes au survol
       [...cats.slice(0, 10).map(cimg), ...popular.slice(0, 3).map(pimg), ...promos.slice(0, 3).map(pimg), ...posts.slice(0, 3).map(bimg)]
         .forEach((src) => { const i = new Image(); i.decoding = 'async'; i.src = src; });

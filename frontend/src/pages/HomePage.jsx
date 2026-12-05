@@ -9,6 +9,7 @@ import HeroSearch from '../components/search/HeroSearch';
 import { categoriesAPI, productsAPI, supplierAPI, statsAPI } from '../lib/api';
 import { formatPrice, thumb } from '../lib/utils';
 import { categoryIcon } from '../lib/categoryIcons';
+import { withRetry } from '../lib/retry';
 import { useAuth } from '../context/AuthContext';
 
 /* Maquette de la nouvelle page d'accueil (aperçu, non liée au menu).
@@ -220,21 +221,21 @@ export default function HomePage() {
     if (moreLoading || moreDone) return;
     setMoreLoading(true);
     try {
-      const r = await productsAPI.getAll({ limit: PAGE, skip: more.length });
+      const r = await withRetry(() => productsAPI.getAll({ limit: PAGE, skip: more.length }));
       const d = r?.data; const items = Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : [];
       setMore((m) => [...m, ...items.filter((x) => !m.some((y) => y.id === x.id))]);
       if (items.length < PAGE) setMoreDone(true);
-    } catch { setMoreDone(true); } finally { setMoreLoading(false); }
+    } catch { /* le bouton « Voir plus » reste disponible pour réessayer */ } finally { setMoreLoading(false); }
   };
 
   useEffect(() => {
     const arr = (r) => { const d = r?.data; return Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : []; };
-    categoriesAPI.getAll().then((r) => setCats(arr(r))).catch(() => {});
-    productsAPI.getPopular(10).then((r) => setPopular(arr(r))).catch(() => {});
-    productsAPI.getAll({ promo_only: true, limit: 12 }).then((r) => setPromos(arr(r))).catch(() => {});
-    supplierAPI.getAll().then((r) => setSuppliers(arr(r).sort((a, b) => (b.rating_count || 0) - (a.rating_count || 0) || (b.product_count || 0) - (a.product_count || 0)).slice(0, 4))).catch(() => {});
+    withRetry(() => categoriesAPI.getAll()).then((r) => setCats(arr(r))).catch(() => {});
+    withRetry(() => productsAPI.getPopular(10)).then((r) => setPopular(arr(r))).catch(() => {});
+    withRetry(() => productsAPI.getAll({ promo_only: true, limit: 12 })).then((r) => setPromos(arr(r))).catch(() => {});
+    withRetry(() => supplierAPI.getAll()).then((r) => setSuppliers(arr(r).sort((a, b) => (b.rating_count || 0) - (a.rating_count || 0) || (b.product_count || 0) - (a.product_count || 0)).slice(0, 4))).catch(() => {});
     loadMore();
-    statsAPI.getPublic().then((r) => setStats(r?.data || null)).catch(() => {});
+    withRetry(() => statsAPI.getPublic()).then((r) => setStats(r?.data || null)).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Photos des produits de chaque fournisseur, à partir des produits déjà chargés sur la page
