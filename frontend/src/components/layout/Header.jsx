@@ -14,7 +14,7 @@ import {
 } from '../ui/dropdown-menu';
 import { Button } from '../ui/button';
 import { SearchAutocomplete } from '../search/SearchAutocomplete';
-import { MegaMenu } from './MegaMenu';
+import { MegaMenu, prefetchMenu } from './MegaMenu';
 import { notificationsAPI } from '../../lib/api';
 import { onRealtime, isRealtimeEnabled } from '../../lib/realtime';
 
@@ -89,8 +89,8 @@ export const Header = () => {
     { href: '/suppliers',  label: t('nav.suppliers'), menu: 'suppliers' },
   ];
   const sideLinks = [
-    { href: '/blog', label: t('nav.news') },
-    { href: '/sell', label: locale === 'en' ? 'Sell on AfriSupply' : 'Vendre sur AfriSupply' },
+    { href: '/blog', label: t('nav.news'), menu: 'news' },
+    { href: '/sell', label: locale === 'en' ? 'Sell on AfriSupply' : 'Vendre sur AfriSupply', menu: 'sell' },
   ];
   const isActive = (href) => location.pathname === href || location.pathname.startsWith(href + '/');
   const openMenu = (id) => { clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => setMenu(id), menu ? 0 : 120); };
@@ -255,8 +255,9 @@ export const Header = () => {
       {/* Navigation : reste visible, tout l'en-tête est collant */}
       <nav className="hidden md:block border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-11">
-          <ul className="flex items-center gap-7">
-            {navLinks.map((l) => (
+          {[navLinks, sideLinks].map((group, gi) => (
+          <ul key={gi} className="flex items-center gap-7" onMouseEnter={prefetchMenu}>
+            {group.map((l) => (
               <li key={l.href} onMouseEnter={() => openMenu(l.menu)}>
                 <Link to={l.href}
                   className={`relative inline-flex items-center gap-1.5 h-11 text-[15px] transition-colors after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition-transform after:origin-left ${
@@ -269,13 +270,7 @@ export const Header = () => {
               </li>
             ))}
           </ul>
-          <ul className="flex items-center gap-7" onMouseEnter={closeMenu}>
-            {sideLinks.map((l) => (
-              <li key={l.href}>
-                <Link to={l.href} className={`text-[15px] transition-colors ${isActive(l.href) ? 'text-accent' : 'text-slate-700 hover:text-accent'}`}>{l.label}</Link>
-              </li>
-            ))}
-          </ul>
+          ))}
         </div>
 
         {/* Panneau au survol */}
