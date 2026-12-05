@@ -19,6 +19,7 @@ from db.models import Category, DeliveryRate, Product, User
 from db.session import dispose_engine, get_sessionmaker
 from services.auth_service import hash_password
 from services.bypass_service import generate_anonymous_id
+from scripts.seed_preprod import CATEGORY_PHOTOS, PHOTOS, _img
 
 DEMO_PASSWORD = "Demo2026!local"
 NS = uuid.UUID("6f1c2d6e-0000-4000-8000-00000000d3a0")
@@ -30,6 +31,11 @@ CATEGORIES = [
     ("Équipement industriel", "Industrial equipment", "Moteurs, pompes, groupes électrogènes."),
     ("Textile", "Textile", "Tissus, pagnes, vêtements de travail."),
 ]
+
+# Photos libres de droits (Unsplash), les mêmes que le catalogue de préproduction : aucune fiche sans image
+CATEGORY_PHOTO_KEYS = ["btp", "agro", "emb", "maint", "textile"]
+PRODUCT_PHOTO_KEYS = ["ciment", "fer", "tole", "riz", "huile", "poivre", "sacs", "cartons", "groupe", "pompe",
+                      "pagne", "tenues"]
 
 PRODUCTS = [
     # (catégorie, nom, description, prix FCFA, unité, MOQ, stock)
@@ -75,20 +81,26 @@ async def main():
         cat_ids = []
         for name, name_en, desc in CATEGORIES:
             existing = await s.scalar(select(Category).where(Category.name == name))
+            image = _img(CATEGORY_PHOTOS[CATEGORY_PHOTO_KEYS[len(cat_ids)]])
             if existing:
+                existing.image_url = existing.image_url or image
                 cat_ids.append(existing.id)
                 continue
             cid = _id("category", name)
-            s.add(Category(id=cid, name=name, name_en=name_en, description=desc))
+            s.add(Category(id=cid, name=name, name_en=name_en, description=desc, image_url=image))
             cat_ids.append(cid)
 
-        for cat, name, desc, price, unit, moq, stock in PRODUCTS:
+        for (cat, name, desc, price, unit, moq, stock), key in zip(PRODUCTS, PRODUCT_PHOTO_KEYS):
             pid = _id("product", name)
-            if await s.get(Product, pid):
+            images = [_img(x) for x in PHOTOS[key]]
+            existing = await s.get(Product, pid)
+            if existing:
+                if not existing.images:
+                    existing.images = images
                 continue
             s.add(Product(id=pid, supplier_id=sup, category_id=cat_ids[cat], name=name, description=desc,
                           price=Decimal(price), unit=unit, min_order_quantity=moq, stock_quantity=stock,
-                          is_approved=True, is_available=True))
+                          images=images, is_approved=True, is_available=True))
 
         # Tarifs de livraison du fournisseur démo : connus de l'acheteur avant le paiement
         for city, fee, days in (("Douala", 5000, 1), ("Yaoundé", 15000, 3), ("*", 30000, 7)):
