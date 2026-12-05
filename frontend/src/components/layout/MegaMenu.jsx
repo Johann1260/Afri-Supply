@@ -139,7 +139,7 @@ export const MegaMenu = ({ id, onNavigate }) => {
     },
     suppliers: {
       intro: { title: 'Votre accès à des fournisseurs vérifiés', stats: [[n(s.suppliers), 'Fournisseurs vérifiés'], [n(s.categories), 'Secteurs couverts'], [n(s.orders_delivered), 'Commandes livrées']], cta: ['Aller découvrir', '/suppliers'] },
-      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: '/suppliers', img: cimg(c), title: `Fournisseurs ${c.name.toLowerCase()}`, sub: 'Documents d’entreprise contrôlés' })),
+      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: `/suppliers?category=${c.id}`, img: cimg(c), title: `Fournisseurs ${c.name.toLowerCase()}`, sub: 'Documents d’entreprise contrôlés' })),
       side: { title: 'Autres accès', links: [['Annuaire des fournisseurs', '/suppliers'], ['Recevoir des offres (devis)', '/rfq'], ['Vendre sur AfriSupply', '/sell']] },
     },
     news: {

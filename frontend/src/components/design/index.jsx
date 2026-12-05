@@ -32,14 +32,14 @@ export function SectionTitle({ title, sub, to, label = 'Tout voir' }) {
 }
 
 /** Fil d'Ariane discret. items = [[label, to?], ...] */
-export function Crumbs({ items }) {
+export function Crumbs({ items, light = false }) {
   return (
-    <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-1 text-xs sm:text-sm text-slate-500 min-w-0">
+    <nav aria-label="Fil d'Ariane" className={`flex flex-wrap items-center gap-1 text-xs sm:text-sm min-w-0 ${light ? 'text-white/75' : 'text-slate-500'}`}>
       {items.map(([label, to], i) => (
         <React.Fragment key={i}>
-          {i > 0 && <CaretRight size={11} className="text-slate-300" />}
-          {to ? <Link to={to} className="hover:text-accent">{label}</Link>
-            : <span className="text-slate-800 truncate max-w-[18rem]">{label}</span>}
+          {i > 0 && <CaretRight size={11} className={light ? 'text-white/50' : 'text-slate-300'} />}
+          {to ? <Link to={to} className={light ? 'hover:text-white' : 'hover:text-accent'}>{label}</Link>
+            : <span className={`truncate max-w-[18rem] ${light ? 'text-white' : 'text-slate-800'}`}>{label}</span>}
         </React.Fragment>
       ))}
     </nav>

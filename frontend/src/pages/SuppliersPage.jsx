@@ -1,318 +1,174 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Star, MapPin, Package, ShoppingCart, Calendar, Users, SealCheck, Buildings } from '@phosphor-icons/react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Users, SealCheck, IdentificationCard, ShieldCheck, Storefront, ArrowRight, ArrowDown, MapPin } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
-import { ProductGrid } from '../components/products';
-import { Button } from '../components/ui/button';
-import { Progress } from '../components/ui/progress';
-import { supplierAPI, productsAPI, badgesAPI } from '../lib/api';
+import SupplierStore from '../components/suppliers/SupplierStore';
+import { supplierAPI, productsAPI, categoriesAPI } from '../lib/api';
 import { useLocale } from '../context/LocaleContext';
-import { formatDate } from '../lib/utils';
+import { useTr } from '../lib/tr';
+import { withRetry } from '../lib/retry';
+import { categoryIcon } from '../lib/categoryIcons';
+import { PageShell, PageBanner, Panel, SupplierCard, RfqBanner } from '../components/design';
 
-const BADGE_LABELS = {
-  verified:          { fr: 'Fournisseur Vérifié',   en: 'Verified Supplier',   icon: '',  color: '#0ea5e9' },
-  docs_verified:     { fr: 'Documents Vérifiés',    en: 'Docs Verified',        icon: '', color: '#6366f1' },
-  identity_verified: { fr: 'Identité Vérifiée',     en: 'Identity Verified',    icon: '', color: '#0d9488' },
-  certified:         { fr: 'Fournisseur vérifié',   en: 'Verified supplier', icon: '', color: '#dc2626' },
-  gold:              { fr: 'Gold Supplier',           en: 'Gold Supplier',        icon: '', color: '#f59e0b' },
-  silver:            { fr: 'Silver Supplier',         en: 'Silver Supplier',      icon: '', color: '#94a3b8' },
-  platinum:          { fr: 'Platinum Supplier',       en: 'Platinum Supplier',    icon: '', color: '#8b5cf6' },
-  top_rated:         { fr: 'Top Évalué',              en: 'Top Rated',            icon: '', color: '#f97316' },
-  quick_responder:   { fr: 'Réponse Rapide',          en: 'Quick Responder',      icon: '', color: '#10b981' },
-  trade_assurance:   { fr: 'Trade Assurance',         en: 'Trade Assurance',      icon: '', color: '#034168' },
+const STEP = 12;
+const SORTS = {
+  rating:   [(a, b) => (b.rating_count || 0) - (a.rating_count || 0) || (b.rating || 0) - (a.rating || 0), 'Mieux notés', 'Top rated'],
+  products: [(a, b) => (b.product_count || 0) - (a.product_count || 0), 'Plus de produits', 'Most products'],
+  orders:   [(a, b) => (b.orders_completed || 0) - (a.orders_completed || 0), 'Plus de commandes', 'Most orders'],
+  recent:   [(a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0), 'Nouveaux', 'Newest'],
 };
 
-const BadgePill = ({ badge, lang = 'fr' }) => {
-  const meta = BADGE_LABELS[badge] || { fr: badge, en: badge, icon: '', color: '#94a3b8' };
+function SuppliersList() {
+  const { localizeAnon } = useLocale();
+  const tr = useTr();
+  const [params, setParams] = useSearchParams();
+  const category = params.get('category') || '';
+  const [cats, setCats] = useState([]);
+  const [list, setList] = useState(null);       // null = chargement
+  const [city, setCity] = useState('');
+  const [sort, setSort] = useState('rating');
+  const [count, setCount] = useState(STEP);
+  const [thumbs, setThumbs] = useState({});      // supplier_id -> produits (aperçu)
+
+  useEffect(() => { withRetry(() => categoriesAPI.getAll()).then((r) => setCats(r.data || [])).catch(() => {}); }, []);
+  useEffect(() => {
+    setList(null); setCount(STEP);
+    withRetry(() => supplierAPI.getAll({ limit: 100, category: category || undefined }))
+      .then((r) => setList((r.data || []).map((x) => ({ ...x, company_name: localizeAnon(x.company_name) }))))
+      .catch(() => setList([]));
+  }, [category]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cities = useMemo(() => {
+    const m = new Map();
+    (list || []).forEach((s) => s.city && m.set(s.city, (m.get(s.city) || 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [list]);
+
+  const sorted = useMemo(() => (list || []).filter((s) => !city || s.city === city).sort(SORTS[sort][0]), [list, city, sort]);
+  const shown = sorted.slice(0, count);
+
+  // Aperçu de 3 produits pour chaque fournisseur affiché (chargé une seule fois par fournisseur)
+  useEffect(() => {
+    shown.filter((s) => !(s.id in thumbs)).forEach((s) => {
+      setThumbs((t) => ({ ...t, [s.id]: t[s.id] || [] }));
+      productsAPI.getAll({ supplier_id: s.id, limit: 3, ...(category ? { category_id: category } : {}) })
+        .then((r) => setThumbs((t) => ({ ...t, [s.id]: r.data || [] }))).catch(() => {});
+    });
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setCategory = (id) => {
+    setParams((p) => { const sp = new URLSearchParams(p); id ? sp.set('category', id) : sp.delete('category'); return sp; });
+    setThumbs({}); setCity('');
+  };
+  const catName = cats.find((c) => c.id === category)?.name;
+  const chip = (on) => `shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${on ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-accent hover:text-accent'}`;
+
   return (
-    <span
-      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"
-      style={{ background: `${meta.color}15`, color: meta.color, border: `1px solid ${meta.color}40` }}
-      title={lang === 'en' ? meta.en : meta.fr}
-    >
-      <span>{lang === 'en' ? meta.en : meta.fr}</span>
-    </span>
-  );
-};
+    <Layout>
+      <PageShell>
+        <PageBanner
+          crumbs={[[tr('Accueil', 'Home'), '/'], ...(catName ? [[tr('Fournisseurs', 'Suppliers'), '/suppliers'], [catName]] : [[tr('Fournisseurs', 'Suppliers')]])]}
+          title={catName ? tr(`Fournisseurs ${catName}`, `${catName} suppliers`) : tr('Fournisseurs vérifiés', 'Verified suppliers')}
+          sub={<>{list ? sorted.length : '…'} {tr('entreprises contrôlées par AfriSupply, partout au Cameroun', 'companies checked by AfriSupply across Cameroon')}</>}
+          aside={(
+            <Link to="/register?type=supplier" className="hidden sm:inline-flex shrink-0 items-center gap-2 rounded-full bg-primary hover:bg-primary-light text-white text-sm font-semibold h-10 px-5">
+              <Storefront size={16} />{tr('Devenir fournisseur', 'Become a supplier')}
+            </Link>
+          )}
+        >
+          {cats.length > 0 && (
+            <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto no-scrollbar" aria-label={tr('Secteurs', 'Sectors')}>
+              <button type="button" onClick={() => setCategory('')} className={chip(!category)}>{tr('Tous les secteurs', 'All sectors')}</button>
+              {cats.map((c) => { const Icon = categoryIcon(c.icon); const on = category === c.id; return (
+                <button key={c.id} type="button" onClick={() => setCategory(c.id)} className={chip(on)}>
+                  <Icon size={16} weight={on ? 'fill' : 'duotone'} />{c.name}
+                </button>
+              ); })}
+            </div>
+          )}
+        </PageBanner>
 
-const RatingStars = ({ rating, size = 'md' }) => {
-  const sz = size === 'sm' ? 'w-3.5 h-3.5' : 'w-5 h-5';
-  return (
-    <div className="flex items-center gap-0.5">
-      {[...Array(5)].map((_, i) => (
-        <Star key={i} className={`${sz} ${i < Math.round(rating) ? 'text-yellow-500' : 'text-slate-200'}`}
-          weight={i < Math.round(rating) ? 'fill' : 'regular'} />
-      ))}
-    </div>
-  );
-};
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Ce que « vérifié » veut dire */}
+          <div className="mt-4 bg-white rounded-xl border border-slate-200 grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+            {[[IdentificationCard, tr('Identité contrôlée', 'Identity checked'), tr('Pièce du responsable vérifiée', 'Owner ID verified')],
+              [SealCheck, tr('Entreprise enregistrée', 'Registered business'), tr('NIU et RCCM contrôlés', 'Tax ID and registry checked')],
+              [ShieldCheck, tr('Paiement protégé', 'Protected payment'), tr('Le fournisseur est payé après la livraison', 'Supplier paid after delivery')]].map(([Icon, t1, t2]) => (
+              <div key={t1} className="flex items-center gap-3 p-4">
+                <Icon size={28} weight="duotone" className="text-primary shrink-0" />
+                <div><p className="text-sm font-semibold text-slate-900">{t1}</p><p className="text-xs text-slate-500">{t2}</p></div>
+              </div>
+            ))}
+          </div>
 
-const RatingBar = ({ label, value }) => (
-  <div className="flex items-center gap-3">
-    <span className="text-sm text-slate-600 w-32 shrink-0">{label}</span>
-    <Progress value={(value / 5) * 100} className="flex-1 h-2" />
-    <span className="text-sm font-medium w-8 text-right">{(value || 0).toFixed(1)}</span>
-  </div>
-);
+          {/* Barre : villes et tri */}
+          <Panel className="mt-4 mb-3 px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-0 flex gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" onClick={() => setCity('')} className={`${chip(!city)} !py-1 !px-3 text-xs`}><MapPin size={13} />{tr('Toutes les villes', 'All cities')}</button>
+              {cities.map(([c, n]) => (
+                <button key={c} type="button" onClick={() => setCity(c)} className={`${chip(city === c)} !py-1 !px-3 text-xs`}>{c} <span className={city === c ? 'text-white/60' : 'text-slate-400'}>{n}</span></button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm text-slate-500">
+              <span className="hidden sm:inline">{tr('Trier', 'Sort')}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value)} className="h-9 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent/40">
+                {Object.entries(SORTS).map(([k, [, fr, en]]) => <option key={k} value={k}>{tr(fr, en)}</option>)}
+              </select>
+            </label>
+          </Panel>
+
+          {list === null ? (
+            <div className="grid lg:grid-cols-2 gap-4">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-slate-200 p-5 animate-pulse">
+                  <div className="flex gap-4"><div className="w-12 h-12 rounded-xl bg-slate-200" /><div className="flex-1 space-y-2"><div className="h-4 w-1/2 bg-slate-200 rounded" /><div className="h-3 w-1/3 bg-slate-200 rounded" /></div></div>
+                  <div className="mt-4 h-12 rounded-xl bg-slate-100" />
+                  <div className="mt-4 grid grid-cols-3 gap-2.5">{[0, 1, 2].map((k) => <div key={k} className="aspect-square rounded-lg bg-slate-200" />)}</div>
+                </div>
+              ))}
+            </div>
+          ) : sorted.length === 0 ? (
+            <Panel className="text-center py-14 px-6">
+              <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center"><Users size={22} /></span>
+              <p className="font-heading font-bold text-lg text-slate-900">{tr('Aucun fournisseur ici pour l’instant', 'No supplier here yet')}</p>
+              <p className="text-sm text-slate-500 mt-1">{tr('Envoyez une demande de devis : nous la transmettons aux fournisseurs du secteur.', 'Send a quote request: we pass it to suppliers in the sector.')}</p>
+              {(category || city) && <button type="button" onClick={() => { setCategory(''); setCity(''); }} className="mt-4 inline-flex items-center rounded-full border border-slate-300 hover:border-slate-900 px-5 h-10 text-sm font-semibold">{tr('Voir tous les fournisseurs', 'See all suppliers')}</button>}
+            </Panel>
+          ) : (
+            <>
+              <div className="grid lg:grid-cols-2 gap-4">
+                {shown.map((s) => <SupplierCard key={s.id} s={s} products={thumbs[s.id] || []} />)}
+              </div>
+              {sorted.length > count && (
+                <div className="mt-6 flex flex-col items-center gap-2">
+                  <button type="button" onClick={() => setCount((c) => c + STEP)}
+                    className="inline-flex items-center gap-2 rounded-full bg-slate-900 hover:bg-primary text-white px-6 py-2.5 text-sm font-semibold transition-colors">
+                    <ArrowDown size={16} />{tr('Voir plus de fournisseurs', 'See more suppliers')}
+                  </button>
+                  <p className="text-xs text-slate-500">{shown.length} {tr('sur', 'of')} {sorted.length}</p>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="mt-8"><RfqBanner title={tr('Laissez les fournisseurs venir à vous', 'Let suppliers come to you')} /></div>
+
+          <section className="mt-8 rounded-xl bg-white border border-slate-200 p-6 sm:p-8 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+            <div>
+              <h2 className="font-heading font-bold text-xl sm:text-2xl text-slate-900">{tr('Vous êtes fournisseur ?', 'Are you a supplier?')}</h2>
+              <p className="text-slate-500 mt-1">{tr('Ouvrez votre boutique et recevez des demandes de devis d’acheteurs professionnels.', 'Open your store and receive quote requests from professional buyers.')}</p>
+            </div>
+            <Link to="/sell" className="shrink-0 inline-flex items-center gap-2 bg-primary hover:bg-primary-light text-white font-semibold px-6 py-3 rounded-full">{tr('Vendre sur AfriSupply', 'Sell on AfriSupply')} <ArrowRight size={16} /></Link>
+          </section>
+        </div>
+      </PageShell>
+    </Layout>
+  );
+}
 
 const SuppliersPage = () => {
   const { supplierId } = useParams();
-  const { t, locale, localizeAnon }  = useLocale();
-  const lang = locale?.startsWith('en') ? 'en' : 'fr';
-
-  const [suppliers, setSuppliers]         = useState([]);
-  const [selectedSupplier, setSelected]   = useState(null);
-  const [supplierProducts, setProducts]   = useState([]);
-  const [supplierRatings, setRatings]     = useState([]);
-  const [loading, setLoading]             = useState(true);
-
-  useEffect(() => {
-    if (supplierId) fetchProfile(supplierId);
-    else fetchList();
-  }, [supplierId]);
-
-  const fetchList = async () => {
-    try {
-      const res = await supplierAPI.getAll();
-      setSuppliers(res.data || []);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
-  };
-
-  const fetchProfile = async (id) => {
-    try {
-      const [profileRes, productsRes, ratingsRes] = await Promise.allSettled([
-        supplierAPI.getProfile(id),
-        productsAPI.getAll({ supplier_id: id, limit: 12 }),
-        supplierAPI.getRatings(id),
-      ]);
-      if (profileRes.status === 'fulfilled') setSelected(profileRes.value.data);
-      setProducts(productsRes.status === 'fulfilled' ? productsRes.value.data || [] : []);
-      setRatings(ratingsRes.status === 'fulfilled' ? ratingsRes.value.data || [] : []);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
-  };
-
-  // ── Profile view ──────────────────────────────────────────────────────────
-  if (supplierId && selectedSupplier) {
-    const s = selectedSupplier;
-    const badges = s.badges || [];
-    const rating = s.rating || s.avg_rating || 0;
-    const ratingCount = s.rating_count || s.review_count || 0;
-
-    return (
-      <Layout>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-
-          {/* Header card */}
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
-            <div className="flex flex-col md:flex-row gap-6">
-              <div className="w-20 h-20 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                <Buildings className="w-10 h-10 text-primary" weight="duotone" />
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <h1 className="font-heading font-bold text-2xl">{localizeAnon(s.company_name)}</h1>
-                  {badges.includes('certified') && (
-                    <SealCheck className="w-6 h-6 text-red-600" weight="fill" title="Fournisseur vérifié" />
-                  )}
-                </div>
-                <p className="text-slate-400 text-xs font-mono">ID: {s.id?.slice(0, 8).toUpperCase()}</p>
-
-                <div className="flex flex-wrap gap-4 mt-2 text-sm text-slate-600">
-                  {s.city && (
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-4 h-4" />{s.city}, {s.country}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-4 h-4" />
-                    {lang === 'fr' ? 'Membre depuis' : 'Member since'} {formatDate(s.member_since)}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3 mt-3">
-                  <RatingStars rating={rating} />
-                  <span className="font-bold text-lg">{rating.toFixed(1)}</span>
-                  <span className="text-slate-400 text-sm">({ratingCount} avis)</span>
-                </div>
-
-                {/* Badges */}
-                {badges.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    {badges.map(b => <BadgePill key={b} badge={b} lang={lang} />)}
-                  </div>
-                )}
-              </div>
-
-              {/* Stats */}
-              <div className="flex gap-6 shrink-0">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-primary">{s.products_count || s.product_count || 0}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{lang === 'fr' ? 'Produits' : 'Products'}</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-green-600">{s.orders_completed || 0}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">{lang === 'fr' ? 'Commandes' : 'Orders'}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* NUI + RC — identifiants légaux visibles si renseignés */}
-            {(s.nui || s.rc_number) && (
-              <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap gap-6 text-sm">
-                {s.nui && (
-                  <div>
-                    <span className="text-slate-400 text-xs uppercase tracking-wide">NUI</span>
-                    <p className="font-mono font-semibold text-slate-700">{s.nui}</p>
-                  </div>
-                )}
-                {s.rc_number && (
-                  <div>
-                    <span className="text-slate-400 text-xs uppercase tracking-wide">
-                      {lang === 'fr' ? 'Registre de Commerce' : 'Business Registry'}
-                    </span>
-                    <p className="font-mono font-semibold text-slate-700">{s.rc_number}</p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="grid lg:grid-cols-3 gap-6">
-            {/* Left: ratings + reviews */}
-            <div className="space-y-5">
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
-                <h2 className="font-heading font-semibold mb-4">
-                  {lang === 'fr' ? 'Évaluations' : 'Ratings'}
-                </h2>
-                <div className="space-y-2.5">
-                  <RatingBar label={lang === 'fr' ? 'Note globale' : 'Overall'} value={rating} />
-                  <RatingBar label={lang === 'fr' ? 'Communication' : 'Communication'} value={s.communication_avg || rating} />
-                  <RatingBar label={lang === 'fr' ? 'Qualité' : 'Quality'} value={s.quality_avg || rating} />
-                  <RatingBar label={lang === 'fr' ? 'Livraison' : 'Delivery'} value={s.delivery_avg || rating} />
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-xl p-5">
-                <h2 className="font-heading font-semibold mb-4">
-                  {lang === 'fr' ? 'Avis clients' : 'Customer Reviews'}
-                </h2>
-                {supplierRatings.length === 0 ? (
-                  <p className="text-slate-400 text-sm">{lang === 'fr' ? 'Aucun avis pour l\'instant.' : 'No reviews yet.'}</p>
-                ) : (
-                  <div className="space-y-4">
-                    {supplierRatings.slice(0, 5).map((r) => (
-                      <div key={r.id} className="border-b border-slate-100 pb-4 last:border-0">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-sm font-medium text-slate-500 font-mono">
-                            {localizeAnon(r.buyer_name) || '—'}
-                          </span>
-                          <RatingStars rating={r.rating} size="sm" />
-                        </div>
-                        {r.comment && <p className="text-sm text-slate-600">{r.comment}</p>}
-                        <p className="text-xs text-slate-400 mt-1">{formatDate(r.created_at)}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right: products */}
-            <div className="lg:col-span-2">
-              <h2 className="font-heading font-semibold mb-4">
-                {lang === 'fr' ? 'Produits' : 'Products'} ({supplierProducts.length})
-              </h2>
-              <ProductGrid products={supplierProducts} loading={loading} cols="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4" />
-            </div>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  // ── List view ──────────────────────────────────────────────────────────────
-  return (
-    <Layout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <h1 className="section-heading">{t('suppliers.title')}</h1>
-          <p className="text-slate-500 mt-1 text-sm">{t('suppliers.subtitle')}</p>
-        </div>
-
-        {loading ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white border border-slate-200 rounded-xl p-5 animate-pulse">
-                <div className="flex gap-4">
-                  <div className="w-14 h-14 bg-slate-200 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-slate-200 rounded w-3/4" />
-                    <div className="h-3 bg-slate-200 rounded w-1/2" />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : suppliers.length === 0 ? (
-          <div className="text-center py-16">
-            <Users className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-            <p className="text-slate-500">{t('common.noResults')}</p>
-          </div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {suppliers.map((sup) => (
-              <Link key={sup.id} to={`/suppliers/${sup.id}`}
-                className="bg-white border border-slate-200 rounded-xl p-5 hover:border-accent hover:shadow-md transition-all group block">
-                <div className="flex gap-3">
-                  <div className="w-14 h-14 bg-primary/10 rounded-xl flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
-                    <Users className="w-7 h-7 text-primary" weight="duotone" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-heading font-semibold truncate group-hover:text-accent transition-colors">
-                      {localizeAnon(sup.company_name)}
-                    </h3>
-                    {sup.city && (
-                      <p className="text-xs text-slate-500 flex items-center gap-0.5 mt-0.5">
-                        <MapPin className="w-3 h-3" />{sup.city}, {sup.country}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Badges (top 3) */}
-                {(sup.badges || []).length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-3">
-                    {(sup.badges || []).slice(0, 3).map(b => <BadgePill key={b} badge={b} lang={lang} />)}
-                    {(sup.badges || []).length > 3 && (
-                      <span className="text-xs text-slate-400 self-center">+{sup.badges.length - 3}</span>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 mt-3">
-                  <RatingStars rating={sup.rating || 0} size="sm" />
-                  <span className="text-sm font-medium">{(sup.rating || 0).toFixed(1)}</span>
-                  <span className="text-xs text-slate-400">({sup.rating_count || 0})</span>
-                </div>
-
-                <div className="flex gap-4 mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <Package className="w-3.5 h-3.5" />{sup.products_count || 0} {lang === 'fr' ? 'produits' : 'products'}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <ShoppingCart className="w-3.5 h-3.5" />{sup.orders_completed || 0} {lang === 'fr' ? 'commandes' : 'orders'}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-    </Layout>
-  );
+  return supplierId ? <SupplierStore slug={supplierId} /> : <SuppliersList />;
 };
 
 export default SuppliersPage;
