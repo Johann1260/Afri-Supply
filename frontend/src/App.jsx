@@ -20,6 +20,7 @@ const PromotionsPage       = lazyRetry(() => import("./pages/PromotionsPage"));
 const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));
 import CompareBar from "./components/products/CompareBar";
 import { RouteMemory } from "./lib/returnTo";
+import { ScrollToTop } from "./lib/ScrollToTop";
 const ProductDetailPage    = lazyRetry(() => import("./pages/ProductDetailPage"));
 const CategoriesPage       = lazyRetry(() => import("./pages/CategoriesPage"));
 const LoginPage            = lazyRetry(() => import("./pages/LoginPage"));
@@ -75,6 +76,7 @@ function App() {
         <CartProvider>
           <BrowserRouter>
             <RouteMemory />
+            <ScrollToTop />
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
