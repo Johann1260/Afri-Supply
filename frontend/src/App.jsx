@@ -1,4 +1,5 @@
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
+import { lazyRetry } from "./lib/lazyRetry";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -11,50 +12,50 @@ import { RequireAdmin }    from "./components/auth/RequireAdmin";
 import ErrorBoundary from "./ErrorBoundary";
 
 // ── Pages publiques ───────────────────────────────────────────────────────────
-const HomePage             = lazy(() => import("./pages/HomePage"));
-const ProductsPage         = lazy(() => import("./pages/ProductsPage"));
-const PromotionsPage       = lazy(() => import("./pages/PromotionsPage"));
-const ComparePage          = lazy(() => import("./pages/ComparePage"));
+const HomePage             = lazyRetry(() => import("./pages/HomePage"));
+const ProductsPage         = lazyRetry(() => import("./pages/ProductsPage"));
+const PromotionsPage       = lazyRetry(() => import("./pages/PromotionsPage"));
+const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));
 import CompareBar from "./components/products/CompareBar";
 import { RouteMemory } from "./lib/returnTo";
-const ProductDetailPage    = lazy(() => import("./pages/ProductDetailPage"));
-const CategoriesPage       = lazy(() => import("./pages/CategoriesPage"));
-const LoginPage            = lazy(() => import("./pages/LoginPage"));
-const RegisterPage         = lazy(() => import("./pages/RegisterPage"));
-const ForgotPasswordPage   = lazy(() => import("./pages/ForgotPasswordPage"));
-const VerifyEmailPage      = lazy(() => import("./pages/VerifyEmailPage"));
-const VerifyPhonePage      = lazy(() => import("./pages/VerifyPhonePage"));
-const SellPage             = lazy(() => import("./pages/SellPage"));
-const ResetPasswordPage    = lazy(() => import("./pages/ResetPasswordPage"));
-const SuppliersPage        = lazy(() => import("./pages/SuppliersPage"));
-const StorefrontPage       = lazy(() => import("./pages/StorefrontPage"));
-const ConfirmEmailChangePage = lazy(() => import("./pages/ConfirmEmailChangePage"));
-const BlogPage             = lazy(() => import("./pages/BlogPage"));
-const LegalPage            = lazy(() => import("./pages/LegalPage"));
+const ProductDetailPage    = lazyRetry(() => import("./pages/ProductDetailPage"));
+const CategoriesPage       = lazyRetry(() => import("./pages/CategoriesPage"));
+const LoginPage            = lazyRetry(() => import("./pages/LoginPage"));
+const RegisterPage         = lazyRetry(() => import("./pages/RegisterPage"));
+const ForgotPasswordPage   = lazyRetry(() => import("./pages/ForgotPasswordPage"));
+const VerifyEmailPage      = lazyRetry(() => import("./pages/VerifyEmailPage"));
+const VerifyPhonePage      = lazyRetry(() => import("./pages/VerifyPhonePage"));
+const SellPage             = lazyRetry(() => import("./pages/SellPage"));
+const ResetPasswordPage    = lazyRetry(() => import("./pages/ResetPasswordPage"));
+const SuppliersPage        = lazyRetry(() => import("./pages/SuppliersPage"));
+const StorefrontPage       = lazyRetry(() => import("./pages/StorefrontPage"));
+const ConfirmEmailChangePage = lazyRetry(() => import("./pages/ConfirmEmailChangePage"));
+const BlogPage             = lazyRetry(() => import("./pages/BlogPage"));
+const LegalPage            = lazyRetry(() => import("./pages/LegalPage"));
 
 // ── Pages protégées ───────────────────────────────────────────────────────────
-const CartPage             = lazy(() => import("./pages/CartPage"));
-const CheckoutPage         = lazy(() => import("./pages/CheckoutPage"));
-const OrderDetailPage      = lazy(() => import("./pages/OrderDetailPage"));
-const MessagesPage         = lazy(() => import("./pages/MessagesPage"));
-const NotificationsPage    = lazy(() => import("./pages/NotificationsPage"));
-const ProfilePage          = lazy(() => import("./pages/ProfilePage"));
-const RFQPage              = lazy(() => import("./pages/RFQPage"));
-const RFQDetailPage        = lazy(() => import("./pages/RFQDetailPage"));
-const InvoicesPage         = lazy(() => import("./pages/InvoicesPage"));
+const CartPage             = lazyRetry(() => import("./pages/CartPage"));
+const CheckoutPage         = lazyRetry(() => import("./pages/CheckoutPage"));
+const OrderDetailPage      = lazyRetry(() => import("./pages/OrderDetailPage"));
+const MessagesPage         = lazyRetry(() => import("./pages/MessagesPage"));
+const NotificationsPage    = lazyRetry(() => import("./pages/NotificationsPage"));
+const ProfilePage          = lazyRetry(() => import("./pages/ProfilePage"));
+const RFQPage              = lazyRetry(() => import("./pages/RFQPage"));
+const RFQDetailPage        = lazyRetry(() => import("./pages/RFQDetailPage"));
+const InvoicesPage         = lazyRetry(() => import("./pages/InvoicesPage"));
 
 // ── Dashboards ────────────────────────────────────────────────────────────────
-const DashboardRedirect    = lazy(() => import("./pages/DashboardRedirect"));
-const DashboardBuyer       = lazy(() => import("./pages/DashboardBuyer"));
-const DashboardSupplier    = lazy(() => import("./pages/DashboardSupplier"));
+const DashboardRedirect    = lazyRetry(() => import("./pages/DashboardRedirect"));
+const DashboardBuyer       = lazyRetry(() => import("./pages/DashboardBuyer"));
+const DashboardSupplier    = lazyRetry(() => import("./pages/DashboardSupplier"));
 
 // ── Fournisseur ───────────────────────────────────────────────────────────────
-const NewProductPage       = lazy(() => import("./pages/NewProductPage"));
-const EditProductPage      = lazy(() => import("./pages/EditProductPage"));
-const SupplierOnboardingPage = lazy(() => import("./pages/SupplierOnboardingPage"));
+const NewProductPage       = lazyRetry(() => import("./pages/NewProductPage"));
+const EditProductPage      = lazyRetry(() => import("./pages/EditProductPage"));
+const SupplierOnboardingPage = lazyRetry(() => import("./pages/SupplierOnboardingPage"));
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
-const AdminDashboard       = lazy(() => import("./pages/AdminDashboard"));
+const AdminDashboard       = lazyRetry(() => import("./pages/AdminDashboard"));
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center">

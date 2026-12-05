@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { lazyRetry } from '../lib/lazyRetry';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -23,9 +24,9 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 
 // Lazy loading pour ProductGrid
-const ProductGrid = lazy(() => import('../components/products/ProductGrid'));
+const ProductGrid = lazyRetry(() => import('../components/products/ProductGrid'));
 // Lazy loading du Layout (le plus gros gain potentiel)
-const Layout = lazy(() => import('../components/layout/Layout'));
+const Layout = lazyRetry(() => import('../components/layout/Layout'));
 
 const HomePage = () => {
   const { isAuthenticated } = useAuth();

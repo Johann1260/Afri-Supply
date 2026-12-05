@@ -32,10 +32,14 @@ import ReactDOM from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import { unregister } from './serviceWorkerRegistration';
+import { reloadForNewVersion } from './lib/lazyRetry';
 
 // Pas de service worker : son cache servait d'anciennes versions après chaque déploiement.
 // On désinscrit celui qu'un navigateur aurait gardé d'une version précédente.
 unregister();
+
+// Fichier d'une ancienne version introuvable (onglet ouvert avant un déploiement) : recharger une fois.
+window.addEventListener('vite:preloadError', (e) => { if (reloadForNewVersion()) e.preventDefault(); });
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
