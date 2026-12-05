@@ -48,41 +48,41 @@ const pimg = (p) => thumb(p?.images?.[0], W) || '/hero-bg.webp';
 const cimg = (c) => (c?.image_url ? getImageUrl(c.image_url, W) : '/hero-bg.webp');
 const bimg = (b) => (b?.cover_image ? getImageUrl(b.cover_image, W) : '/hero-bg.webp');
 
-const Tile = ({ to, img, title, sub, badge, onNavigate }) => (
-  <Link to={to} onClick={onNavigate} className="group relative overflow-hidden min-h-[230px] bg-primary">
+const Tile = ({ to, img, title, sub, badge, onNavigate, className = '' }) => (
+  <Link to={to} onClick={onNavigate} className={`group relative overflow-hidden h-[240px] min-w-0 bg-primary ${className}`}>
     <img src={img} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
     <span className="absolute inset-0 bg-gradient-to-t from-[#0b2a4a]/95 via-[#0b2a4a]/35 to-transparent" />
     {badge && <span className="absolute top-3 left-3 rounded-md bg-accent text-white text-xs font-bold px-2 py-0.5">{badge}</span>}
-    <span className="absolute left-4 right-4 bottom-4 flex items-end justify-between gap-3">
-      <span className="min-w-0">
-        <span className="block text-white font-heading font-bold text-[15px] leading-snug line-clamp-2">{title}</span>
-        {sub && <span className="block text-white/80 text-xs mt-1 line-clamp-1">{sub}</span>}
+    <span className="absolute left-3.5 right-3.5 bottom-3.5 flex flex-col gap-2">
+      <span className="block text-white font-heading font-bold text-sm leading-snug line-clamp-3 [overflow-wrap:anywhere]">{title}</span>
+      <span className="flex items-center justify-between gap-2">
+        <span className="min-w-0 text-white/80 text-xs truncate">{sub}</span>
+        <span className="shrink-0 w-8 h-8 rounded-full bg-white text-primary flex items-center justify-center transition-transform group-hover:translate-x-0.5"><ArrowRight size={15} weight="bold" /></span>
       </span>
-      <span className="shrink-0 w-9 h-9 rounded-full bg-white text-primary flex items-center justify-center transition-transform group-hover:translate-x-0.5"><ArrowRight size={16} weight="bold" /></span>
     </span>
   </Link>
 );
 
 const Panel = ({ intro, tiles, side, onNavigate }) => (
   <div className="flex gap-5">
-    <div className="flex-1 grid grid-cols-[1.3fr_repeat(3,1fr)] rounded-2xl overflow-hidden">
-      <div className="bg-sky-100/80 p-6 flex flex-col">
-        <h3 className="font-heading font-bold text-xl text-[#0b2a4a] leading-tight">{intro.title}</h3>
+    <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,1.25fr)_repeat(2,minmax(0,1fr))] lg:grid-cols-[minmax(0,1.25fr)_repeat(3,minmax(0,1fr))] rounded-2xl overflow-hidden">
+      <div className="bg-sky-100/80 p-5 flex flex-col min-w-0">
+        <h3 className="font-heading font-bold text-lg text-[#0b2a4a] leading-tight">{intro.title}</h3>
         {intro.stats && (
-          <dl className="mt-5 grid grid-cols-3 gap-3">
+          <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             {intro.stats.map(([v, l]) => (
-              <div key={l}><dt className="sr-only">{l}</dt><dd className="font-heading font-bold text-xl text-[#0b2a4a]">{v}</dd><dd className="text-xs text-slate-600 leading-tight mt-0.5">{l}</dd></div>
+              <div key={l}><dt className="sr-only">{l}</dt><dd className="font-heading font-bold text-lg text-[#0b2a4a]">{v}</dd><dd className="text-xs text-slate-600 whitespace-nowrap">{l}</dd></div>
             ))}
           </dl>
         )}
-        {intro.text && <p className="mt-3 text-sm text-slate-600">{intro.text}</p>}
+        {intro.text && <p className="mt-2 text-sm text-slate-600 line-clamp-4">{intro.text}</p>}
         <Link to={intro.cta[1]} onClick={onNavigate} className="mt-auto pt-4 self-start">
-          <span className="inline-flex items-center rounded-full bg-[#0b2a4a] hover:bg-primary text-white text-sm font-semibold px-5 py-2.5 transition-colors">{intro.cta[0]}</span>
+          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-[#0b2a4a] hover:bg-primary text-white text-sm font-semibold px-5 py-2.5 transition-colors">{intro.cta[0]}</span>
         </Link>
       </div>
-      {tiles.slice(0, 3).map((t, i) => <Tile key={t.title + i} {...t} onNavigate={onNavigate} />)}
+      {tiles.slice(0, 3).map((t, i) => <Tile key={t.title + i} {...t} onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
     </div>
-    <div className="w-60 shrink-0 rounded-2xl bg-slate-100 p-5">
+    <div className="hidden xl:block w-56 shrink-0 rounded-2xl bg-slate-100 p-5">
       <p className="font-heading font-bold text-base text-slate-900 mb-3">{side.title}</p>
       <ul className="space-y-1">
         {side.links.map(([label, to]) => (
@@ -98,10 +98,11 @@ export const MegaMenu = ({ id, onNavigate }) => {
   const byName = (re) => cats.find((c) => re.test(c.name || '')) || null;
 
   if (id === 'categories') {
-    const withImg = cats.filter((c) => c.image_url).slice(0, 3);
+    const seen = new Set();
+    const withImg = cats.filter((c) => c.image_url && !seen.has(c.image_url) && seen.add(c.image_url)).slice(0, 3);
     return (
       <div className="flex gap-5">
-        <ul className="w-64 shrink-0 rounded-2xl bg-slate-50 p-2 max-h-[320px] overflow-y-auto">
+        <ul className="w-56 lg:w-64 shrink-0 rounded-2xl bg-slate-50 p-2 max-h-[240px] overflow-y-auto">
           {cats.map((c) => { const Icon = categoryIcon(c.icon); return (
             <li key={c.id}>
               <Link to={`/products?category_id=${c.id}`} onClick={onNavigate} className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-white hover:text-accent">
@@ -110,10 +111,10 @@ export const MegaMenu = ({ id, onNavigate }) => {
             </li>
           ); })}
         </ul>
-        <div className="flex-1 grid grid-cols-3 rounded-2xl overflow-hidden">
-          {withImg.map((c) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={c.name} onNavigate={onNavigate} />)}
+        <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-3 rounded-2xl overflow-hidden">
+          {withImg.map((c, i) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={c.name} sub="Voir les produits" onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
         </div>
-        <div className="w-60 shrink-0 rounded-2xl bg-slate-100 p-5 flex flex-col">
+        <div className="hidden xl:flex w-56 shrink-0 rounded-2xl bg-slate-100 p-5 flex-col">
           <p className="font-heading font-bold text-base text-slate-900">{n(s.categories)} secteurs industriels</p>
           <p className="text-sm text-slate-600 mt-2">Du BTP à l’agroalimentaire, achetez en gros auprès de fournisseurs camerounais.</p>
           <Link to="/categories" onClick={onNavigate} className="mt-auto self-start inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Toutes les catégories <ArrowRight size={14} /></Link>

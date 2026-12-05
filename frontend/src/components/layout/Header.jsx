@@ -256,11 +256,11 @@ export const Header = () => {
       <nav className="hidden md:block border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-11">
           {[navLinks, sideLinks].map((group, gi) => (
-          <ul key={gi} className="flex items-center gap-7" onMouseEnter={prefetchMenu}>
+          <ul key={gi} className="flex items-center gap-4 lg:gap-7" onMouseEnter={prefetchMenu}>
             {group.map((l) => (
               <li key={l.href} onMouseEnter={() => openMenu(l.menu)}>
                 <Link to={l.href}
-                  className={`relative inline-flex items-center gap-1.5 h-11 text-[15px] transition-colors after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition-transform after:origin-left ${
+                  className={`relative inline-flex items-center gap-1.5 h-11 whitespace-nowrap text-sm lg:text-[15px] transition-colors after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition-transform after:origin-left ${
                     menu === l.menu || isActive(l.href) ? 'text-slate-900 after:bg-slate-900 after:scale-x-100' : 'text-slate-700 hover:text-slate-900 after:bg-slate-900 after:scale-x-0'}`}
                   data-testid={`nav-${l.label.toLowerCase().replace(/\s/g,'-')}`}>
                   {l.icon && <List className="w-[18px] h-[18px]" />}
