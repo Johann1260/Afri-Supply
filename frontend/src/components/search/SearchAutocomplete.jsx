@@ -96,7 +96,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           }}
           placeholder={locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
           className={header
-            ? 'w-full pl-5 pr-32 h-10 rounded-full text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-white'
+            ? 'w-full pl-4 sm:pl-5 pr-16 sm:pr-32 h-10 rounded-full text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-white'
             : 'w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white'}
           data-testid="search-input"
           autoComplete="off"
@@ -105,7 +105,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQuery('')}
-            className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 ${header ? 'right-[118px]' : 'right-3'}`}
+            className={`absolute top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 ${header ? 'right-14 sm:right-[118px]' : 'right-3'}`}
             aria-label="Effacer"
           >
             <X className="w-4 h-4" />
@@ -115,9 +115,10 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           <button type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => (query.trim() ? handleSelect(query.trim()) : navigate('/products'))}
-            className="absolute right-[3px] top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 h-[34px] px-4 rounded-full bg-gradient-to-r from-amber-400 via-accent to-[#FF3D00] hover:brightness-105 active:scale-[0.98] text-white text-sm font-semibold transition">
+            aria-label={locale === 'fr' ? 'Rechercher' : 'Search'}
+            className="absolute right-[3px] top-1/2 -translate-y-1/2 inline-flex items-center gap-1.5 h-[34px] px-3.5 sm:px-4 rounded-full bg-gradient-to-r from-amber-400 via-accent to-[#FF3D00] hover:brightness-105 active:scale-[0.98] text-white text-sm font-semibold transition">
             <MagnifyingGlass className="w-4 h-4" weight="bold" />
-            {locale === 'fr' ? 'Rechercher' : 'Search'}
+            <span className="hidden sm:inline">{locale === 'fr' ? 'Rechercher' : 'Search'}</span>
           </button>
         )}
       </div>

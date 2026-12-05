@@ -14,8 +14,8 @@ export const QuickRail = ({ mobileRfq = false }) => {
   }, []);
 
   // Au repos : une colonne d'icônes discrète. Au survol : le panneau s'élargit et affiche les libellés.
-  const item = 'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap';
-  const label = 'max-w-0 opacity-0 overflow-hidden group-hover/rail:max-w-[120px] group-hover/rail:opacity-100 transition-all duration-200';
+  const item = 'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-[13px] leading-tight text-slate-700 hover:bg-slate-100 transition-colors';
+  const label = 'hidden group-hover/rail:block w-[72px] text-center animate-[fade-in_0.15s_ease-out]';
   return (
     <>
       <nav aria-label="Accès rapide"

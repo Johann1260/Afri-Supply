@@ -27,7 +27,8 @@ export const Header = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount]       = useState(0);
-  const [compact, setCompact]               = useState(false);   // en-tête réduit au défilement
+  const [compact, setCompact]               = useState(false);   // page défilée : ombre sous l'en-tête
+  const [hasHero, setHasHero]               = useState(false);   // la page a sa propre grande recherche
   const [showSearch, setShowSearch]         = useState(true);    // recherche de l'en-tête
   const [menu, setMenu]                     = useState(null);    // panneau de navigation ouvert
   const headerRef = useRef(null);
@@ -38,10 +39,12 @@ export const Header = () => {
   useEffect(() => {
     const update = () => {
       const y = window.scrollY;
-      setCompact((c) => (c ? y > 40 : y > 140));
+      setCompact(y > 8);
       const hero = document.getElementById('hero-search');
       const hb = headerRef.current?.getBoundingClientRect().bottom ?? 0;
-      setShowSearch(!hero || hero.getBoundingClientRect().top < hb);
+      setHasHero(!!hero);
+      // une seule barre à la fois : celle de l'en-tête apparaît quand la grande barre a entièrement glissé dessous
+      setShowSearch(!hero || hero.getBoundingClientRect().bottom <= hb);
     };
     const onScroll = update; // lecture de deux positions : assez léger pour chaque événement de défilement
     update();
@@ -52,7 +55,6 @@ export const Header = () => {
   }, [location.pathname]);
 
   useEffect(() => { setMenu(null); setMobileMenuOpen(false); }, [location.pathname, location.search]);
-  useEffect(() => { if (compact) setMenu(null); }, [compact]);
 
   useEffect(() => {
     if (!isAuthenticated) { setUnreadCount(0); return; }
@@ -99,7 +101,7 @@ export const Header = () => {
     <header ref={headerRef} className={`sticky top-0 z-50 bg-white border-b border-slate-200 transition-shadow ${compact ? 'shadow-[0_4px_20px_-8px_rgba(3,65,104,0.25)]' : ''}`}
       onMouseLeave={closeMenu}>
       {/* Ligne principale : logo, recherche, actions */}
-      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 sm:gap-6 transition-[height] ${compact ? 'h-14' : 'h-16 sm:h-[68px]'}`}>
+      <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 sm:gap-6 h-16 sm:h-[68px]`}>
         <Link to="/" className="flex items-center flex-shrink-0" data-testid="logo-link">
           <img src="/logo.webp" alt="AfriSupply" className="h-8 sm:h-9 w-auto" />
         </Link>
@@ -243,8 +245,15 @@ export const Header = () => {
         </div>
       </div>
 
-      {/* Navigation (masquée quand l'en-tête est compact) */}
-      <nav className={`hidden md:block ${compact ? '!hidden' : ''}`}>
+      {/* Mobile : recherche sous le logo. Sur une page à grande recherche, elle se superpose au contenu
+          (pas de saut de mise en page) et n'apparaît qu'une fois la grande barre passée. */}
+      <div className={`md:hidden bg-white px-4 pb-3 ${hasHero ? `absolute left-0 right-0 top-full border-b border-slate-200 shadow-[0_8px_16px_-10px_rgba(3,65,104,0.3)] transition-all duration-200 ${showSearch ? 'opacity-100' : 'opacity-0 -translate-y-2 pointer-events-none'}` : ''}`}
+        aria-hidden={!showSearch}>
+        <SearchAutocomplete className="w-full" variant="header" />
+      </div>
+
+      {/* Navigation : reste visible, tout l'en-tête est collant */}
+      <nav className="hidden md:block border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-11">
           <ul className="flex items-center gap-7">
             {navLinks.map((l) => (
@@ -283,10 +292,7 @@ export const Header = () => {
       {/* Mobile menu */}
       {mobileMenuOpen && (
         <div className="md:hidden bg-white border-t border-slate-200">
-          <div className="p-4">
-            <SearchAutocomplete onClose={() => setMobileMenuOpen(false)} />
-          </div>
-          <div className="px-4 pb-2 flex items-center gap-2 text-sm">
+          <div className="px-4 pt-3 pb-2 flex items-center gap-2 text-sm">
             <Globe className="w-5 h-5 text-slate-500" />
             {['fr', 'en'].map((l) => (
               <button key={l} type="button" onClick={() => setLocale(l)}
@@ -296,7 +302,7 @@ export const Header = () => {
             ))}
           </div>
           <nav className="px-4 pb-4 space-y-1">
-            {[...navLinks, ...sideLinks].map((link) => (
+            {[...navLinks, { href: '/rfq', label: locale === 'en' ? 'Request a quote' : 'Demande de devis' }, ...sideLinks].map((link) => (
               <Link
                 key={link.href}
                 to={link.href}
