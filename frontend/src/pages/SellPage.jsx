@@ -2,10 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   UserPlus, IdentificationCard, Package, ShoppingCart, Truck, Wallet,
-  ShieldCheck, Megaphone, FileText, Percent,
+  ShieldCheck, Megaphone, FileText, Percent, Storefront, ArrowRight, Plus, CheckCircle,
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
-import { Button } from '../components/ui/button';
+import { PageShell, Panel, Crumbs, SectionTitle } from '../components/design';
 import { useTr } from '../lib/tr';
 
 /** Page publique « Vendre sur AfriSupply » : ce que coûte la plateforme et comment on est payé. */
@@ -41,66 +41,106 @@ const SellPage = () => {
      tr('Vos factures indiquent « TVA non applicable ». Si vous êtes assujetti, la TVA (19,25 %) apparaît sur chaque facture.', 'Your invoices say "VAT not applicable". If you are registered, VAT (19.25%) is shown on each invoice.')],
   ];
 
+  const btn = 'inline-flex items-center justify-center gap-2 rounded-full font-semibold h-12 px-6 transition-colors';
   return (
     <Layout>
-      <section className="bg-primary text-white">
-        <div className="max-w-6xl mx-auto px-4 py-14 sm:py-20">
-          <h1 className="font-heading font-bold text-3xl sm:text-5xl max-w-2xl leading-tight">
-            {tr('Vendez aux entreprises du Cameroun, payé à coup sûr.', 'Sell to businesses in Cameroon, with guaranteed payment.')}
-          </h1>
-          <p className="mt-4 text-white/80 max-w-xl text-lg">
-            {tr("Pas d'abonnement : 5 % sur la marchandise vendue, rien d'autre.", 'No subscription: 5% on goods sold, nothing else.')}
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/register?type=supplier"><Button size="lg" className="bg-accent hover:bg-accent-hover">{tr('Ouvrir mon compte fournisseur', 'Open my supplier account')}</Button></Link>
-            <Link to="/rfq"><Button size="lg" variant="outline" className="bg-transparent text-white border-white/40 hover:bg-white/10">{tr('Voir les demandes de devis', 'See quote requests')}</Button></Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="max-w-6xl mx-auto px-4 py-14">
-        <h2 className="section-heading mb-8">{tr('Comment ça marche', 'How it works')}</h2>
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {steps.map(([Icon, title, text], i) => (
-            <li key={title} className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="flex items-center gap-3 mb-2">
-                <span className="w-8 h-8 rounded-full bg-accent/10 text-accent font-bold text-sm flex items-center justify-center">{i + 1}</span>
-                <Icon className="w-5 h-5 text-primary" />
-                <h3 className="font-semibold">{title}</h3>
+      <PageShell>
+        {/* Bandeau photo */}
+        <section className="relative overflow-hidden bg-primary text-white">
+          <img src="/hero-bg1.webp" alt="" className="absolute inset-0 w-full h-full object-cover opacity-30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/90 to-primary/40" />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14">
+            <Crumbs light items={[[tr('Accueil', 'Home'), '/'], [tr('Vendre sur AfriSupply', 'Sell on AfriSupply')]]} />
+            <div className="mt-5 grid lg:grid-cols-[1fr_22rem] gap-8 items-center">
+              <div>
+                <p className="text-accent-light text-xs font-semibold uppercase tracking-wider">{tr('Pour les fournisseurs', 'For suppliers')}</p>
+                <h1 className="font-heading font-black text-3xl sm:text-5xl max-w-2xl leading-tight mt-2">
+                  {tr('Vendez aux entreprises du Cameroun, payé à coup sûr.', 'Sell to businesses in Cameroon, with guaranteed payment.')}
+                </h1>
+                <p className="mt-4 text-white/80 max-w-xl text-lg">
+                  {tr("Pas d'abonnement : 5 % sur la marchandise vendue, rien d'autre.", 'No subscription: 5% on goods sold, nothing else.')}
+                </p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Link to="/register?type=supplier" className={`${btn} bg-accent hover:bg-accent-hover text-white`}><Storefront size={18} />{tr('Ouvrir mon compte fournisseur', 'Open my supplier account')}</Link>
+                  <Link to="/rfq" className={`${btn} border border-white/40 hover:bg-white/10 text-white`}>{tr('Voir les demandes de devis', 'See quote requests')} <ArrowRight size={16} /></Link>
+                </div>
               </div>
-              <p className="text-sm text-slate-600">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="bg-slate-50 border-y border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 py-14 grid sm:grid-cols-2 gap-6">
-          {perks.map(([Icon, title, text]) => (
-            <div key={title} className="flex gap-4">
-              <Icon className="w-8 h-8 text-accent flex-shrink-0" />
-              <div><h3 className="font-semibold">{title}</h3><p className="text-sm text-slate-600 mt-1">{text}</p></div>
+              <div className="grid grid-cols-3 lg:grid-cols-1 gap-2 sm:gap-3">
+                {[['5 %', tr('de commission, rien d’autre', 'fee, nothing else')],
+                  ['0 F', tr('d’abonnement ou d’inscription', 'subscription or sign-up')],
+                  ['100 %', tr('des commandes déjà payées', 'of orders already paid')]].map(([v, l]) => (
+                  <div key={l} className="rounded-xl bg-white/10 backdrop-blur border border-white/15 px-3 sm:px-5 py-3 sm:py-4">
+                    <p className="font-heading font-black text-2xl sm:text-3xl">{v}</p>
+                    <p className="text-xs sm:text-sm text-white/75 leading-tight">{l}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+        </section>
 
-      <section className="max-w-3xl mx-auto px-4 py-14">
-        <h2 className="section-heading mb-6">{tr('Questions fréquentes', 'FAQ')}</h2>
-        <div className="divide-y divide-slate-200 border-y border-slate-200">
-          {faq.map(([q, a]) => (
-            <details key={q} className="py-4 group">
-              <summary className="font-medium cursor-pointer list-none flex justify-between items-center">
-                {q}<span className="text-slate-400 group-open:rotate-45 transition-transform text-xl">+</span>
-              </summary>
-              <p className="text-sm text-slate-600 mt-2">{a}</p>
-            </details>
-          ))}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Comment ça marche */}
+          <section className="mt-8">
+            <SectionTitle title={tr('Comment ça marche', 'How it works')} sub={tr('De l’inscription au versement, en six étapes', 'From sign-up to payout, in six steps')} />
+            <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {steps.map(([Icon, title, text], i) => (
+                <li key={title} className="bg-white border border-slate-200 rounded-xl p-5 flex gap-4">
+                  <span className="relative shrink-0 w-12 h-12 rounded-xl bg-accent/10 text-accent flex items-center justify-center">
+                    <Icon size={24} weight="duotone" />
+                    <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-accent text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
+                  </span>
+                  <span>
+                    <span className="block font-semibold text-slate-900">{title}</span>
+                    <span className="block text-sm text-slate-600 mt-1">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* Avantages */}
+          <section className="mt-8">
+            <SectionTitle title={tr('Pourquoi vendre sur AfriSupply', 'Why sell on AfriSupply')} />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {perks.map(([Icon, title, text]) => (
+                <Panel key={title} className="p-5">
+                  <Icon size={30} weight="duotone" className="text-primary" />
+                  <h3 className="font-semibold text-slate-900 mt-3">{title}</h3>
+                  <p className="text-sm text-slate-600 mt-1">{text}</p>
+                </Panel>
+              ))}
+            </div>
+          </section>
+
+          {/* FAQ et contact */}
+          <section className="mt-8 grid lg:grid-cols-[1fr_22rem] gap-4 items-start">
+            <Panel className="p-5 sm:p-6">
+              <h2 className="font-heading font-bold text-xl sm:text-2xl text-slate-900 mb-2">{tr('Questions fréquentes', 'FAQ')}</h2>
+              <div className="divide-y divide-slate-100">
+                {faq.map(([q, a]) => (
+                  <details key={q} className="py-4 group">
+                    <summary className="font-semibold text-slate-900 cursor-pointer list-none flex justify-between items-center gap-4">
+                      {q}<span className="shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-500 group-open:rotate-45 group-open:bg-accent group-open:text-white transition flex items-center justify-center"><Plus size={14} weight="bold" /></span>
+                    </summary>
+                    <p className="text-sm text-slate-600 mt-2 pr-10">{a}</p>
+                  </details>
+                ))}
+              </div>
+            </Panel>
+            <Panel className="p-5 lg:sticky lg:top-[128px]">
+              <p className="font-heading font-bold text-lg text-slate-900">{tr('Prêt à vendre ?', 'Ready to sell?')}</p>
+              <p className="text-sm text-slate-500 mt-1">{tr('Compte gratuit. Préparez ces documents : l’équipe les vérifie avant votre mise en vente.', 'Free account. Have these documents ready: the team checks them before you can sell.')}</p>
+              <ul className="mt-4 space-y-2 text-sm text-slate-700">
+                {[tr('RCCM (registre du commerce)', 'Business registration (RCCM)'), tr('NIU (numéro fiscal)', 'Tax ID (NIU)'), tr('Pièce d’identité du dirigeant', 'Owner ID')].map((x) => (
+                  <li key={x} className="flex items-center gap-2"><CheckCircle size={18} weight="fill" className="text-emerald-500 shrink-0" />{x}</li>
+                ))}
+              </ul>
+              <Link to="/register?type=supplier" className={`${btn} mt-5 w-full bg-accent hover:bg-accent-hover text-white`}>{tr('Commencer', 'Get started')} <ArrowRight size={16} /></Link>
+            </Panel>
+          </section>
         </div>
-        <div className="text-center mt-10">
-          <Link to="/register?type=supplier"><Button size="lg" className="bg-accent hover:bg-accent-hover">{tr('Commencer', 'Get started')}</Button></Link>
-        </div>
-      </section>
+      </PageShell>
     </Layout>
   );
 };
