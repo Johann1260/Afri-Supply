@@ -7,27 +7,15 @@ import { startRfqDraft } from '../../lib/rfqDraft';
 import { searchExamples, useRotatingExample } from '../search/examples';
 import { useLocale } from '../../context/LocaleContext';
 
-/* Bandeau d'accueil : fond bleu nuit à motif géométrique discret, titre, carte de recherche à deux
-   onglets (trouver un produit / demander des devis), demandes fréquentes, photo de chantier et
-   bordure en zigzag façon pagne. Les chiffres viennent de /stats/public (jamais inventés). */
+/* Bandeau d'accueil : fond bleu nuit en dégradé, deux halos lumineux (orange et bleu ciel) et une
+   trame de points qui s'efface, panneaux en verre dépoli. Titre, carte de recherche à deux onglets
+   (trouver un produit / demander des devis), demandes fréquentes, photo de chantier.
+   Les chiffres viennent de /stats/public (jamais inventés). */
 
-const PATTERN = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M24 4 44 24 24 44 4 24Z' fill='none' stroke='%23ffffff' stroke-opacity='.06' stroke-width='1.5'/%3E%3Cpath d='M24 16 32 24 24 32 16 24Z' fill='%23ffffff' fill-opacity='.035'/%3E%3C/svg%3E\")";
-
-// Bordure en triangles alternés orange / ocre, motif répété sur toute la largeur
-export function ZigzagBorder({ className = '' }) {
-  return (
-    <svg className={`block w-full h-3 ${className}`} aria-hidden="true" preserveAspectRatio="none">
-      <defs>
-        <pattern id="afs-zigzag" width="24" height="12" patternUnits="userSpaceOnUse">
-          <rect width="24" height="12" fill="#034168" />
-          <path d="M0 12 L6 2 L12 12 Z" fill="#FF6A00" />
-          <path d="M12 12 L18 2 L24 12 Z" fill="#F5A623" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="12" fill="url(#afs-zigzag)" />
-    </svg>
-  );
-}
+// Trame de points très légère, estompée vers les bords
+const DOTS = { backgroundImage: 'radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px)', backgroundSize: '22px 22px',
+  maskImage: 'radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%)',
+  WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%)' };
 
 // Nom court pour une puce : avant le premier tiret ou la première virgule, au plus 3 mots
 const short = (name = '') => name.split(/\s[—–-]\s|,|\(/)[0].trim().split(/\s+/).slice(0, 3).join(' ');
@@ -63,8 +51,13 @@ export default function HomeHero({ popular = [] }) {
   ].filter(([n]) => n > 0) : [];
 
   return (
-    <section className="relative bg-primary text-white overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: PATTERN }} aria-hidden="true" />
+    <section className="relative isolate text-white overflow-hidden bg-[linear-gradient(135deg,#022a45_0%,#034168_55%,#0a5687_100%)]">
+      <div className="absolute inset-0 -z-10 pointer-events-none" aria-hidden="true">
+        <div className="absolute -top-32 right-[-8rem] w-[34rem] h-[34rem] rounded-full bg-accent/25 blur-[120px]" />
+        <div className="absolute -bottom-40 -left-24 w-[30rem] h-[30rem] rounded-full bg-sky-400/20 blur-[110px]" />
+        <div className="absolute inset-0" style={DOTS} />
+        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+      </div>
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pt-10 sm:pb-12 lg:py-14 grid lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_28rem] gap-8 lg:gap-12 items-center">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-accent text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em]">
@@ -81,17 +74,17 @@ export default function HomeHero({ popular = [] }) {
           </p>
 
           {/* Carte de recherche à deux onglets */}
-          <form onSubmit={submit} role="search" className="mt-5 sm:mt-7 bg-white rounded-2xl shadow-[0_24px_60px_-24px_rgba(0,0,0,0.55)] p-2 sm:p-2.5 max-w-2xl">
+          <form onSubmit={submit} role="search" className="mt-5 sm:mt-7 max-w-2xl rounded-2xl p-2 sm:p-2.5 bg-white/10 backdrop-blur-xl border border-white/20 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.6)]">
             <div className="flex gap-1 p-1" role="tablist">
               {tabs.map(([id, Icon, label]) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                   className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 sm:px-4 h-9 text-xs sm:text-sm font-semibold transition-colors ${
-                    tab === id ? 'bg-primary text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                    tab === id ? 'bg-white text-primary shadow-sm' : 'text-white/80 hover:bg-white/10'}`}>
                   <Icon size={16} weight="bold" className="hidden sm:block" />{label}
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 mt-1 pl-3 pr-1 py-1 rounded-xl border border-slate-200 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+            <div className="flex items-center gap-2 mt-1.5 pl-3 pr-1 py-1 rounded-xl bg-white border border-white focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/25">
               <label htmlFor="hero-search" className="sr-only">{tabs.find(([id]) => id === tab)[2]}</label>
               <input id="hero-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
                 placeholder={tab === 'find' ? tr(`Ex. : ${example}`, `e.g. ${example}`) : tr('Ex. : charpente métallique 12 t, Douala', 'e.g. steel frame 12 t, Douala')}
@@ -109,7 +102,7 @@ export default function HomeHero({ popular = [] }) {
             <span className="text-xs sm:text-sm text-white/60 mr-1">{tr('Souvent demandé :', 'Often requested:')}</span>
             {chipList.map((c) => (
               <Link key={c} to={`/products?search=${encodeURIComponent(c)}`}
-                className="inline-flex items-center rounded-full border border-white/20 hover:border-accent hover:text-accent px-3 h-8 text-xs sm:text-sm text-white/90 transition-colors">
+                className="inline-flex items-center rounded-full bg-white/[0.07] backdrop-blur border border-white/15 hover:bg-white/15 hover:border-white/30 px-3 h-8 text-xs sm:text-sm text-white/90 transition-colors">
                 {c}
               </Link>
             ))}
@@ -126,11 +119,13 @@ export default function HomeHero({ popular = [] }) {
 
         {/* Photo de chantier et exemple de demande */}
         <div className="relative hidden lg:block">
-          <div className="rounded-2xl border-4 border-accent overflow-hidden aspect-[4/5] shadow-2xl">
+          <div className="rounded-[1.75rem] p-2 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
+          <div className="rounded-[1.35rem] overflow-hidden aspect-[4/5]">
             <img src="/cons-bg.webp" alt={tr('Soudeur sur un chantier de construction métallique', 'Welder on a steel construction site')}
               className="w-full h-full object-cover object-[60%_center]" fetchpriority="high" decoding="async" />
           </div>
-          <div className="absolute -left-10 bottom-8 w-64 bg-white text-slate-900 rounded-xl shadow-2xl p-4">
+          </div>
+          <div className="absolute -left-10 bottom-8 w-64 bg-white/85 backdrop-blur-xl border border-white/60 text-slate-900 rounded-2xl shadow-2xl p-4">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-accent">{tr('Exemple de demande', 'Sample request')}</p>
             <p className="font-heading font-bold mt-1">{tr('Charpente métallique 12 t', 'Steel frame, 12 t')}</p>
             <p className="text-xs text-slate-500">{tr('Douala, Bonabéri · 3 lots', 'Douala, Bonabéri · 3 lots')}</p>
@@ -142,7 +137,6 @@ export default function HomeHero({ popular = [] }) {
           </div>
         </div>
       </div>
-      <ZigzagBorder />
     </section>
   );
 }

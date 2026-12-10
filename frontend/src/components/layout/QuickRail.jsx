@@ -8,6 +8,9 @@ import { useTr } from '../../lib/tr';
 export const QuickRail = ({ mobileRfq = false }) => {
   const tr = useTr();
   const [scrolled, setScrolled] = useState(false);
+  const [rfqOpen, setRfqOpen] = useState(false);
+  // Refermé tout seul quelques secondes après un toucher
+  useEffect(() => { if (!rfqOpen) return undefined; const id = setTimeout(() => setRfqOpen(false), 4000); return () => clearTimeout(id); }, [rfqOpen]);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 600);
     onScroll();
@@ -38,9 +41,15 @@ export const QuickRail = ({ mobileRfq = false }) => {
         )}
       </nav>
 
-      {mobileRfq && <Link to="/rfq"
-        className="lg:hidden fixed bottom-6 left-4 z-40 inline-flex items-center gap-2 bg-accent text-white font-semibold text-sm px-4 py-3 rounded-full shadow-lg shadow-accent/30">
-        <FileText size={18} weight="bold" /> {tr('Demander un devis', 'Request a quote')}
+      {/* Mobile : un rond orange ; il s'ouvre au survol ou au premier toucher, le second toucher ouvre la demande */}
+      {mobileRfq && <Link to="/rfq" aria-label={tr('Demander un devis', 'Request a quote')}
+        onClick={(e) => { if (!rfqOpen && !window.matchMedia('(hover: hover)').matches) { e.preventDefault(); setRfqOpen(true); } }}
+        onMouseEnter={() => setRfqOpen(true)} onMouseLeave={() => setRfqOpen(false)} onBlur={() => setRfqOpen(false)}
+        className="lg:hidden fixed bottom-6 left-4 z-40 inline-flex items-center h-14 min-w-14 rounded-full bg-accent text-white font-semibold text-sm shadow-lg shadow-accent/40 ring-4 ring-white/70 transition-all duration-300">
+        <span className="w-14 h-14 shrink-0 inline-flex items-center justify-center"><FileText size={22} weight="bold" /></span>
+        <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${rfqOpen ? 'max-w-[11rem] pr-5 opacity-100' : 'max-w-0 opacity-0'}`}>
+          {tr('Demander un devis', 'Request a quote')}
+        </span>
       </Link>}
     </>
   );
