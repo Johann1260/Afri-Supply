@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatPrice, formatDate, getStatusColor, getStatusLabel } from '../../lib/utils';
 import { exportCSV } from '../../lib/exportUtils';
+import { useTr } from '../../lib/tr';
 
 const ORDERS_PER_PAGE = 15;
 
 const OrdersTab = ({ orders, loading }) => {
+  const tr = useTr();
   const { t, localizeAnon } = useLocale();
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
@@ -21,17 +23,17 @@ const OrdersTab = ({ orders, loading }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-base font-bold text-slate-900 flex-1 min-w-0">
-          Commandes
+          {tr('Commandes', 'Orders')}
           <span className="ml-2 text-slate-400 font-normal text-sm">
             ({filtered.length}{filtered.length !== orders.length ? `/${orders.length}` : ''})
           </span>
         </h2>
-        <button type="button" onClick={() => exportCSV(filtered, ['order_number', 'created_at', 'status', 'payment_status', 'total', 'buyer_name', 'supplier_name'], { order_number: 'N° commande', created_at: 'Date', status: 'Statut', payment_status: 'Paiement', total: 'Montant TTC', buyer_name: 'Acheteur', supplier_name: 'Fournisseur' }, 'commandes_admin')}
+        <button type="button" onClick={() => exportCSV(filtered, ['order_number', 'created_at', 'status', 'payment_status', 'total', 'buyer_name', 'supplier_name'], { order_number: tr('N° commande', 'Order no.'), created_at: 'Date', status: tr('Statut', 'Status'), payment_status: tr('Paiement', 'Payment'), total: tr('Montant TTC', 'Total incl. VAT'), buyer_name: tr('Acheteur', 'Buyer'), supplier_name: tr('Fournisseur', 'Supplier') }, tr('commandes_admin', 'orders_admin'))}
           disabled={!filtered.length}
-          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">Exporter CSV</button>
+          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">{tr('Exporter CSV', 'Export CSV')}</button>
         <select value={statusFilter} onChange={(e) => handleFilter(e.target.value)}
           className="px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-primary">
-          <option value="all">Tous les statuts</option>
+          <option value="all">{tr('Tous les statuts', 'All statuses')}</option>
           {['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'].map((s) => (
             <option key={s} value={s}>{getStatusLabel(s)}</option>
           ))}
@@ -44,7 +46,7 @@ const OrdersTab = ({ orders, loading }) => {
           {loading ? [...Array(5)].map((_, i) => (
             <div key={i} className="p-4 space-y-2"><div className="h-4 bg-slate-100 rounded w-1/2 animate-pulse" /><div className="h-3 bg-slate-100 rounded w-2/3 animate-pulse" /></div>
           )) : paginated.length === 0 ? (
-            <p className="px-4 py-12 text-center text-slate-400 text-sm">Aucune commande</p>
+            <p className="px-4 py-12 text-center text-slate-400 text-sm">{tr('Aucune commande', 'No orders')}</p>
           ) : paginated.map((o) => (
             <div key={o.id} className="p-4 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -77,7 +79,7 @@ const OrdersTab = ({ orders, loading }) => {
                   <td key={j} className="px-4 py-4"><div className="h-4 bg-slate-100 rounded animate-pulse" /></td>
                 ))}</tr>
               )) : paginated.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400 text-sm">Aucune commande</td></tr>
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400 text-sm">{tr('Aucune commande', 'No orders')}</td></tr>
               ) : paginated.map((o) => (
                 <tr key={o.id} className="hover:bg-slate-50/50">
                   <td className="px-4 py-3 whitespace-nowrap">

@@ -2,8 +2,10 @@ import React from 'react';
 import { Warning, CheckCircle, DeviceMobile, Phone } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatPrice, formatDate } from '../../lib/utils';
+import { useTr } from '../../lib/tr';
 
 const MobileMoneyTab = ({ items, loading, onConfirm, confirmingId }) => {
+  const tr = useTr();
   const { t } = useLocale();
   return (
     <div className="space-y-5">
@@ -18,7 +20,7 @@ const MobileMoneyTab = ({ items, loading, onConfirm, confirmingId }) => {
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
         <Warning className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" weight="fill" />
         <p className="text-sm text-amber-800">
-          <strong>Validation manuelle requise.</strong> Vérifiez sur le portail opérateur (MTN/Orange/Airtel) que le paiement a bien été crédité avant de valider.
+          <strong>{tr('Validation manuelle requise.', 'Manual approval required.')}</strong> {tr('Vérifiez sur le portail opérateur (MTN/Orange/Airtel) que le paiement a bien été crédité avant de valider.', 'Check on the operator portal (MTN/Orange/Airtel) that the payment was credited before approving.')}
         </p>
       </div>
       {loading ? (

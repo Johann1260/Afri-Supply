@@ -15,6 +15,7 @@ import { rfqAPI, quotationsAPI, sourcingAPI } from '../lib/api';
 import LotRFQView from '../components/rfq/LotRFQView';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
+import { useTr } from '../lib/tr';
 
 // ── status helpers ────────────────────────────────────────────────────────────
 const STATUS_COLOR = {
@@ -38,6 +39,8 @@ function StatusBadge({ status, map }) {
 
 // ── Quotation comparison table ────────────────────────────────────────────────
 function QuotationsTable({ quotes, rfq, isBuyer, onAccept, onReject, onMessage, accepting, localizeAnon }) {
+  const tr = useTr();
+  const { t } = useLocale();
   if (!quotes.length) {
     return (
       <Card>
@@ -60,12 +63,12 @@ function QuotationsTable({ quotes, rfq, isBuyer, onAccept, onReject, onMessage, 
         <table className="w-full text-sm border-collapse">
           <thead>
             <tr className="bg-gray-50 text-gray-500 text-left">
-              <th className="px-3 py-2 font-medium">Fournisseur</th>
-              <th className="px-3 py-2 font-medium text-right">Prix unitaire</th>
-              <th className="px-3 py-2 font-medium text-right">Total</th>
-              <th className="px-3 py-2 font-medium text-center">Délai</th>
-              <th className="px-3 py-2 font-medium text-center">Validité</th>
-              <th className="px-3 py-2 font-medium">Statut</th>
+              <th className="px-3 py-2 font-medium">{tr('Fournisseur', 'Supplier')}</th>
+              <th className="px-3 py-2 font-medium text-right">{tr('Prix unitaire', 'Unit price')}</th>
+              <th className="px-3 py-2 font-medium text-right">{tr('Total', 'Total')}</th>
+              <th className="px-3 py-2 font-medium text-center">{tr('Délai', 'Lead time')}</th>
+              <th className="px-3 py-2 font-medium text-center">{tr('Validité', 'Validity')}</th>
+              <th className="px-3 py-2 font-medium">{tr('Statut', 'Status')}</th>
               {isBuyer && rfq.status === 'comparing' && <th className="px-3 py-2" />}
             </tr>
           </thead>
@@ -87,7 +90,7 @@ function QuotationsTable({ quotes, rfq, isBuyer, onAccept, onReject, onMessage, 
                   <td className="px-3 py-3 text-right font-semibold">
                     {formatPrice(q.unit_price)}
                     {isBest && q.status !== 'rejected' && (
-                      <div className="text-xs text-green-600 font-normal">Meilleur prix</div>
+                      <div className="text-xs text-green-600 font-normal">{tr('Meilleur prix', 'Best price')}</div>
                     )}
                   </td>
                   <td className="px-3 py-3 text-right text-gray-700">{formatPrice(q.total_price)}</td>
@@ -150,6 +153,7 @@ function QuotationsTable({ quotes, rfq, isBuyer, onAccept, onReject, onMessage, 
 
 // ── RFQ info panel ────────────────────────────────────────────────────────────
 function RFQInfo({ rfq }) {
+  const tr = useTr();
   const { t } = useLocale();
   const fields = [
     [t('rfq.ref'), rfq.rfq_number],
@@ -174,7 +178,7 @@ function RFQInfo({ rfq }) {
         ))}
         {rfq.specifications && (
           <div className="pt-2 border-t text-xs text-gray-500">
-            <div className="font-medium mb-1">Spécifications</div>
+            <div className="font-medium mb-1">{tr('Spécifications', 'Specifications')}</div>
             <p className="whitespace-pre-wrap">{rfq.specifications}</p>
           </div>
         )}
@@ -190,10 +194,11 @@ function RFQInfo({ rfq }) {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function RFQDetailPage() {
+  const tr = useTr();
   const { rfqId } = useParams();
   const navigate = useNavigate();
   const { user, isBuyer, isSupplier, isAdmin } = useAuth();
-  const { localizeAnon } = useLocale();
+  const { t, localizeAnon } = useLocale();
 
   const [rfq, setRfq] = useState(null);
   const [quotes, setQuotes] = useState([]);
@@ -309,7 +314,7 @@ export default function RFQDetailPage() {
               </span>
               <span className="text-xs text-gray-400">{rfq.rfq_number}</span>
               <span className="text-xs text-gray-400">
-                {rfq.rfq_type === 'public' ? 'Public' : 'Privé'}
+                {rfq.rfq_type === 'public' ? tr('Public', 'Public') : tr('Privé', 'Private')}
               </span>
             </div>
           </div>
@@ -318,7 +323,7 @@ export default function RFQDetailPage() {
             <Button variant="outline" size="sm" className="text-red-500 border-red-200 hover:bg-red-50"
               disabled={cancelling} onClick={handleCancel}>
               {cancelling ? <Spinner size={14} className="animate-spin mr-1" /> : null}
-              Annuler la demande
+              {tr('Annuler la demande', 'Cancel request')}
             </Button>
           )}
         </div>
@@ -362,7 +367,7 @@ export default function RFQDetailPage() {
                   <p className="font-medium flex items-center gap-1.5">
                     <ChatCircle size={16} weight="fill" /> Négociation anonymisée
                   </p>
-                  <p className="text-xs">Cliquez sur l'icône message d'un devis pour discuter avec le fournisseur. Votre identité reste masquée jusqu'au paiement.</p>
+                  <p className="text-xs">{tr('Cliquez sur l\'icône message d\'un devis pour discuter avec le fournisseur. Votre identité reste masquée jusqu\'au paiement.', 'Click a quote’s message icon to talk with the supplier. Your identity stays hidden until payment.')}</p>
                 </CardContent>
               </Card>
             )}

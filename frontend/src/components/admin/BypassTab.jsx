@@ -2,8 +2,10 @@ import React from 'react';
 import { ShieldWarning, Warning } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
 import { formatDate } from '../../lib/utils';
+import { useTr } from '../../lib/tr';
 
 const BypassTab = ({ attempts, loading }) => {
+  const tr = useTr();
   const { t } = useLocale();
   return (
     <div className="space-y-4">
@@ -18,8 +20,7 @@ const BypassTab = ({ attempts, loading }) => {
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
         <Warning className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" weight="fill" />
         <p className="text-sm text-amber-800">
-          <strong>Moteur anti-bypass actif.</strong> Tout message contenant un numéro, email,
-          lien ou phrase de contournement est bloqué et enregistré ici pour audit.
+          <strong>{tr('Moteur anti-bypass actif.', 'Anti-bypass engine active.')}</strong> {tr('Tout message contenant un numéro, email, lien ou phrase de contournement est bloqué et enregistré ici pour audit.', 'Any message containing a number, email, link or bypass phrase is blocked and logged here for audit.')}
         </p>
       </div>
       {loading ? (
@@ -35,7 +36,7 @@ const BypassTab = ({ attempts, loading }) => {
         <div className="bg-white border border-slate-200 rounded-xl p-16 text-center">
           <ShieldWarning className="w-12 h-12 mx-auto text-green-400 mb-3" weight="fill" />
           <p className="font-semibold text-slate-600">{t('admin.no_attempts')}</p>
-          <p className="text-sm text-slate-400 mt-1">Tous les utilisateurs respectent les règles de la plateforme.</p>
+          <p className="text-sm text-slate-400 mt-1">{tr('Tous les utilisateurs respectent les règles de la plateforme.', 'All users are following the platform rules.')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -56,8 +57,8 @@ const BypassTab = ({ attempts, loading }) => {
                 <p className="text-sm text-slate-700 font-mono break-all leading-relaxed">{a.original_content}</p>
               </div>
               <div className="flex gap-6 text-xs text-slate-400">
-                <span>Expéditeur : <span className="font-semibold text-slate-600 font-mono">{a.user_id?.slice(0, 8).toUpperCase()}</span></span>
-                <span>Destinataire : <span className="font-semibold text-slate-600 font-mono">{a.target_id?.slice(0, 8).toUpperCase()}</span></span>
+                <span>{tr('Expéditeur :', 'Sender:')} <span className="font-semibold text-slate-600 font-mono">{a.user_id?.slice(0, 8).toUpperCase()}</span></span>
+                <span>{tr('Destinataire :', 'Recipient:')} <span className="font-semibold text-slate-600 font-mono">{a.target_id?.slice(0, 8).toUpperCase()}</span></span>
               </div>
             </div>
           ))}

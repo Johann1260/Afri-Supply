@@ -9,6 +9,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { favoritesAPI } from '../../lib/api';
 import { registerFavoritesCacheReset } from '../../context/AuthContext';
 import { toast } from 'sonner';
+import { useTr } from '../../lib/tr';
 
 let _favoritesCache = null;
 let _favoritesLoading = false;
@@ -49,6 +50,7 @@ const invalidateFavoritesCache = () => {
 };
 
 export const ProductCard = ({ product, onFavoriteToggle }) => {
+  const tr = useTr();
   const navigate = useNavigate();
   const { addToCart, loading: cartLoading } = useCart();
   const { isAuthenticated, isBuyer } = useAuth();
@@ -79,14 +81,14 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
     e.stopPropagation();
 
     if (!isAuthenticated) {
-      toast.error(t('products.addToCart') + ' — connexion requise');
+      toast.error(t('products.addToCart') + tr(' — connexion requise', ' — sign-in required'));
       return;
     }
 
     setIsAddingToCart(true);
     try {
       await addToCart(product.id, product.min_order_quantity || 1);
-      toast.success('Produit ajouté au panier');
+      toast.success(tr('Produit ajouté au panier', 'Added to cart'));
     } catch (error) {
       toast.error(t('common.error'));
     } finally {
@@ -109,17 +111,17 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
     try {
       if (isFavorite) {
         await favoritesAPI.remove(product.id);
-        toast.success('Retiré des favoris');
+        toast.success(tr('Retiré des favoris', 'Removed from favourites'));
       } else {
         await favoritesAPI.add(product.id);
-        toast.success('Ajouté aux favoris');
+        toast.success(tr('Ajouté aux favoris', 'Added to favourites'));
       }
       // Invalider le cache pour la prochaine lecture
       invalidateFavoritesCache();
       onFavoriteToggle?.();
     } catch (error) {
       setIsFavorite(!newState); // rollback
-      toast.error('Erreur');
+      toast.error(tr('Erreur', 'Error'));
     }
   };
 
@@ -152,14 +154,14 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
         )}
         {!product.is_available && (
           <span className="absolute top-2 left-2 bg-slate-900/80 text-white text-[11px] font-bold px-1.5 py-0.5 rounded" style={onPromo ? { top: '2rem' } : undefined}>
-            Rupture
+            {tr('Rupture', 'Out of stock')}
           </span>
         )}
 
         {canBuy && <button
           type="button"
           onClick={handleToggleFavorite}
-          aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          aria-label={isFavorite ? tr('Retirer des favoris', 'Remove from favourites') : tr('Ajouter aux favoris', 'Add to favourites')}
           className={`absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-white/90 shadow-sm backdrop-blur-sm transition ${
             isFavorite ? 'text-red-500' : 'text-slate-500 hover:text-red-500 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100'
           }`}
@@ -205,13 +207,13 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
             {formatPrice(product.delivered_unit_price)} livré à {product.delivery_city}{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} j` : ''}
           </p>
         ) : (
-          <p className="text-[11px] text-slate-400 truncate">Ne livre pas {product.delivery_city}</p>
+          <p className="text-[11px] text-slate-400 truncate">{tr(`Ne livre pas ${product.delivery_city}`, `No delivery to ${product.delivery_city}`)}</p>
         ))}
 
         <div className="mt-auto pt-1.5 flex items-center justify-between gap-2 text-[11px]">
           <span className="flex items-center gap-1 text-sky-700 min-w-0">
             <SealCheck size={13} weight="fill" className="shrink-0" />
-            <span className="truncate">{product.supplier_company ? localizeAnon(product.supplier_company) : 'Fournisseur vérifié'}</span>
+            <span className="truncate">{product.supplier_company ? localizeAnon(product.supplier_company) : tr('Fournisseur vérifié', 'Verified supplier')}</span>
           </span>
           {product.rating > 0 && (
             <span className="shrink-0 flex items-center gap-0.5 text-slate-600">

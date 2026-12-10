@@ -6,8 +6,10 @@ import { adminAPI, extrasAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { Skeleton } from '../ui/skeleton';
 import { BACKEND_URL } from './shared';
+import { useTr } from '../../lib/tr';
 
 const OrphanProductsPanel = () => {
+  const tr = useTr();
   const { t } = useLocale();
   const [orphans, setOrphans] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
@@ -21,13 +23,13 @@ const OrphanProductsPanel = () => {
   };
 
   const deleteAll = async () => {
-    if (!window.confirm(`Supprimer ${orphans?.total_orphan_products} produit(s) orphelins ? Action irréversible.`)) return;
+    if (!window.confirm(tr(`Supprimer ${orphans?.total_orphan_products} produit(s) orphelins ? Action irréversible.`, `Delete ${orphans?.total_orphan_products} orphan product(s)? This cannot be undone.`))) return;
     setBusy(true);
     try {
       const r = await adminAPI.deleteOrphanProducts();
       toast.success(`${r.data.deleted} produit(s) supprimés`);
       setOrphans(null); setOpen(false);
-    } catch { toast.error('Erreur suppression'); }
+    } catch { toast.error(tr('Erreur suppression', 'Delete failed')); }
     finally { setBusy(false); }
   };
 
@@ -36,11 +38,11 @@ const OrphanProductsPanel = () => {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-semibold text-amber-800">{t('admin.orphans.title')}</p>
-          <p className="text-xs text-amber-600 mt-0.5">Produits dont le fournisseur n'existe plus en base</p>
+          <p className="text-xs text-amber-600 mt-0.5">{tr('Produits dont le fournisseur n\'existe plus en base', 'Products whose supplier no longer exists')}</p>
         </div>
         <button onClick={load} disabled={busy}
           className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-lg disabled:opacity-40">
-          {busy ? '...' : 'Diagnostiquer'}
+          {busy ? '...' : tr('Diagnostiquer', 'Diagnose')}
         </button>
       </div>
       {open && orphans && (
@@ -78,10 +80,11 @@ const OrphanProductsPanel = () => {
 
 /** A2.1 : fiche de revue — score de qualité, éléments manquants, doublons probables (même fournisseur ou non). */
 const ReviewSheet = ({ productId }) => {
+  const tr = useTr();
   const [r, setR] = React.useState(null);
   React.useEffect(() => { extrasAPI.productReview(productId).then((x) => setR(x.data)).catch(() => setR({ error: true })); }, [productId]);
-  if (!r) return <p className="text-xs text-slate-400">Analyse…</p>;
-  if (r.error) return <p className="text-xs text-red-500">Revue indisponible</p>;
+  if (!r) return <p className="text-xs text-slate-400">{tr('Analyse…', 'Analysing…')}</p>;
+  if (r.error) return <p className="text-xs text-red-500">{tr('Revue indisponible', 'Review unavailable')}</p>;
   const tone = r.score >= 75 ? 'text-emerald-700 bg-emerald-50' : r.score >= 50 ? 'text-amber-700 bg-amber-50' : 'text-red-700 bg-red-50';
   return (
     <div className="mt-2 text-xs space-y-1" data-testid="review-sheet">
@@ -95,6 +98,7 @@ const ReviewSheet = ({ productId }) => {
 };
 
 const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
+  const tr = useTr();
   const [reviewing, setReviewing] = React.useState(null);
   const { t } = useLocale();
   const [filter, setFilter] = useState('pending');
@@ -152,7 +156,7 @@ const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
                 <div className="flex gap-2 mt-1 text-[11px] text-slate-400">
                   <span className="font-mono">{p.id?.slice(0, 8).toUpperCase()}</span>
                   <span>· {formatDate(p.created_at)}</span>
-                  <button type="button" className="underline text-primary" onClick={() => setReviewing(reviewing === p.id ? null : p.id)}>Fiche de revue</button>
+                  <button type="button" className="underline text-primary" onClick={() => setReviewing(reviewing === p.id ? null : p.id)}>{tr('Fiche de revue', 'Review sheet')}</button>
                 </div>
                 {reviewing === p.id && <ReviewSheet productId={p.id} />}
               </div>

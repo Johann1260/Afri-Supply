@@ -9,6 +9,7 @@ import { useLocale } from '../context/LocaleContext';
 import api, { messagesAPI, contactAPI, productsAPI, extrasAPI } from '../lib/api';
 import { startRealtime, onRealtime } from '../lib/realtime';
 import { toast } from 'sonner';
+import { useTr } from '../lib/tr';
 
 // P4-21: dériver l'URL WebSocket depuis REACT_APP_BACKEND_URL
 const WS_BASE = (import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000'))
@@ -18,6 +19,7 @@ const WS_BASE = (import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' 
 const MAX_RECONNECT = 5;
 
 const MessagesPage = () => {
+  const tr = useTr();
   const navigate = useNavigate();
   const { partnerId } = useParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -32,10 +34,10 @@ const MessagesPage = () => {
   const aboutOrder = searchParams.get('order') || '';
   const aboutRfq = searchParams.get('rfq') || '';
   const report = async (msg) => {
-    const reason = window.prompt('Pourquoi signalez-vous ce message ? (propos déplacés, arnaque, tentative de contournement…)', 'Propos déplacés');
+    const reason = window.prompt(tr('Pourquoi signalez-vous ce message ? (propos déplacés, arnaque, tentative de contournement…)', 'Why are you reporting this message? (abuse, scam, attempt to bypass…)'), tr('Propos déplacés', 'Abusive language'));
     if (!reason || reason.trim().length < 2) return;
-    try { await extrasAPI.report({ kind: 'message', target_id: msg.id, reason: reason.trim().slice(0, 80) }); toast.success("Merci, l'équipe AfriSupply va examiner ce message."); }
-    catch (err) { toast.error(err?.response?.data?.detail || 'Signalement impossible'); }
+    try { await extrasAPI.report({ kind: 'message', target_id: msg.id, reason: reason.trim().slice(0, 80) }); toast.success(tr("Merci, l'équipe AfriSupply va examiner ce message.", 'Thank you, the AfriSupply team will review this message.')); }
+    catch (err) { toast.error(err?.response?.data?.detail || tr('Signalement impossible', 'Could not report')); }
   };
 
   const [conversations, setConversations] = useState([]);
@@ -285,7 +287,7 @@ const MessagesPage = () => {
         order_id: aboutOrder || undefined, rfq_id: aboutRfq || undefined });
       const sent = res.data;
       if (sent?.is_system_warning) {
-        toast.error('Message bloqué : les coordonnées ne peuvent jamais être échangées sur AfriSupply.');
+        toast.error(tr('Message bloqué : les coordonnées ne peuvent jamais être échangées sur AfriSupply.', 'Message blocked: contact details can never be exchanged on AfriSupply.'));
       }
       if (sent?.id) setMessages((prev) => (prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]));
       fetchConversations();
@@ -332,7 +334,7 @@ const MessagesPage = () => {
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
     } catch {
-      toast.error('Pièce jointe indisponible');
+      toast.error(tr('Pièce jointe indisponible', 'Attachment unavailable'));
     }
   };
   const currentConv = conversations.find((c) => c.partner_id === partnerId);
@@ -454,14 +456,14 @@ const MessagesPage = () => {
                             className={`text-sm inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border ${
                               currentConv.resolved ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-600 hover:border-primary'}`}>
                       <CheckCircle className="w-4 h-4" weight={currentConv.resolved ? 'fill' : 'regular'} />
-                      {currentConv.resolved ? 'Résolu' : 'Marquer résolu'}
+                      {currentConv.resolved ? tr('Résolu', 'Resolved') : tr('Marquer résolu', 'Mark resolved')}
                     </button>
                   )}
                 </div>
 
                 {/* ── Coordonnées : jamais partagées, quel que soit l'historique de commandes ── */}
                 <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5">
-                  <p className="text-sm font-semibold text-slate-800">Coordonnées protégées</p>
+                  <p className="text-sm font-semibold text-slate-800">{tr('Coordonnées protégées', 'Contact details protected')}</p>
                   <p className="text-xs text-slate-600">
                     Téléphone, e-mail et adresse ne sont jamais échangés entre acheteur et fournisseur. Tout passe par
                     AfriSupply : paiement sous séquestre, suivi de livraison et litiges.
@@ -502,9 +504,9 @@ const MessagesPage = () => {
                             isSystem ? 'text-red-500' : isMine ? 'text-white/70' : 'text-slate-400'
                           }`}>
                             {new Date(msg.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                            {isMine && <span className="ml-1.5">· {msg.is_read ? 'Lu' : 'Envoyé'}</span>}
+                            {isMine && <span className="ml-1.5">· {msg.is_read ? tr('Lu', 'Read') : tr('Envoyé', 'Sent')}</span>}
                             {!isMine && !isSystem && (
-                              <button type="button" onClick={() => report(msg)} className="ml-2 underline hover:text-red-500">Signaler</button>
+                              <button type="button" onClick={() => report(msg)} className="ml-2 underline hover:text-red-500">{tr('Signaler', 'Report')}</button>
                             )}
                           </p>
                         </div>
@@ -521,12 +523,12 @@ const MessagesPage = () => {
                 )}
                 {firstContact && partnerProducts.length > 0 && (
                   <div className="px-4 pt-3 border-t border-slate-200 bg-slate-50">
-                    <label className="text-xs font-medium text-slate-600 block mb-1">Votre question concerne le produit :</label>
+                    <label className="text-xs font-medium text-slate-600 block mb-1">{tr('Votre question concerne le produit :', 'Your question is about the product:')}</label>
                     <select value={aboutProduct} onChange={(e) => setAboutProduct(e.target.value)}
                       className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white mb-2">
                       {partnerProducts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <p className="text-xs text-slate-400 pb-2">Les coordonnées (téléphone, e-mail) sont masquées jusqu'à une commande payée.</p>
+                    <p className="text-xs text-slate-400 pb-2">{tr('Les coordonnées (téléphone, e-mail) sont masquées jusqu\'à une commande payée.', 'Contact details (phone, email) stay hidden until an order is paid.')}</p>
                   </div>
                 )}
                 <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-200 flex gap-2">
@@ -535,7 +537,7 @@ const MessagesPage = () => {
                     <>
                       <input ref={fileRef} type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" onChange={sendFile} />
                       <Button type="button" variant="outline" disabled={sending} onClick={() => fileRef.current?.click()}
-                              title="Joindre une photo ou un PDF">
+                              title={tr('Joindre une photo ou un PDF', 'Attach a photo or PDF')}>
                         <Paperclip className="w-5 h-5" />
                       </Button>
                     </>

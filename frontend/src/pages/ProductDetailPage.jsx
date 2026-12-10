@@ -24,8 +24,10 @@ import { toast } from 'sonner';
 import { PriceBlock, ReportProduct, ReviewExtras, unitPriceFor } from '../components/products/ProductPricing';
 import ShareButton from '../components/common/ShareButton';
 import { useDeliveryCity } from '../lib/deliveryCity';
+import { useTr } from '../lib/tr';
 
 const ProductDetailPage = () => {
+  const tr = useTr();
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, loading: cartLoading } = useCart();
@@ -263,7 +265,7 @@ const ProductDetailPage = () => {
                     <span className="font-semibold ml-1">{product.rating.toFixed(1)}</span>
                     <span className="text-slate-500">({product.review_count} {t('products.reviews')})</span>
                   </span>
-                ) : <span className="text-slate-400">Pas encore d'avis</span>}
+                ) : <span className="text-slate-400">{tr('Pas encore d\'avis', 'No reviews yet')}</span>}
                 <Link to={`/suppliers/${product.supplier_id}`} className="inline-flex items-center gap-1 text-sky-700 hover:text-accent">
                   <SealCheck size={15} weight="fill" />{supplierName}
                 </Link>
@@ -298,22 +300,22 @@ const ProductDetailPage = () => {
                   <span className="text-sm font-semibold text-slate-700">{t('products.quantity')}</span>
                   <div className="flex items-center rounded-full border border-slate-300 bg-white">
                     <button type="button" onClick={() => setQuantity((q) => clampQty(q - 1))}
-                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label="Moins" data-testid="quantity-decrease"><Minus className="w-4 h-4" /></button>
+                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label={tr('Moins', 'Less')} data-testid="quantity-decrease"><Minus className="w-4 h-4" /></button>
                     <input type="number" inputMode="numeric" aria-label={t('products.quantity')} data-testid="quantity-input"
                       value={quantity || ''} min={product.min_order_quantity} max={product.stock_quantity}
                       onChange={(e) => setQuantity(Math.max(0, parseInt(e.target.value, 10) || 0))}
                       onBlur={() => setQuantity(clampQty(quantity))}
                       className="w-16 text-center font-semibold bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                     <button type="button" onClick={() => setQuantity((q) => clampQty(q + 1))}
-                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label="Plus" data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
+                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label={tr('Plus', 'More')} data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
                   </div>
                   <span className="text-sm text-slate-500">{product.unit} · total <strong className="text-slate-900 text-base">{formatPrice(total)}</strong></span>
                 </div>
                 <p className="mt-2 mb-5 text-xs text-slate-500" data-testid="vat-breakdown">
                   {product.supplier_vat_registered
-                    ? (() => { const ht = Math.round(total / 1.1925); return `Prix TTC — dont HT ${formatPrice(ht)} et TVA 19,25 % ${formatPrice(total - ht)}`; })()
-                    : 'Fournisseur non assujetti à la TVA : prix sans TVA'}
-                  {' · '}Minimum {product.min_order_quantity} {product.unit} · prix réservé 24 h après ajout au panier
+                    ? (() => { const ht = Math.round(total / 1.1925); return tr(`Prix TTC — dont HT ${formatPrice(ht)} et TVA 19,25 % ${formatPrice(total - ht)}`, `Price incl. VAT — ${formatPrice(ht)} excl. VAT and 19.25% VAT ${formatPrice(total - ht)}`); })()
+                    : tr('Fournisseur non assujetti à la TVA : prix sans TVA', 'Supplier not VAT-registered: price without VAT')}
+                  {' · '}{tr(`Minimum ${product.min_order_quantity} ${product.unit} · prix réservé 24 h après ajout au panier`, `Minimum ${product.min_order_quantity} ${product.unit} · price held 24 h after adding to cart`)}
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-2.5">
@@ -330,7 +332,7 @@ const ProductDetailPage = () => {
                   <button type="button" onClick={() => setContactDialogOpen(true)} className={`${btnOutline} flex-1`} data-testid="contact-supplier">
                     <ChatCircle className="w-4 h-4" />{t('products.contact')}
                   </button>
-                  <button type="button" onClick={handleToggleFavorite} aria-label="Favori" data-testid="add-to-favorites"
+                  <button type="button" onClick={handleToggleFavorite} aria-label={tr('Favori', 'Favourite')} data-testid="add-to-favorites"
                     className={`${btnOutline} ${isFavorite ? 'text-red-500 border-red-400' : ''}`}>
                     <Heart className="w-5 h-5" weight={isFavorite ? 'fill' : 'regular'} />
                   </button>
@@ -341,7 +343,7 @@ const ProductDetailPage = () => {
 
               {variants.length > 0 && (
                 <div className="mt-5" data-testid="product-variants">
-                  <p className="text-sm font-semibold text-slate-700 mb-2">Autres variantes chez ce fournisseur</p>
+                  <p className="text-sm font-semibold text-slate-700 mb-2">{tr('Autres variantes chez ce fournisseur', 'Other variants from this supplier')}</p>
                   <div className="flex flex-wrap gap-2">
                     {variants.map((v) => (
                       <Link key={v.id} to={`/products/${v.id}`}
@@ -440,20 +442,20 @@ const ProductDetailPage = () => {
                   <div className="min-w-0">
                     <Link to={`/suppliers/${product.supplier_id}`} className="block font-heading font-bold text-slate-900 hover:text-accent truncate">{supplierName}</Link>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-700 font-semibold px-2 py-0.5"><SealCheck size={12} weight="fill" /> Vérifié</span>
-                      <span className="inline-flex items-center gap-1 text-slate-500"><MapPin size={12} />{supplier?.city || 'Cameroun'}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-700 font-semibold px-2 py-0.5"><SealCheck size={12} weight="fill" /> {tr('Vérifié', 'Verified')}</span>
+                      <span className="inline-flex items-center gap-1 text-slate-500"><MapPin size={12} />{supplier?.city || tr('Cameroun', 'Cameroon')}</span>
                     </div>
                   </div>
                 </div>
                 <dl className="mt-4 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50 py-2.5 text-center">
-                  <div><dd className="font-heading font-bold text-slate-900">{supplier?.product_count ?? '—'}</dd><dt className="text-[11px] text-slate-500">produits</dt></div>
-                  <div><dd className="font-heading font-bold text-slate-900">{supplier?.orders_completed ?? '—'}</dd><dt className="text-[11px] text-slate-500">livrées</dt></div>
-                  <div><dd className="font-heading font-bold text-slate-900 inline-flex items-center gap-0.5">{supplier?.rating ? <><Star size={12} weight="fill" className="text-amber-400" />{Number(supplier.rating).toFixed(1)}</> : '—'}</dd><dt className="text-[11px] text-slate-500">{supplier?.rating_count || 0} avis</dt></div>
+                  <div><dd className="font-heading font-bold text-slate-900">{supplier?.product_count ?? '—'}</dd><dt className="text-[11px] text-slate-500">{tr('produits', 'products')}</dt></div>
+                  <div><dd className="font-heading font-bold text-slate-900">{supplier?.orders_completed ?? '—'}</dd><dt className="text-[11px] text-slate-500">{tr('livrées', 'delivered')}</dt></div>
+                  <div><dd className="font-heading font-bold text-slate-900 inline-flex items-center gap-0.5">{supplier?.rating ? <><Star size={12} weight="fill" className="text-amber-400" />{Number(supplier.rating).toFixed(1)}</> : '—'}</dd><dt className="text-[11px] text-slate-500">{supplier?.rating_count || 0} {tr('avis', 'reviews')}</dt></div>
                 </dl>
                 {supplier?.member_since && <p className="mt-3 text-xs text-slate-500">Sur AfriSupply depuis {new Date(supplier.member_since).getFullYear()}</p>}
                 <div className="mt-4 flex gap-2">
                   <Link to={`/suppliers/${product.supplier_id}`} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 h-10 transition-colors">
-                    Voir le fournisseur
+                    {tr('Voir le fournisseur', 'View supplier')}
                   </Link>
                   {canBuy && (
                     <button type="button" onClick={() => setContactDialogOpen(true)} className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-primary hover:bg-primary-light text-white text-sm font-semibold h-10 transition-colors">
@@ -502,7 +504,7 @@ const ProductDetailPage = () => {
 
           {supplierProducts.length > 0 && (
             <section className="mt-8">
-              <SectionTitle title="Autres produits de ce fournisseur" to={`/suppliers/${product.supplier_id}`} label="Voir la boutique" />
+              <SectionTitle title={tr('Autres produits de ce fournisseur', 'More from this supplier')} to={`/suppliers/${product.supplier_id}`} label={tr('Voir la boutique', 'Visit the shop')} />
               <ProductGrid products={supplierProducts} loading={false} />
             </section>
           )}
@@ -515,7 +517,7 @@ const ProductDetailPage = () => {
             </section>
           )}
 
-          <div className="mt-8"><RfqBanner title="Besoin d'une grande quantité ?" initialProduct={name} /></div>
+          <div className="mt-8"><RfqBanner title={tr('Besoin d\'une grande quantité ?', 'Need a large quantity?')} initialProduct={name} /></div>
         </div>
 
         {/* Fenêtres : contact, demande de prix de livraison, demande de devis */}

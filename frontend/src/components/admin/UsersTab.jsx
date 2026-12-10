@@ -6,17 +6,19 @@ import { exportCSV } from '../../lib/exportUtils';
 import { adminMgmtAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { StatusBadge } from './shared';
+import { useTr } from '../../lib/tr';
 
 const USERS_PER_PAGE = 15;
 
 const UserActions = ({ u, onRefresh }) => {
+  const tr = useTr();
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
 
   async function run(fn, successMsg) {
     setBusy(true);
     try { await fn(); toast.success(successMsg); onRefresh(); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setBusy(false); }
   }
 
@@ -48,6 +50,7 @@ const UserActions = ({ u, onRefresh }) => {
 };
 
 const UsersTab = ({ users, loading, onRefreshUsers }) => {
+  const tr = useTr();
   const { t } = useLocale();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -71,14 +74,14 @@ const UsersTab = ({ users, loading, onRefreshUsers }) => {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-base font-bold text-slate-900 w-full sm:w-auto sm:flex-1 min-w-0">
-          Utilisateurs
+          {tr('Utilisateurs', 'Users')}
           <span className="ml-2 text-slate-400 font-normal text-sm">
             ({filtered.length}{filtered.length !== users.length ? `/${users.length}` : ''})
           </span>
         </h2>
-        <button type="button" onClick={() => exportCSV(filtered, ['anonymous_id', 'user_type', 'account_status', 'company_name', 'city', 'created_at'], { anonymous_id: 'Identifiant', user_type: 'Type', account_status: 'Statut', company_name: 'Entreprise', city: 'Ville', created_at: 'Inscription' }, 'utilisateurs_admin')}
+        <button type="button" onClick={() => exportCSV(filtered, ['anonymous_id', 'user_type', 'account_status', 'company_name', 'city', 'created_at'], { anonymous_id: tr('Identifiant', 'ID'), user_type: 'Type', account_status: tr('Statut', 'Status'), company_name: tr('Entreprise', 'Company'), city: tr('Ville', 'City'), created_at: tr('Inscription', 'Signed up') }, tr('utilisateurs_admin', 'users_admin'))}
           disabled={!filtered.length}
-          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">Exporter CSV</button>
+          className="px-3 py-2 border border-slate-200 rounded-lg text-sm hover:border-primary disabled:opacity-40">{tr('Exporter CSV', 'Export CSV')}</button>
         <div className="relative flex-1 sm:flex-none min-w-0">
           <MagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input value={search} onChange={(e) => handleSearch(e.target.value)}

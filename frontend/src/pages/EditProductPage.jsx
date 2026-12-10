@@ -15,9 +15,11 @@ import CategoryAttributesHint from '../components/products/CategoryAttributesHin
 import { getImageUrl } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
+import { useTr } from '../lib/tr';
 
 // ── Composant Spécifications Structurées ─────────────────────────────────────
 const SpecsBuilder = ({ value, onChange, t }) => {
+  const tr = useTr();
   const [rows, setRows] = React.useState(() => {
     try {
       const parsed = typeof value === 'string' ? JSON.parse(value || '{}') : (value || {});
@@ -57,6 +59,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
 };
 
 export default function EditProductPage() {
+  const tr = useTr();
   const { t } = useLocale();
   const { id } = useParams();
   const navigate = useNavigate();
@@ -295,7 +298,7 @@ export default function EditProductPage() {
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="py-6 px-6" disabled={saving} onClick={() => navigate(-1)}>
-                  Annuler
+                  {tr('Annuler', 'Cancel')}
                 </Button>
                 <Button type="submit" className="flex-1 py-6 text-lg" disabled={saving}>
                   {saving ? t('common.loading') : t('product.form.save')}

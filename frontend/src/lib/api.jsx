@@ -19,7 +19,7 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   config.headers['X-Requested-With'] = 'XMLHttpRequest';
   // Localization — backend reads Accept-Language to translate anonymous IDs
-  const lang = localStorage.getItem('afrisupply_locale') || 'fr';
+  const lang = localStorage.getItem('afri_locale') || 'fr';
   config.headers['Accept-Language'] = lang;
   if (config.params) {
     const clean = {};

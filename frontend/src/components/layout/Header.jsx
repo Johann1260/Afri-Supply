@@ -17,8 +17,10 @@ import { SearchAutocomplete } from '../search/SearchAutocomplete';
 import { MegaMenu, prefetchMenu } from './MegaMenu';
 import { notificationsAPI } from '../../lib/api';
 import { onRealtime, isRealtimeEnabled } from '../../lib/realtime';
+import { useTr } from '../../lib/tr';
 
 export const Header = () => {
+  const tr = useTr();
   const { user, isAuthenticated, isAdmin, isBuyer, logout } = useAuth();
   const { cart }   = useCart();
   const { locale, setLocale, t } = useLocale();
@@ -133,7 +135,7 @@ export const Header = () => {
         <div className="flex items-center shrink-0 gap-0.5 sm:gap-1 lg:gap-1.5 ml-auto">
 
           {(!isAuthenticated || isBuyer) && (
-            <Link to="/cart" className={iconBtn} data-testid="cart-link" aria-label="Panier">
+            <Link to="/cart" className={iconBtn} data-testid="cart-link" aria-label={tr('Panier', 'Cart')}>
               <ShoppingCart className="w-6 h-6" />
               {cart.item_count > 0 && (
                 <span className="absolute top-0 right-0 min-w-[18px] h-[18px] px-1 bg-accent text-white text-[10px] font-bold rounded-full flex items-center justify-center">{cart.item_count}</span>
@@ -141,7 +143,7 @@ export const Header = () => {
             </Link>
           )}
           {isAuthenticated && (
-            <Link to="/messages" className={`${iconBtn} hidden sm:inline-flex`} aria-label="Messagerie">
+            <Link to="/messages" className={`${iconBtn} hidden sm:inline-flex`} aria-label={tr('Messagerie', 'Messages')}>
               <ChatCircle className="w-6 h-6" />
             </Link>
           )}
@@ -179,7 +181,7 @@ export const Header = () => {
                       <DropdownMenuItem asChild>
                         <Link to="/admin" className="flex items-center gap-2 text-purple-700 font-medium" data-testid="admin-link">
                           <ShieldWarning className="w-4 h-4" weight="fill" />
-                          Administration
+                          {tr('Administration', 'Administration')}
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
@@ -309,7 +311,7 @@ export const Header = () => {
             ))}
           </div>
           <nav className="px-4 pb-4 space-y-1">
-            {[...navLinks, { href: '/rfq', label: locale === 'en' ? 'Request a quote' : 'Demande de devis' }, ...sideLinks].map((link) => (
+            {[...navLinks, { href: '/rfq', label: tr('Demande de devis', 'Request a quote') }, ...sideLinks].map((link) => (
               <Link
                 key={link.href}
                 to={link.href}

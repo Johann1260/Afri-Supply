@@ -10,7 +10,7 @@
  */
 export const exportCSV = (rows, columns, headers, filename) => {
   if (!rows || rows.length === 0) return;
-  const uiLocale = localStorage.getItem('afrisupply_locale') || 'fr';
+  const uiLocale = localStorage.getItem('afri_locale') || 'fr';
   const SEP = uiLocale === 'en' ? ',' : ';';
 
   const headerRow = columns.map((col) => headers[col] ?? col).join(SEP);

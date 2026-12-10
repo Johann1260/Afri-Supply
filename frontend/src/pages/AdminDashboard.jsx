@@ -25,8 +25,10 @@ import DisputesTab     from '../components/admin/DisputesTab';
 import SourcingTab     from '../components/admin/SourcingTab';
 import AnalyticsTab    from '../components/admin/AnalyticsTab';
 import ReportsTab      from '../components/admin/ReportsTab';
+import { useTr } from '../lib/tr';
 
 export default function AdminDashboard() {
+  const tr = useTr();
   const { user, isAdmin, loading: authLoading, logout } = useAuth();
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -98,33 +100,33 @@ export default function AdminDashboard() {
   const handleApproveSupplier = useCallback(async (id) => {
     setActionId(id);
     try { await adminAPI.approveSupplier(id); toast.success(t('admin.approve')); setSuppliers(p => p.map(s => s.id === id ? { ...s, is_approved: true, account_status: 'active' } : s)); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setActionId(null); }
   }, [t]);
 
   const handleRejectSupplier = useCallback(async (id, mode = 'reject') => {
     const reason = window.prompt(mode === 'info'
-      ? 'Quelles informations ou pièces manquent ? (envoyé au fournisseur)'
-      : 'Motif du refus (envoyé au fournisseur)');
+      ? tr('Quelles informations ou pièces manquent ? (envoyé au fournisseur)', 'What information or documents are missing? (sent to the supplier)')
+      : tr('Motif du refus (envoyé au fournisseur)', 'Reason for rejection (sent to the supplier)'));
     if (!reason || !reason.trim()) return;
     setActionId(id);
     if (mode === 'info') {
-      try { await adminFinanceAPI.requestInfo(id, reason.trim()); toast.success('Demande envoyée au fournisseur'); }
-      catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+      try { await adminFinanceAPI.requestInfo(id, reason.trim()); toast.success(tr('Demande envoyée au fournisseur', 'Request sent to the supplier')); }
+      catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
       finally { setActionId(null); }
       return;
     }
     try { await adminFinanceAPI.rejectUser(id, reason.trim()); toast.success(t('admin.reject')); setSuppliers(p => p.filter(s => s.id !== id)); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setActionId(null); }
-  }, [t]);
+  }, [t, tr]);
 
   const handleConfirmMomo = useCallback(async (id) => {
     setActionId(id);
     try { await adminAPI.confirmMomo(id); toast.success(t('admin.momo.confirmed')); setMomo(p => p.filter(m => m.id !== id)); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setActionId(null); }
-  }, [t]);
+  }, [t, tr]);
 
   const handleBadge = useCallback(async (supplierId, badge, action) => {
     setSuppliers(prev => prev.map(s => {
@@ -136,25 +138,25 @@ export default function AdminDashboard() {
     try { await adminMgmtAPI.setBadge(supplierId, badge, action); toast.success(action === 'add' ? `Badge ajouté : ${badge}` : `Badge retiré : ${badge}`); }
     catch (err) {
       try { const res = await adminAPI.getUsers({ user_type: 'supplier', limit: 500 }); setSuppliers(res.data?.users || res.data || []); } catch { /* silencieux */ }
-      toast.error(err.response?.data?.detail || 'Erreur badge');
+      toast.error(err.response?.data?.detail || tr('Erreur badge', 'Badge error'));
     }
-  }, []);
+  }, [tr]);
 
   const handleApproveProduct = useCallback(async (id) => {
     setActionId(id);
     try { await adminAPI.approveProduct(id); toast.success(t('admin.products.approve')); setProducts(p => p.map(x => x.id === id ? { ...x, is_approved: true } : x)); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setActionId(null); }
-  }, [t]);
+  }, [t, tr]);
 
   const handleRejectProduct = useCallback(async (id) => {
-    const reason = window.prompt('Motif du refus (envoyé au fournisseur)');
+    const reason = window.prompt(tr('Motif du refus (envoyé au fournisseur)', 'Reason for rejection (sent to the supplier)'));
     if (!reason || !reason.trim()) return;
     setActionId(id);
     try { await adminFinanceAPI.rejectProduct(id, reason.trim()); toast.success(t('admin.products.reject')); setProducts(p => p.filter(x => x.id !== id)); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setActionId(null); }
-  }, [t]);
+  }, [t, tr]);
 
   return (
     <div className="min-h-screen bg-slate-100/70 lg:flex">

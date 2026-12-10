@@ -48,7 +48,7 @@ export function formatPrice(price, currency = 'XAF') {
  */
 export function formatDate(dateString) {
   if (!dateString) return '';
-  const uiLocale = localStorage.getItem('afrisupply_locale') || 'fr';
+  const uiLocale = localStorage.getItem('afri_locale') || 'fr';
   const bcp47 = uiLocale === 'en' ? 'en-GB' : 'fr-FR';
   try {
     return new Date(dateString).toLocaleDateString(bcp47, {
@@ -93,7 +93,7 @@ export function getStatusColor(status) {
  * (utilisé hors de React dans des contextes non-hook).
  */
 export function getStatusLabel(status) {
-  const uiLocale = localStorage.getItem('afrisupply_locale') || 'fr';
+  const uiLocale = localStorage.getItem('afri_locale') || 'fr';
 
   const labels = {
     fr: {

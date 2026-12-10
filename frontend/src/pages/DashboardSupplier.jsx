@@ -26,9 +26,11 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import ProductApprovalBadge from "../components/products/ProductApprovalBadge";
 import DeliveryRatesCard from "../components/supplier/DeliveryRatesCard";
+import { useTr } from '../lib/tr';
 
 
 export default function DashboardSupplier() {
+  const tr = useTr();
   const { isSupplier } = useAuth();
   const { t, localizeAnon, locale } = useLocale();
   const navigate         = useNavigate();
@@ -73,7 +75,7 @@ export default function DashboardSupplier() {
       setBadgeMeta(badgeMetaRes.data || {});
       setCurrentPage(1);
     } catch {
-      setError("Impossible de charger les données.");
+      setError(tr('Impossible de charger les données.', 'Could not load the data.'));
       toast.error(t('dash.supplier.loadError'));
     } finally {
       setLoading(false);
@@ -135,7 +137,7 @@ export default function DashboardSupplier() {
               <Link to="/onboarding/supplier">
                 <Button variant="outline" className="border-accent text-accent hover:bg-accent/5">
                   <Rocket className="w-4 h-4 mr-2" />
-                  Guide de démarrage
+                  {tr('Guide de démarrage', 'Getting started guide')}
                 </Button>
               </Link>
             )}
@@ -185,8 +187,8 @@ export default function DashboardSupplier() {
             <TabsTrigger value="rfqs">{t('dash.supplier.rfqTab')}</TabsTrigger>
             <TabsTrigger value="storefront">{t('dash.supplier.storefrontTab')}</TabsTrigger>
             <TabsTrigger value="delivery">{t('delivery.rates.title')}</TabsTrigger>
-            <TabsTrigger value="finance">{locale === 'en' ? 'Earnings' : 'Mes gains'}</TabsTrigger>
-            <TabsTrigger value="performance">{locale === 'en' ? 'Performance' : 'Performance'}</TabsTrigger>
+            <TabsTrigger value="finance">{tr('Mes gains', 'Earnings')}</TabsTrigger>
+            <TabsTrigger value="performance">{tr('Performance', 'Performance')}</TabsTrigger>
           </TabsList>
 
           {/* Orders */}
@@ -232,11 +234,11 @@ export default function DashboardSupplier() {
                                   {{ accept: 'À accepter', ship: 'À expédier', deliver: 'À livrer' }[['accept', 'ship', 'deliver'].find((x) => order.actions.includes(x))]} →
                                 </Link>
                               )}
-                              {order.is_late && <p className="text-xs text-orange-600 mt-1">En retard</p>}
+                              {order.is_late && <p className="text-xs text-orange-600 mt-1">{tr('En retard', 'Late')}</p>}
                             </td>
                             <td className="px-4 py-4">
                               <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(order.payment_status)}`}>
-                                {order.payment_status === "paid" ? "Payé" : "En attente"}
+                                {order.payment_status === 'paid' ? tr('Payé', 'Paid') : tr('En attente', 'Pending')}
                               </span>
                             </td>
                             <td className="px-4 py-4 text-right">
@@ -301,7 +303,7 @@ export default function DashboardSupplier() {
                             </div>
                           </Link>
                           <div className="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Button size="sm" variant="outline" title="Fiche PDF"
+                            <Button size="sm" variant="outline" title={tr('Fiche PDF', 'PDF sheet')}
                               onClick={(e) => { e.preventDefault(); window.open(productsAPI.getProductSheet(product.id), '_blank'); }}
                               className="text-red-500 border-red-200 hover:bg-red-50">
                               <FileText className="w-4 h-4" />
@@ -379,7 +381,7 @@ export default function DashboardSupplier() {
                         </div>
                         {rfq.target_price && <p className="text-sm mt-2">Prix cible : {formatPrice(rfq.target_price)}</p>}
                         <Link to={`/rfq/${rfq.id}`}>
-                          <Button variant="outline" size="sm" className="mt-3">Voir détails</Button>
+                          <Button variant="outline" size="sm" className="mt-3">{tr('Voir détails', 'View details')}</Button>
                         </Link>
                       </div>
                     ))}
@@ -415,14 +417,14 @@ export default function DashboardSupplier() {
               {/* Identité légale — NUI + RC */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Identité légale</CardTitle>
+                  <CardTitle className="text-sm">{tr('Identité légale', 'Legal identity')}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <p className="text-xs text-slate-500 leading-relaxed">
                     {t('dash.supplier.legal.desc')}
                   </p>
                   <div>
-                    <Label className="text-xs font-medium">NUI (Numéro Unique d'Identification)</Label>
+                    <Label className="text-xs font-medium">{tr('NUI (Numéro Unique d\'Identification)', 'NUI (tax ID number)')}</Label>
                     <Input
                       value={identity.nui}
                       onChange={e => setIdentity(s => ({ ...s, nui: e.target.value.toUpperCase() }))}
@@ -431,7 +433,7 @@ export default function DashboardSupplier() {
                     />
                   </div>
                   <div>
-                    <Label className="text-xs font-medium">N° Registre de Commerce</Label>
+                    <Label className="text-xs font-medium">{tr('N° Registre de Commerce', 'Trade register no.')}</Label>
                     <Input
                       value={identity.rc_number}
                       onChange={e => setIdentity(s => ({ ...s, rc_number: e.target.value.toUpperCase() }))}

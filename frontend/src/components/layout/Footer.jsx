@@ -12,8 +12,10 @@ import {
   FacebookLogo,
 } from "@phosphor-icons/react";
 import { useLocale } from "../../context/LocaleContext";
+import { useTr } from '../../lib/tr';
 
 export const Footer = () => {
+  const tr = useTr();
   const { t, locale } = useLocale();
   const currentYear = new Date().getFullYear();
 
@@ -42,7 +44,7 @@ export const Footer = () => {
   };
 
   // Marchés réellement ouverts. Ajouter un pays le jour où la livraison et le paiement y sont actifs.
-  const countries = ["Cameroun"];
+  const countries = [tr('Cameroun', 'Cameroon')];
 
   return (
     <footer className="bg-primary text-white">
@@ -78,7 +80,7 @@ export const Footer = () => {
 
           {/* Marketplace */}
           <div>
-            <h3 className="font-heading font-bold text-lg mb-4">Marketplace</h3>
+            <h3 className="font-heading font-bold text-lg mb-4">{tr('Marketplace', 'Marketplace')}</h3>
             <ul className="space-y-3">
               {footerLinks.marketplace.map((l) => (
                 <li key={l.href}>
@@ -114,7 +116,7 @@ export const Footer = () => {
 
           {/* Support */}
           <div>
-            <h3 className="font-heading font-bold text-lg mb-4">Support</h3>
+            <h3 className="font-heading font-bold text-lg mb-4">{tr('Assistance', 'Support')}</h3>
             <ul className="space-y-3">
               {footerLinks.support.map((l) => (
                 <li key={l.href}>
@@ -151,7 +153,7 @@ export const Footer = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-sm text-white/60">
-              © {currentYear} AfriSupply. Tous droits réservés.
+              © {currentYear} AfriSupply. {tr('Tous droits réservés.', 'All rights reserved.')}
             </p>
             <div className="flex flex-wrap justify-center gap-4 text-sm">
               {footerLinks.legal.map((l) => (

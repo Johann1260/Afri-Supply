@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocale } from '../../context/LocaleContext';
 import { adminMgmtAPI } from '../../lib/api';
 import { toast } from 'sonner';
+import { useTr } from '../../lib/tr';
 
 const ROLE_KEYS = ['superadmin', 'moderator', 'support', 'finance'];
 const ROLE_COLORS = {
@@ -12,6 +13,7 @@ const ROLE_COLORS = {
 };
 
 const AdminsTab = ({ currentAdminId }) => {
+  const tr = useTr();
   const { t } = useLocale();
   const ROLES = React.useMemo(() => ROLE_KEYS.map(v => ({
     value: v,
@@ -45,21 +47,21 @@ const AdminsTab = ({ currentAdminId }) => {
       setShowForm(false);
       setForm({ full_name: '', email: '', password: '', admin_role: 'superadmin' });
       load();
-    } catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    } catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
     finally { setSaving(false); }
   }
 
   async function handleDeactivate(admin) {
     if (!window.confirm(`${t('admin.admins.deactivate_confirm')} ${admin.full_name} ?`)) return;
     try { await adminMgmtAPI.deactivateAdmin(admin.id); toast.success(t('admin.admins.deactivate')); load(); }
-    catch (err) { toast.error(err.response?.data?.detail || 'Erreur'); }
+    catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
   }
 
   async function handleRoleChange(admin, newRole) {
     const roleLabel = ROLES.find(r => r.value === newRole)?.label || newRole;
     if (!window.confirm(`${t('admin.admins.role_confirm')} ${admin.full_name} → "${roleLabel}" ?`)) return;
     try { await adminMgmtAPI.updateAdmin(admin.id, { admin_role: newRole }); toast.success(t('admin.admins.role_updated')); load(); }
-    catch { toast.error('Erreur'); }
+    catch { toast.error(tr('Erreur', 'Error')); }
   }
 
   return (
@@ -114,7 +116,7 @@ const AdminsTab = ({ currentAdminId }) => {
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-400">Chargement…</div>
+          <div className="p-12 text-center text-slate-400">{tr('Chargement…', 'Loading…')}</div>
         ) : (
           <div className="divide-y divide-slate-100">
             {admins.map(a => (
@@ -148,7 +150,7 @@ const AdminsTab = ({ currentAdminId }) => {
                         {t('admin.admins.deactivate')}
                       </button>
                     ) : (
-                      <button onClick={async () => { try { await adminMgmtAPI.updateAdmin(a.id, { is_active: true }); toast.success(t('admin.admins.reactivate')); load(); } catch { toast.error('Erreur'); } }}
+                      <button onClick={async () => { try { await adminMgmtAPI.updateAdmin(a.id, { is_active: true }); toast.success(t('admin.admins.reactivate')); load(); } catch { toast.error(tr('Erreur', 'Error')); } }}
                         className="px-3 py-1.5 bg-green-100 text-green-700 rounded-lg text-xs font-medium hover:bg-green-200">
                         {t('admin.admins.reactivate')}
                       </button>

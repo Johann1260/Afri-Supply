@@ -28,20 +28,24 @@ const ICONS = {
   ),
 };
 
+// Textes en français et en anglais ; la langue est lue dans le stockage local (pas de hook dans une classe)
 const TEXT = {
-  offline: {
-    title: 'Pas de connexion internet',
-    body: "Vérifiez vos données mobiles ou votre Wi-Fi. La page se rechargera toute seule dès que la connexion revient.",
+  fr: {
+    offline: { title: 'Pas de connexion internet', body: 'Vérifiez vos données mobiles ou votre Wi-Fi. La page se rechargera toute seule dès que la connexion revient.' },
+    update: { title: 'Le site vient d’être mis à jour', body: 'Nous chargeons la nouvelle version. Si rien ne se passe, appuyez sur le bouton ci-dessous.' },
+    error: { title: 'Un petit souci de notre côté', body: 'Cette page n’a pas pu s’afficher. Notre équipe est prévenue. Réessayez dans un instant ou revenez à l’accueil.' },
+    waiting: 'En attente du réseau…', retry: 'Réessayer', home: 'Retour à l’accueil', homeLabel: 'AfriSupply, accueil',
+    ref: 'Référence pour le support :', help: 'Besoin d’aide ?',
   },
-  update: {
-    title: 'Le site vient d’être mis à jour',
-    body: 'Nous chargeons la nouvelle version. Si rien ne se passe, appuyez sur le bouton ci-dessous.',
-  },
-  error: {
-    title: 'Un petit souci de notre côté',
-    body: "Cette page n’a pas pu s’afficher. Notre équipe est prévenue. Réessayez dans un instant ou revenez à l’accueil.",
+  en: {
+    offline: { title: 'No internet connection', body: 'Check your mobile data or Wi-Fi. The page will reload by itself as soon as you are back online.' },
+    update: { title: 'The site has just been updated', body: 'We are loading the new version. If nothing happens, tap the button below.' },
+    error: { title: 'Something went wrong on our side', body: 'This page could not be displayed. Our team has been notified. Try again in a moment or go back home.' },
+    waiting: 'Waiting for the network…', retry: 'Try again', home: 'Back to home', homeLabel: 'AfriSupply, home',
+    ref: 'Support reference:', help: 'Need help?',
   },
 };
+const texts = () => { try { return TEXT[localStorage.getItem('afri_locale') === 'en' ? 'en' : 'fr']; } catch { return TEXT.fr; } };
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -101,11 +105,12 @@ class ErrorBoundary extends React.Component {
     if (!this.state.hasError) return this.props.children;
     if (this.props.fallback) return this.props.fallback;
     const { kind, ref } = this.state;
-    const t = TEXT[kind];
+    const L = texts();
+    const t = L[kind];
     const tone = kind === 'error' ? 'bg-accent/10 text-accent' : 'bg-primary/10 text-primary';
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-5 py-10" role="alert">
-        <a href="/" className="mb-8" aria-label="AfriSupply, accueil">
+        <a href="/" className="mb-8" aria-label={L.homeLabel}>
           <img src="/logo.webp" alt="AfriSupply" className="h-9 w-auto" width="140" height="36" />
         </a>
         <div className="bg-white border border-slate-200 rounded-2xl p-8 max-w-md w-full text-center shadow-sm">
@@ -116,7 +121,7 @@ class ErrorBoundary extends React.Component {
           <p className="text-slate-600 text-sm leading-relaxed mb-7">{t.body}</p>
           {kind === 'offline' && (
             <p className="flex items-center justify-center gap-2 text-xs text-slate-500 mb-6">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" /> En attente du réseau…
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" /> {L.waiting}
             </p>
           )}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
@@ -125,17 +130,17 @@ class ErrorBoundary extends React.Component {
               onClick={() => window.location.reload()}
               className="px-5 py-3 bg-accent hover:bg-accent-hover text-white rounded-lg text-sm font-semibold transition-colors"
             >
-              Réessayer
+              {L.retry}
             </button>
             <a href="/" className="px-5 py-3 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-sm font-semibold transition-colors">
-              Retour à l’accueil
+              {L.home}
             </a>
           </div>
           {kind === 'error' && ref && (
-            <p className="mt-6 text-[11px] text-slate-400">Référence pour le support : {ref}</p>
+            <p className="mt-6 text-[11px] text-slate-400">{L.ref} {ref}</p>
           )}
         </div>
-        <p className="mt-6 text-xs text-slate-400">Besoin d’aide ? support@afrisupply.com</p>
+        <p className="mt-6 text-xs text-slate-400">{L.help} support@afrisupply.com</p>
       </div>
     );
   }

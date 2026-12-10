@@ -10,11 +10,10 @@ import { categoriesAPI, sourcingAPI, productsAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
+import { RFQ_DRAFT_KEY, blankDraft, emptyItem, emptyLot, loadRfqDraft, startRfqDraft } from '../../lib/rfqDraft';
 
 /* Un lot regroupe plusieurs produits (ex. « Lot Acier » : fer à béton, IPE, tôles…).
    Chaque produit devient une ligne chiffrée par les fournisseurs ; le nom du lot l'accompagne. */
-const emptyItem = () => ({ title: '', quantity: '', unit: 'UN', grade: '', specifications: '', certificates: '' });
-const emptyLot = (name = '') => ({ name, items: [emptyItem()] });
 const UNITS = ['UN', 'kg', 't', 'm', 'm²', 'm³', 'ml', 'L', 'sac', 'barre', 'rouleau', 'lot'];
 // Lots proposés par famille : la construction métallique d'abord, d'autres familles ensuite
 const LOT_PRESETS = {
@@ -24,13 +23,10 @@ const LOT_PRESETS = {
     ['Lot Électricité', 'Electrical lot'], ['Lot EPI / EPC', 'PPE lot']],
 };
 const presetKey = (name = '') => (/m[ée]tal/i.test(name) ? 'metal' : /btp|b[âa]timent|construction/i.test(name) ? 'btp' : null);
-const DRAFT_KEY = 'afs_rfq_draft_v2'; // C1.4 / U.12 : brouillon conservé dans le navigateur, même sans compte
-const blank = () => ({ title: '', description: '', category_id: '', delivery_location: '', delivery_deadline: '', closes_in_days: 7, mode: 'standard', lots: [emptyLot()] });
-// Ouvre le formulaire avec un intitulé déjà saisi (bandeau d'accueil, onglet « Demander des devis »)
-export const startRfqDraft = (title = '') => {
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...blank(), title })); } catch { /* quota */ }
-};
-const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY)); return d && Array.isArray(d.lots) && d.lots.every((l) => Array.isArray(l.items)) ? { ...blank(), ...d } : null; } catch { return null; } };
+const blank = blankDraft;
+const loadDraft = loadRfqDraft;
+const DRAFT_KEY = RFQ_DRAFT_KEY;
+export { startRfqDraft };
 
 /** Nouvelle demande de devis par lots : ouverte, express (fournisseurs qualifiés invités) ou accompagnée. */
 const LotRFQCreate = ({ open, onClose }) => {

@@ -5,6 +5,7 @@ import { categoriesAPI, statsAPI, productsAPI, blogAPI } from '../../lib/api';
 import { categoryIcon } from '../../lib/categoryIcons';
 import { getImageUrl, thumb, formatPrice } from '../../lib/utils';
 import { withRetry } from '../../lib/retry';
+import { useTr } from '../../lib/tr';
 
 // Panneaux déroulants de la navigation (au survol), inspirés des grands sites B2B :
 // une carte d'accroche avec chiffres clés, des vignettes avec de vraies photos du site
@@ -94,6 +95,7 @@ const Panel = ({ intro, tiles, side, onNavigate }) => (
 );
 
 export const MegaMenu = ({ id, onNavigate }) => {
+  const tr = useTr();
   const { cats, stats: s, popular, promos, posts } = useMenuData();
   const byName = (re) => cats.find((c) => re.test(c.name || '')) || null;
 
@@ -112,50 +114,50 @@ export const MegaMenu = ({ id, onNavigate }) => {
           ); })}
         </ul>
         <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-3 rounded-2xl overflow-hidden">
-          {withImg.map((c, i) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={c.name} sub="Voir les produits" onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
+          {withImg.map((c, i) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={c.name} sub={tr('Voir les produits', 'See products')} onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
         </div>
         <div className="hidden xl:flex w-56 shrink-0 rounded-2xl bg-slate-100 p-5 flex-col">
-          <p className="font-heading font-bold text-base text-slate-900">{n(s.categories)} secteurs industriels</p>
-          <p className="text-sm text-slate-600 mt-2">Du BTP à l’agroalimentaire, achetez en gros auprès de fournisseurs camerounais.</p>
-          <Link to="/categories" onClick={onNavigate} className="mt-auto self-start inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">Toutes les catégories <ArrowRight size={14} /></Link>
+          <p className="font-heading font-bold text-base text-slate-900">{n(s.categories)} {tr('secteurs industriels', 'industrial sectors')}</p>
+          <p className="text-sm text-slate-600 mt-2">{tr('Du BTP à l’agroalimentaire, achetez en gros auprès de fournisseurs camerounais.', 'From construction to food processing, buy wholesale from Cameroonian suppliers.')}</p>
+          <Link to="/categories" onClick={onNavigate} className="mt-auto self-start inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">{tr('Toutes les catégories', 'All categories')} <ArrowRight size={14} /></Link>
         </div>
       </div>
     );
   }
 
-  const productTile = (p) => ({ to: `/products/${p.id}`, img: pimg(p), title: p.name, sub: `${formatPrice(p.effective_price ?? p.price)} / ${p.unit || 'unité'}` });
+  const productTile = (p) => ({ to: `/products/${p.id}`, img: pimg(p), title: p.name, sub: `${formatPrice(p.effective_price ?? p.price)} / ${p.unit || tr('unité', 'unit')}` });
   const off = (p) => (p.promo_price && p.price ? `-${Math.round((1 - p.promo_price / p.price) * 100)}%` : null);
   const btp = byName(/btp|construction/i), agro = byName(/agro/i), emb = byName(/emball/i), metal = byName(/m[ée]tal/i), textile = byName(/textile/i), energy = byName(/[ée]nergie/i);
 
   const panels = {
     products: {
-      intro: { title: 'Tout le catalogue industriel, prix de gros', stats: [[n(s.products), 'Produits'], [n(s.categories), 'Secteurs'], [n(s.suppliers), 'Fournisseurs']], cta: ['Voir les produits', '/products'] },
+      intro: { title: tr('Tout le catalogue industriel, prix de gros', 'The whole industrial catalogue, at wholesale prices'), stats: [[n(s.products), tr('Produits', 'Products')], [n(s.categories), tr('Secteurs', 'Sectors')], [n(s.suppliers), tr('Fournisseurs', 'Suppliers')]], cta: [tr('Voir les produits', 'See products'), '/products'] },
       tiles: popular.slice(0, 3).map(productTile),
-      side: { title: 'Accès rapides', links: [['Produits les plus demandés', '/products'], ['Toutes les catégories', '/categories'], ['Offres du jour', '/promotions'], ['Comparateur', '/compare'], ['Demande de devis', '/rfq']] },
+      side: { title: tr('Accès rapides', 'Quick links'), links: [[tr('Produits les plus demandés', 'Most requested products'), '/products'], [tr('Toutes les catégories', 'All categories'), '/categories'], [tr('Offres du jour', 'Today’s deals'), '/promotions'], [tr('Comparateur', 'Compare'), '/compare'], [tr('Demande de devis', 'Request for quotation'), '/rfq']] },
     },
     promotions: {
-      intro: { title: 'Les meilleures offres du moment', text: 'Prix réduits pour une durée limitée, chez des fournisseurs vérifiés. Paiement Mobile Money bloqué jusqu’à la livraison.', cta: ['Voir les promotions', '/promotions'] },
+      intro: { title: tr('Les meilleures offres du moment', 'Today’s best offers'), text: tr('Prix réduits pour une durée limitée, chez des fournisseurs vérifiés. Paiement Mobile Money bloqué jusqu’à la livraison.', 'Reduced prices for a limited time, from verified suppliers. Mobile Money payment held until delivery.'), cta: [tr('Voir les promotions', 'See deals'), '/promotions'] },
       tiles: promos.slice(0, 3).map((p) => ({ ...productTile(p), badge: off(p) })),
-      side: { title: 'Bon à savoir', links: [['Toutes les promotions', '/promotions'], ['Produits les plus demandés', '/products'], ['Négocier un prix : demande de devis', '/rfq']] },
+      side: { title: tr('Bon à savoir', 'Good to know'), links: [[tr('Toutes les promotions', 'All deals'), '/promotions'], [tr('Produits les plus demandés', 'Most requested products'), '/products'], [tr('Négocier un prix : demande de devis', 'Negotiate a price: request a quote'), '/rfq']] },
     },
     suppliers: {
-      intro: { title: 'Votre accès à des fournisseurs vérifiés', stats: [[n(s.suppliers), 'Fournisseurs vérifiés'], [n(s.categories), 'Secteurs couverts'], [n(s.orders_delivered), 'Commandes livrées']], cta: ['Aller découvrir', '/suppliers'] },
-      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: `/suppliers?category=${c.id}`, img: cimg(c), title: `Fournisseurs ${c.name.toLowerCase()}`, sub: 'Documents d’entreprise contrôlés' })),
-      side: { title: 'Autres accès', links: [['Annuaire des fournisseurs', '/suppliers'], ['Recevoir des offres (devis)', '/rfq'], ['Vendre sur AfriSupply', '/sell']] },
+      intro: { title: tr('Votre accès à des fournisseurs vérifiés', 'Your access to verified suppliers'), stats: [[n(s.suppliers), tr('Fournisseurs vérifiés', 'Verified suppliers')], [n(s.categories), tr('Secteurs couverts', 'Sectors covered')], [n(s.orders_delivered), tr('Commandes livrées', 'Orders delivered')]], cta: [tr('Aller découvrir', 'Explore'), '/suppliers'] },
+      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: `/suppliers?category=${c.id}`, img: cimg(c), title: tr(`Fournisseurs ${c.name.toLowerCase()}`, `${c.name} suppliers`), sub: tr('Documents d’entreprise contrôlés', 'Company documents checked') })),
+      side: { title: tr('Autres accès', 'Other links'), links: [[tr('Annuaire des fournisseurs', 'Supplier directory'), '/suppliers'], [tr('Recevoir des offres (devis)', 'Get offers (quotes)'), '/rfq'], [tr('Vendre sur AfriSupply', 'Sell on AfriSupply'), '/sell']] },
     },
     news: {
-      intro: { title: 'Guides d’achat et actualités industrielles', text: 'Conseils pratiques pour acheter en gros au Cameroun : matériaux, logistique, paiement et réglementation.', cta: ['Lire le blog', '/blog'] },
+      intro: { title: tr('Guides d’achat et actualités industrielles', 'Buying guides and industry news'), text: tr('Conseils pratiques pour acheter en gros au Cameroun : matériaux, logistique, paiement et réglementation.', 'Practical advice for buying wholesale in Cameroon: materials, logistics, payment and regulations.'), cta: [tr('Lire le blog', 'Read the blog'), '/blog'] },
       tiles: posts.slice(0, 3).map((p) => ({ to: `/blog/${p.id}`, img: bimg(p), title: p.title, sub: (p.tags || []).join(' · ') })),
-      side: { title: 'Thèmes', links: [['Tous les articles', '/blog'], ['Achats BTP', '/blog'], ['Logistique et livraison', '/blog'], ['Paiement sécurisé', '/blog']] },
+      side: { title: tr('Thèmes', 'Topics'), links: [[tr('Tous les articles', 'All articles'), '/blog'], [tr('Achats BTP', 'Construction purchasing'), '/blog'], [tr('Logistique et livraison', 'Logistics and delivery'), '/blog'], [tr('Paiement sécurisé', 'Secure payment'), '/blog']] },
     },
     sell: {
-      intro: { title: 'Vendez aux entreprises du Cameroun', stats: [[n(s.suppliers), 'Fournisseurs actifs'], ['5 %', 'Commission seulement'], ['0 F', 'Abonnement']], cta: ['Ouvrir mon compte', '/register?type=supplier'] },
+      intro: { title: tr('Vendez aux entreprises du Cameroun', 'Sell to businesses in Cameroon'), stats: [[n(s.suppliers), tr('Fournisseurs actifs', 'Active suppliers')], ['5 %', tr('Commission seulement', 'Commission only')], ['0 F', tr('Abonnement', 'Subscription')]], cta: [tr('Ouvrir mon compte', 'Open my account'), '/register?type=supplier'] },
       tiles: [
-        metal && { to: '/register?type=supplier', img: cimg(metal), title: '1. Ouvrez votre compte', sub: 'Gratuit, en quelques minutes' },
-        (textile || energy) && { to: '/sell', img: cimg(textile || energy), title: '2. Publiez vos produits', sub: 'Prix de gros, quantités minimales' },
-        { to: '/rfq', img: cimg(energy || emb), title: '3. Répondez aux devis, soyez payé', sub: 'Paiement garanti après livraison' },
+        metal && { to: '/register?type=supplier', img: cimg(metal), title: tr('1. Ouvrez votre compte', '1. Open your account'), sub: tr('Gratuit, en quelques minutes', 'Free, in a few minutes') },
+        (textile || energy) && { to: '/sell', img: cimg(textile || energy), title: tr('2. Publiez vos produits', '2. List your products'), sub: tr('Prix de gros, quantités minimales', 'Wholesale prices, minimum quantities') },
+        { to: '/rfq', img: cimg(energy || emb), title: tr('3. Répondez aux devis, soyez payé', '3. Answer quotes, get paid'), sub: tr('Paiement garanti après livraison', 'Payment guaranteed after delivery') },
       ].filter(Boolean),
-      side: { title: 'Pour les fournisseurs', links: [['Comment ça marche', '/sell'], ['Demandes de devis ouvertes', '/rfq'], ['Créer un compte fournisseur', '/register?type=supplier']] },
+      side: { title: tr('Pour les fournisseurs', 'For suppliers'), links: [[tr('Comment ça marche', 'How it works'), '/sell'], [tr('Demandes de devis ouvertes', 'Open quote requests'), '/rfq'], [tr('Créer un compte fournisseur', 'Create a supplier account'), '/register?type=supplier']] },
     },
   };
   const p = panels[id];

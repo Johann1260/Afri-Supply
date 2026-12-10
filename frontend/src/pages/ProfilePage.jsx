@@ -30,10 +30,12 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import api from '../lib/api';
 import { toast } from 'sonner';
+import { useTr } from '../lib/tr';
 
 const CEMAC_COUNTRIES = ['Cameroun']; // marchés ouverts : ajouter un pays quand livraison et paiement y sont actifs
 
 const ProfilePage = () => {
+  const tr = useTr();
   const navigate = useNavigate();
   const { user, logout, updateUser } = useAuth();
   const { t } = useLocale();
@@ -168,7 +170,7 @@ const ProfilePage = () => {
                     </div>
                     <div>
                       <Label>{t('email.change.newLabel')}</Label>
-                      <Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder="nouveau@email.com" />
+                      <Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} type="email" placeholder={tr('nouveau@email.com', 'new@email.com')} />
                     </div>
                     <Button size="sm" disabled={emailLoading || !otpCode || !newEmail} onClick={async () => {
                       setEmailLoading(true);
@@ -193,14 +195,14 @@ const ProfilePage = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <User className="w-5 h-5 text-primary" />
-                Informations personnelles
+                {tr('Informations personnelles', 'Personal information')}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveProfile} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="full_name">Nom complet *</Label>
+                    <Label htmlFor="full_name">{tr('Nom complet *', 'Full name *')}</Label>
                     <Input
                       id="full_name"
                       value={formData.full_name}
@@ -288,7 +290,7 @@ const ProfilePage = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Lock className="w-5 h-5 text-primary" />
-                Changer le mot de passe
+                {tr('Changer le mot de passe', 'Change password')}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -365,8 +367,8 @@ const ProfilePage = () => {
             <CardContent>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-medium text-slate-900">Se déconnecter</p>
-                  <p className="text-sm text-slate-500">Vous serez redirigé vers la page d'accueil.</p>
+                  <p className="font-medium text-slate-900">{tr('Se déconnecter', 'Sign out')}</p>
+                  <p className="text-sm text-slate-500">{tr('Vous serez redirigé vers la page d\'accueil.', 'You will be taken back to the home page.')}</p>
                 </div>
                 <Button
                   variant="outline"
@@ -374,7 +376,7 @@ const ProfilePage = () => {
                   onClick={() => setShowLogoutDialog(true)}
                 >
                   <SignOut className="w-4 h-4 mr-2" />
-                  Déconnexion
+                  {tr('Déconnexion', 'Sign out')}
                 </Button>
               </div>
             </CardContent>
@@ -388,13 +390,13 @@ const ProfilePage = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>{t('profile.logout.confirm')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Vous devrez vous reconnecter pour accéder à votre compte.
+              {tr('Vous devrez vous reconnecter pour accéder à votre compte.', 'You will need to sign in again to access your account.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleLogout} className="bg-red-600 hover:bg-red-700">
-              Déconnexion
+              {tr('Déconnexion', 'Sign out')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

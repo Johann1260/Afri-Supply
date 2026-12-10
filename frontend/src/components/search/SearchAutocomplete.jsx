@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, formatPrice } from '../../lib/utils';
 import { useLocale } from '../../context/LocaleContext';
 import { useRotatingExample } from './examples';
+import { useTr } from '../../lib/tr';
 
 const RECENT_KEY = 'afrisupply_recent_searches';
 const MAX_RECENT = 5;
@@ -22,6 +23,7 @@ const saveRecent = (q) => {
 };
 
 const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) => {
+  const tr = useTr();
   const header = variant === 'header'; // version de l'en-tête : contour dégradé et bouton Rechercher
   const navigate  = useNavigate();
   const { locale } = useLocale();
@@ -97,7 +99,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
             if (e.key === 'Enter' && query.trim()) handleSelect(query.trim());
             if (e.key === 'Escape') { setOpen(false); setQuery(''); }
           }}
-          placeholder={header && locale === 'fr' ? `Essayez : ${example}` : locale === 'fr' ? 'Rechercher des produits, fournisseurs...' : 'Search products, suppliers...'}
+          placeholder={header ? tr(`Essayez : ${example}`, `Try: ${example}`) : tr('Rechercher des produits, fournisseurs...', 'Search products, suppliers...')}
           className={header
             ? 'flex-1 min-w-0 h-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none'
             : 'w-full pl-10 pr-10 py-2.5 border border-slate-300 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-lg text-sm outline-none transition-all bg-white'}
@@ -109,7 +111,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setQuery('')}
             className={header ? 'shrink-0 p-1 text-slate-400 hover:text-slate-600' : 'absolute top-1/2 -translate-y-1/2 right-3 text-slate-400 hover:text-slate-600'}
-            aria-label="Effacer"
+            aria-label={tr('Effacer', 'Clear')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -118,10 +120,10 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           <button type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => (query.trim() ? handleSelect(query.trim()) : navigate('/products'))}
-            aria-label={locale === 'fr' ? 'Rechercher' : 'Search'}
+            aria-label={locale === 'fr' ? tr('Rechercher', 'Search') : 'Search'}
             className="shrink-0 inline-flex items-center justify-center gap-1.5 h-9 w-9 lg:w-auto lg:px-5 rounded-full bg-accent hover:bg-accent-hover active:scale-[0.98] text-white text-sm font-semibold transition">
             <MagnifyingGlass className="w-4 h-4" weight="bold" />
-            <span className="hidden lg:inline">{locale === 'fr' ? 'Rechercher' : 'Search'}</span>
+            <span className="hidden lg:inline">{locale === 'fr' ? tr('Rechercher', 'Search') : 'Search'}</span>
           </button>
         )}
       </div>
@@ -133,7 +135,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
           {!query && recent.length > 0 && (
             <div>
               <p className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide border-b border-slate-100">
-                Récents
+                {tr('Récents', 'Recent')}
               </p>
               {recent.map((r) => (
                 <button
@@ -158,11 +160,11 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
                 </div>
               ) : results.length === 0 && !mine.rfqs.length && !mine.orders.length ? (
                 <div className="px-4 py-6 text-center text-slate-400 text-sm">
-                  Aucun résultat pour « {query} »
+                  {tr(`Aucun résultat pour « ${query} »`, `No results for “${query}”`)}
                 </div>
               ) : (
                 <>
-                  {[['orders', 'Mes commandes', (x) => `/orders/${x.id}`], ['rfqs', 'Demandes de devis', (x) => `/rfq/${x.id}`]].map(([k, label, to]) => mine[k].length > 0 && (
+                  {[['orders', tr('Mes commandes', 'My orders'), (x) => `/orders/${x.id}`], ['rfqs', tr('Demandes de devis', 'Quote requests'), (x) => `/rfq/${x.id}`]].map(([k, label, to]) => mine[k].length > 0 && (
                     <div key={k}>
                       <p className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide border-b border-slate-100">{label}</p>
                       {mine[k].map((x) => (
@@ -178,7 +180,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
                   ))}
                   {results.length > 0 && (
                   <p className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wide border-b border-slate-100">
-                    Produits
+                    {tr('Produits', 'Products')}
                   </p>
                   )}
                   {results.map((p) => (
@@ -208,7 +210,7 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
                     className="w-full flex items-center gap-2 px-4 py-3 text-accent hover:bg-accent/5 text-sm font-medium"
                   >
                     <MagnifyingGlass className="w-4 h-4" />
-                    Voir tous les résultats pour « {query} »
+                    {tr(`Voir tous les résultats pour « ${query} »`, `See all results for “${query}”`)}
                   </button>
                 </>
               )}

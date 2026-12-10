@@ -20,6 +20,7 @@ const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));
 import CompareBar from "./components/products/CompareBar";
 import { RouteMemory } from "./lib/returnTo";
 import { ScrollToTop } from "./lib/ScrollToTop";
+import { useTr } from "./lib/tr";
 const ProductDetailPage    = lazyRetry(() => import("./pages/ProductDetailPage"));
 const CategoriesPage       = lazyRetry(() => import("./pages/CategoriesPage"));
 const LoginPage            = lazyRetry(() => import("./pages/LoginPage"));
@@ -59,11 +60,26 @@ const SupplierOnboardingPage = lazyRetry(() => import("./pages/SupplierOnboardin
 // ── Admin ─────────────────────────────────────────────────────────────────────
 const AdminDashboard       = lazyRetry(() => import("./pages/AdminDashboard"));
 
+// Page 404, dans la langue choisie
+const NotFound = () => {
+  const tr = useTr();
+  return (
+    <div className="min-h-screen flex items-center justify-center text-center p-8">
+      <div>
+        <p className="text-7xl font-bold text-slate-200 mb-4">404</p>
+        <h1 className="text-2xl font-semibold text-slate-800 mb-2">{tr('Page introuvable', 'Page not found')}</h1>
+        <p className="text-slate-500 mb-6">{tr("La page que vous cherchez n'existe pas.", 'The page you are looking for does not exist.')}</p>
+        <a href="/" className="text-accent hover:underline font-medium">{tr("Retour à l'accueil", 'Back to home')}</a>
+      </div>
+    </div>
+  );
+};
+
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center">
     <div className="flex flex-col items-center gap-4">
       <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-      <p className="text-slate-500 text-sm">Chargement...</p>
+      <p className="text-slate-500 text-sm">{localStorage.getItem('afri_locale') === 'en' ? 'Loading…' : 'Chargement…'}</p>
     </div>
   </div>
 );
@@ -144,16 +160,7 @@ function App() {
                 </Route>
 
                 {/* ── 404 ────────────────────────────────────────── */}
-                <Route path="*" element={
-                  <div className="min-h-screen flex items-center justify-center text-center p-8">
-                    <div>
-                      <p className="text-7xl font-bold text-slate-200 mb-4">404</p>
-                      <h1 className="text-2xl font-semibold text-slate-800 mb-2">Page introuvable</h1>
-                      <p className="text-slate-500 mb-6">La page que vous cherchez n'existe pas.</p>
-                      <a href="/" className="text-accent hover:underline font-medium">Retour à l'accueil</a>
-                    </div>
-                  </div>
-                } />
+                <Route path="*" element={<NotFound />} />
               </Routes>
               </Suspense>
             </ErrorBoundary>

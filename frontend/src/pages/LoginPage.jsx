@@ -10,8 +10,10 @@ import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { takeReturnTo } from '../lib/returnTo';
 import { toast } from 'sonner';
+import { useTr } from '../lib/tr';
 
 const LoginPage = () => {
+  const tr = useTr();
   const navigate = useNavigate();
   const { login } = useAuth();
   const { t, locale } = useLocale();
@@ -76,19 +78,19 @@ const LoginPage = () => {
 
             {mustChangePwd && (
               <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                Votre mot de passe est temporaire. Changez-le dans votre profil.
+                {tr('Votre mot de passe est temporaire. Changez-le dans votre profil.', 'Your password is temporary. Change it in your profile.')}
               </div>
             )}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="email">{locale === 'en' ? 'Email or phone' : 'Email ou téléphone'}</Label>
+                <Label htmlFor="email">{tr('Email ou téléphone', 'Email or phone')}</Label>
                 <Input
                   id="email"
                   type="text"
                   autoComplete="username"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder={locale === 'en' ? 'Email or phone number' : 'Email ou numéro de téléphone'}
+                  placeholder={tr('Email ou numéro de téléphone', 'Email or phone number')}
                   required
                   data-testid="login-email"
                 />

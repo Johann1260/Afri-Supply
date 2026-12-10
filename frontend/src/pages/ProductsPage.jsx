@@ -14,10 +14,12 @@ import { useLocale } from '../context/LocaleContext';
 import { toast } from 'sonner';
 import { categoryIcon } from '../lib/categoryIcons';
 import { PageShell, PageBanner, Panel, RfqBanner } from '../components/design';
+import { useTr } from '../lib/tr';
 
 const ITEMS_PER_PAGE = 24; // plus grand batch pour le load-more
 
 const ProductsPage = () => {
+  const tr = useTr();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { t } = useLocale();
@@ -193,7 +195,7 @@ const ProductsPage = () => {
     (committedPrice[0] > 0 || committedPrice[1] < 10000000) && [`${formatPrice(committedPrice[0])} – ${formatPrice(committedPrice[1])}`, () => { setPriceRange([0, 10000000]); setCommittedPrice([0, 10000000]); }],
     tech.norm && [`Norme ${tech.norm}`, () => { setNorm(''); setTech((x) => ({ ...x, norm: '' })); }],
     tech.spec_key && tech.spec_value && [`${tech.spec_key} = ${tech.spec_value}`, () => { setSpecKey(''); setSpecValue(''); setTech((x) => ({ ...x, spec_key: '', spec_value: '' })); }],
-    promoOnly && ['En promotion', togglePromo],
+    promoOnly && [tr('En promotion', 'On sale'), togglePromo],
     city && deliverableOnly && [`Livre à ${city}`, () => setDeliverableOnly(false)],
   ].filter(Boolean);
 
@@ -209,8 +211,8 @@ const ProductsPage = () => {
           sub={<>{loading ? '…' : totalCount.toLocaleString('fr-FR')} {t('products.count')} · fournisseurs vérifiés du Cameroun</>}
         >
           {categories.length > 0 && (
-            <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto no-scrollbar" role="list" aria-label="Catégories">
-              {[{ id: '', name: 'Toutes les catégories' }, ...categories].map((c) => {
+            <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto no-scrollbar" role="list" aria-label={tr('Catégories', 'Categories')}>
+              {[{ id: '', name: tr('Toutes les catégories', 'All categories') }, ...categories].map((c) => {
                 const on = (categoryId || '') === c.id;
                 const Icon = c.id ? categoryIcon(c.icon) : SquaresFour;
                 return (
@@ -228,7 +230,7 @@ const ProductsPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
           {/* Filtres : colonne collante sur grand écran, panneau latéral sur mobile */}
           <aside className={showFilters ? 'fixed inset-0 z-[60] flex lg:static lg:z-auto lg:block' : 'hidden lg:block'}>
-            {showFilters && <button type="button" aria-label="Fermer les filtres" onClick={() => setShowFilters(false)} className="lg:hidden absolute inset-0 bg-slate-900/40" />}
+            {showFilters && <button type="button" aria-label={tr('Fermer les filtres', 'Close filters')} onClick={() => setShowFilters(false)} className="lg:hidden absolute inset-0 bg-slate-900/40" />}
             <div className="relative w-[86%] max-w-sm h-full overflow-y-auto bg-white p-5 lg:w-auto lg:max-w-none lg:h-auto lg:overflow-visible lg:rounded-xl lg:border lg:border-slate-200 lg:sticky lg:top-[128px]">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-heading font-bold text-base flex items-center gap-2"><Funnel size={18} />{t('common.filters')}</h2>
@@ -236,7 +238,7 @@ const ProductsPage = () => {
                   {activeFiltersCount > 0 && (
                     <button onClick={clearFilters} className="text-xs font-medium text-accent hover:underline">{t('products.filter.clear')}</button>
                   )}
-                  <button type="button" onClick={() => setShowFilters(false)} className="lg:hidden p-1 text-slate-500" aria-label="Fermer"><X size={18} /></button>
+                  <button type="button" onClick={() => setShowFilters(false)} className="lg:hidden p-1 text-slate-500" aria-label={tr('Fermer', 'Close')}><X size={18} /></button>
                 </div>
               </div>
 
@@ -268,11 +270,11 @@ const ProductsPage = () => {
               </div>
 
               <div className={section}>
-                <label className={label}>Livrer à</label>
+                <label className={label}>{tr('Livrer à', 'Deliver to')}</label>
                 <Select value={city || 'none'} onValueChange={(v) => setCity(v === 'none' ? '' : v)}>
-                  <SelectTrigger data-testid="delivery-city"><SelectValue placeholder="Choisir une ville" /></SelectTrigger>
+                  <SelectTrigger data-testid="delivery-city"><SelectValue placeholder={tr('Choisir une ville', 'Choose a city')} /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Toutes villes (prix départ)</SelectItem>
+                    <SelectItem value="none">{tr('Toutes villes (prix départ)', 'All cities (ex-works price)')}</SelectItem>
                     {(cities.includes(city) || !city ? cities : [city, ...cities]).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -293,21 +295,21 @@ const ProductsPage = () => {
               </div>
 
               <form onSubmit={applyTech} className={`${section} space-y-2`} data-testid="tech-filters">
-                <label className={label}>Caractéristiques techniques</label>
-                <Input placeholder="Norme (ex. NF EN 10025)" value={norm} onChange={(e) => setNorm(e.target.value)} />
+                <label className={label}>{tr('Caractéristiques techniques', 'Technical specifications')}</label>
+                <Input placeholder={tr('Norme (ex. NF EN 10025)', 'Standard (e.g. NF EN 10025)')} value={norm} onChange={(e) => setNorm(e.target.value)} />
                 {catAttributes.length > 0 ? (
                   <Select value={specKey || 'none'} onValueChange={(v) => setSpecKey(v === 'none' ? '' : v)}>
-                    <SelectTrigger><SelectValue placeholder="Attribut" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={tr('Attribut', 'Attribute')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">Attribut…</SelectItem>
+                      <SelectItem value="none">{tr('Attribut…', 'Attribute…')}</SelectItem>
                       {catAttributes.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 ) : (
-                  <Input placeholder="Attribut (ex. Nuance)" value={specKey} onChange={(e) => setSpecKey(e.target.value)} />
+                  <Input placeholder={tr('Attribut (ex. Nuance)', 'Attribute (e.g. Grade)')} value={specKey} onChange={(e) => setSpecKey(e.target.value)} />
                 )}
-                <Input placeholder="Valeur (ex. S275)" value={specValue} onChange={(e) => setSpecValue(e.target.value)} />
-                <button type="submit" className="w-full h-9 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 transition-colors">Appliquer</button>
+                <Input placeholder={tr('Valeur (ex. S275)', 'Value (e.g. S275)')} value={specValue} onChange={(e) => setSpecValue(e.target.value)} />
+                <button type="submit" className="w-full h-9 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 transition-colors">{tr('Appliquer', 'Apply')}</button>
               </form>
 
               <div className={section}>
@@ -332,7 +334,7 @@ const ProductsPage = () => {
               </button>
               <div className="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">
                 {chips.length === 0 ? (
-                  <span className="hidden sm:inline text-sm text-slate-500">{loading ? 'Chargement…' : `${totalCount.toLocaleString('fr-FR')} ${t('products.count')}`}</span>
+                  <span className="hidden sm:inline text-sm text-slate-500">{loading ? tr('Chargement…', 'Loading…') : `${totalCount.toLocaleString('fr-FR')} ${t('products.count')}`}</span>
                 ) : chips.map(([text, remove]) => (
                   <span key={text} className="inline-flex items-center gap-1 rounded-full bg-accent/10 text-accent text-xs font-medium pl-2.5 pr-1 py-1">
                     {text}
@@ -355,9 +357,9 @@ const ProductsPage = () => {
                   <SelectItem value="created_at-desc">{t('products.sort.recent')}</SelectItem>
                   <SelectItem value="price-asc">{t('products.sort.priceAsc')}</SelectItem>
                   <SelectItem value="price-desc">{t('products.sort.priceDesc')}</SelectItem>
-                  <SelectItem value="rating-desc">Mieux notés</SelectItem>
-                  <SelectItem value="lead_time_days-asc">Délai le plus court</SelectItem>
-                  {city && <SelectItem value="delivered_price-asc">Prix livré à {city}</SelectItem>}
+                  <SelectItem value="rating-desc">{tr('Mieux notés', 'Top rated')}</SelectItem>
+                  <SelectItem value="lead_time_days-asc">{tr('Délai le plus court', 'Shortest lead time')}</SelectItem>
+                  {city && <SelectItem value="delivered_price-asc">{tr(`Prix livré à ${city}`, `Delivered price to ${city}`)}</SelectItem>}
                 </SelectContent>
               </Select>
             </Panel>
@@ -366,8 +368,8 @@ const ProductsPage = () => {
               empty={(
                 <Panel className="text-center py-12 px-6">
                   <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center"><MagnifyingGlass size={22} /></span>
-                  <p className="font-heading font-bold text-lg text-slate-900">Aucun produit ne correspond</p>
-                  <p className="text-sm text-slate-500 mt-1">Retirez un filtre, ou demandez un devis : les fournisseurs vous proposent leurs offres.</p>
+                  <p className="font-heading font-bold text-lg text-slate-900">{tr('Aucun produit ne correspond', 'No matching product')}</p>
+                  <p className="text-sm text-slate-500 mt-1">{tr('Retirez un filtre, ou demandez un devis : les fournisseurs vous proposent leurs offres.', 'Remove a filter, or request a quote: suppliers will send you offers.')}</p>
                   {activeFiltersCount > 0 && <button type="button" onClick={clearFilters} className="mt-4 inline-flex items-center rounded-full border border-slate-300 hover:border-slate-900 px-5 h-10 text-sm font-semibold">{t('products.filter.clear')}</button>}
                 </Panel>
               )} />
@@ -379,23 +381,23 @@ const ProductsPage = () => {
                   <button type="button" onClick={loadMore} disabled={loadingMore}
                     className="inline-flex items-center gap-2 rounded-full bg-slate-900 hover:bg-primary text-white px-6 py-2.5 text-sm font-semibold transition-colors disabled:opacity-70">
                     {loadingMore ? <CircleNotch size={16} className="animate-spin" /> : <ArrowDown size={16} />}
-                    {loadingMore ? 'Chargement…' : 'Voir plus de produits'}
+                    {loadingMore ? tr('Chargement…', 'Loading…') : tr('Voir plus de produits', 'See more products')}
                   </button>
                 ) : null}
                 <p className="text-xs text-slate-500">
-                  {hasMore ? `${products.length} sur ${totalCount} produits` : `${products.length} produit${products.length !== 1 ? 's' : ''} affiché${products.length !== 1 ? 's' : ''}`}
+                  {hasMore ? tr(`${products.length} sur ${totalCount} produits`, `${products.length} of ${totalCount} products`) : tr(`${products.length} produit${products.length !== 1 ? 's' : ''} affiché${products.length !== 1 ? 's' : ''}`, `${products.length} product${products.length !== 1 ? 's' : ''} shown`)}
                 </p>
               </div>
             )}
 
-            <div className="mt-8"><RfqBanner initialProduct={debouncedSearch} title={debouncedSearch ? `Pas exactement « ${debouncedSearch} » ?` : 'Vous ne trouvez pas votre produit ?'} /></div>
+            <div className="mt-8"><RfqBanner initialProduct={debouncedSearch} title={debouncedSearch ? tr(`Pas exactement « ${debouncedSearch} » ?`, `Not quite “${debouncedSearch}”?`) : tr('Vous ne trouvez pas votre produit ?', 'Can’t find your product?')} /></div>
           </div>
         </div>
 
         {isRfqMode && selectedForRfq.length > 0 && (
           <div className="fixed bottom-6 right-6 bg-white shadow-2xl border border-accent rounded-2xl p-6 z-50 min-w-[320px]">
             <p className="font-medium mb-3">{selectedForRfq.length} produit(s) sélectionné(s)</p>
-            <Button onClick={handleFinishRfqSelection} className="w-full bg-accent hover:bg-accent-hover">Terminer ma demande de devis</Button>
+            <Button onClick={handleFinishRfqSelection} className="w-full bg-accent hover:bg-accent-hover">{tr('Terminer ma demande de devis', 'Finish my quote request')}</Button>
           </div>
         )}
       </PageShell>

@@ -5,6 +5,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { blogAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { coverSrc } from './shared';
+import { useTr } from '../../lib/tr';
 
 // Les actualités de l'admin sont les articles du blog public (/blog) : une seule source,
 // ce qui est publié ici est exactement ce que voient les visiteurs.
@@ -23,6 +24,7 @@ const toPayload = (f) => ({
 });
 
 const ActualitesTab = () => {
+  const tr = useTr();
   const { t } = useLocale();
   const [items, setItems]             = React.useState([]);
   const [loadingList, setLoadingList] = React.useState(true);
@@ -60,7 +62,7 @@ const ActualitesTab = () => {
     e.preventDefault();
     if (!form.title.trim() || !form.content.trim()) return toast.error(t('admin.news.required'));
     const cover = form.cover_image.trim();
-    if (cover && !/^(https:\/\/|\/uploads\/)/.test(cover)) return toast.error('L\'URL de l\'image doit commencer par https://');
+    if (cover && !/^(https:\/\/|\/uploads\/)/.test(cover)) return toast.error(tr('L\'URL de l\'image doit commencer par https://', 'The image URL must start with https://'));
     setSaving(true);
     try {
       if (editId) {
@@ -127,21 +129,21 @@ const ActualitesTab = () => {
 
         <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Titre *</label>
+            <label className="text-xs font-semibold text-slate-600 block mb-1">{tr('Titre *', 'Title *')}</label>
             <input className={inputCls} value={form.title} onChange={(e) => set('title', e.target.value)} required placeholder={t('admin.news.titlePh')} />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Extrait</label>
+            <label className="text-xs font-semibold text-slate-600 block mb-1">{tr('Extrait', 'Excerpt')}</label>
             <input className={inputCls} placeholder={t('admin.news.excerptPh')} value={form.excerpt} onChange={(e) => set('excerpt', e.target.value)} />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Contenu *</label>
+            <label className="text-xs font-semibold text-slate-600 block mb-1">{tr('Contenu *', 'Content *')}</label>
             <textarea rows={8} className={`${inputCls} resize-y`} value={form.content} onChange={(e) => set('content', e.target.value)} required placeholder={t('admin.news.contentPh')} />
           </div>
 
           {/* Image de couverture : URL ou fichier envoyé */}
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-600 block">Image de couverture</label>
+            <label className="text-xs font-semibold text-slate-600 block">{tr('Image de couverture', 'Cover image')}</label>
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="w-full sm:w-40 aspect-video sm:aspect-[4/3] bg-slate-100 rounded-lg border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                 {preview ? <img src={preview} alt="" className="w-full h-full object-cover" /> : <Newspaper className="w-8 h-8 text-slate-300" />}
@@ -151,7 +153,7 @@ const ActualitesTab = () => {
                 {editId ? (
                   <label className={`inline-flex items-center gap-2 px-4 py-2.5 bg-slate-800 text-white rounded-lg text-sm font-medium cursor-pointer hover:bg-slate-900 ${uploading ? 'opacity-60 pointer-events-none' : ''}`}>
                     {uploading ? <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Upload className="w-4 h-4" />}
-                    {uploading ? 'Envoi…' : 'Envoyer une image'}
+                    {uploading ? tr('Envoi…', 'Uploading…') : tr('Envoyer une image', 'Upload an image')}
                     <input ref={fileRef} type="file" className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleUploadCover} />
                   </label>
                 ) : (
@@ -162,12 +164,12 @@ const ActualitesTab = () => {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-1">Mots-clés (séparés par des virgules)</label>
-            <input className={inputCls} placeholder="marché, BTP, Douala" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
+            <label className="text-xs font-semibold text-slate-600 block mb-1">{tr('Mots-clés (séparés par des virgules)', 'Keywords (comma-separated)')}</label>
+            <input className={inputCls} placeholder={tr('marché, BTP, Douala', 'market, construction, Douala')} value={form.tags} onChange={(e) => set('tags', e.target.value)} />
           </div>
 
           <details className="border border-slate-200 rounded-lg">
-            <summary className="px-3 py-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none">Version anglaise (facultatif)</summary>
+            <summary className="px-3 py-2.5 text-sm font-medium text-slate-700 cursor-pointer select-none">{tr('Version anglaise (facultatif)', 'English version (optional)')}</summary>
             <div className="p-3 pt-0 space-y-3">
               <input className={inputCls} placeholder="Title (EN)" value={form.title_en} onChange={(e) => set('title_en', e.target.value)} />
               <textarea rows={5} className={`${inputCls} resize-y`} placeholder="Content (EN)" value={form.content_en} onChange={(e) => set('content_en', e.target.value)} />
@@ -176,10 +178,10 @@ const ActualitesTab = () => {
 
           <label className="flex items-center gap-2 text-sm text-slate-700 select-none cursor-pointer">
             <input type="checkbox" checked={form.is_published} onChange={(e) => set('is_published', e.target.checked)} className="w-4 h-4 accent-blue-600" />
-            Publié sur le blog
+            {tr('Publié sur le blog', 'Published on the blog')}
           </label>
           <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
-            <button type="button" onClick={cancelForm} className="px-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50">Annuler</button>
+            <button type="button" onClick={cancelForm} className="px-4 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50">{tr('Annuler', 'Cancel')}</button>
             <button type="submit" disabled={saving}
               className="px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 flex items-center justify-center gap-2">
               {saving && <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />}
@@ -203,7 +205,7 @@ const ActualitesTab = () => {
         </h2>
         <div className="flex gap-2">
           <Link to="/blog" target="_blank" className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50">
-            <ArrowSquareOut className="w-4 h-4" /><span className="hidden sm:inline">Voir le blog</span>
+            <ArrowSquareOut className="w-4 h-4" /><span className="hidden sm:inline">{tr('Voir le blog', 'View blog')}</span>
           </Link>
           <button onClick={openCreate} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700">
             + Nouvelle
@@ -222,12 +224,12 @@ const ActualitesTab = () => {
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {loadingList ? (
-          <div className="p-12 text-center text-slate-400">Chargement…</div>
+          <div className="p-12 text-center text-slate-400">{tr('Chargement…', 'Loading…')}</div>
         ) : shown.length === 0 ? (
           <div className="p-12 text-center">
             <Newspaper className="w-10 h-10 mx-auto text-slate-300 mb-3" weight="duotone" />
-            <p className="font-semibold text-slate-600 mb-1">Aucune actualité</p>
-            <button onClick={openCreate} className="text-sm text-blue-600 hover:underline">Créer la première</button>
+            <p className="font-semibold text-slate-600 mb-1">{tr('Aucune actualité', 'No news yet')}</p>
+            <button onClick={openCreate} className="text-sm text-blue-600 hover:underline">{tr('Créer la première', 'Create the first one')}</button>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

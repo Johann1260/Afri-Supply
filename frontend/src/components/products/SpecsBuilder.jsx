@@ -1,6 +1,7 @@
 // src/components/products/SpecsBuilder.jsx
 // Composant partagé — utilisé par NewProductPage et EditProductPage
 import React from 'react';
+import { useTr } from '../../lib/tr';
 
 const SUGGESTIONS = [
   'Norme','Matière','Dimensions','Poids','Résistance','Longueur','Largeur',
@@ -9,6 +10,7 @@ const SUGGESTIONS = [
 ];
 
 const SpecsBuilder = ({ value, onChange, t }) => {
+  const tr = useTr();
   const [rows, setRows] = React.useState(() => {
     try {
       const parsed = typeof value === 'string' ? JSON.parse(value || '{}') : (value || {});
@@ -40,7 +42,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
             list={`sk-${idx}`}
             value={row.key}
             onChange={(e) => update(idx, 'key', e.target.value)}
-            placeholder="Ex: Norme, Dimensions…"
+            placeholder={tr('Ex: Norme, Dimensions…', 'e.g. Standard, Dimensions…')}
             className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 min-w-0"
           />
           <datalist id={`sk-${idx}`}>
@@ -49,14 +51,14 @@ const SpecsBuilder = ({ value, onChange, t }) => {
           <input
             value={row.val}
             onChange={(e) => update(idx, 'val', e.target.value)}
-            placeholder="Valeur"
+            placeholder={tr('Valeur', 'Value')}
             className="flex-1 h-9 rounded-md border border-slate-200 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 min-w-0"
           />
           <button
             type="button"
             onClick={() => remove(idx)}
             className="text-red-400 hover:text-red-600 px-2 text-lg leading-none flex-shrink-0"
-            aria-label="Supprimer"
+            aria-label={tr('Supprimer', 'Delete')}
           >×</button>
         </div>
       ))}
@@ -68,7 +70,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
         {t ? t('sheet.specs.add') : '+ Ajouter une caractéristique'}
       </button>
       <p className="text-xs text-slate-400 mt-1">
-        Incluses dans la fiche produit PDF téléchargeable par vos clients.
+        {tr('Incluses dans la fiche produit PDF téléchargeable par vos clients.', 'Included in the product PDF sheet your customers can download.')}
       </p>
     </div>
   );

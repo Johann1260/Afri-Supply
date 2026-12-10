@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useTr } from '../../lib/tr';
 
 // Bandeau hors ligne, annonce d'une nouvelle version et proposition d'installer l'application.
 const INSTALL_KEY = "afs_install_dismissed_at";
 
 export default function PwaStatus() {
+  const tr = useTr();
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [installEvt, setInstallEvt] = useState(null);
 
   useEffect(() => {
-    const on = () => { setOnline(true); toast.success("Connexion rétablie"); };
+    const on = () => { setOnline(true); toast.success(tr('Connexion rétablie', 'Back online')); };
     const off = () => setOnline(false);
-    const upd = () => toast("Nouvelle version d’AfriSupply disponible", {
+    const upd = () => toast(tr('Nouvelle version d’AfriSupply disponible', 'A new version of AfriSupply is available'), {
       duration: Infinity,
-      action: { label: "Mettre à jour", onClick: () => window.location.reload() },
+      action: { label: tr('Mettre à jour', 'Update'), onClick: () => window.location.reload() },
     });
     const beforeInstall = (e) => {
       e.preventDefault();
@@ -56,11 +58,11 @@ export default function PwaStatus() {
         <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-[90] bg-white border border-slate-200 rounded-xl shadow-lg p-4 flex items-start gap-3">
           <img src="/icons/icon-192.png" alt="" className="w-11 h-11 rounded-lg shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-slate-900">Installer AfriSupply</p>
-            <p className="text-xs text-slate-500 mt-0.5">Accès direct depuis votre écran d’accueil, plus rapide, même avec un réseau faible.</p>
+            <p className="font-semibold text-sm text-slate-900">{tr('Installer AfriSupply', 'Install AfriSupply')}</p>
+            <p className="text-xs text-slate-500 mt-0.5">{tr('Accès direct depuis votre écran d’accueil, plus rapide, même avec un réseau faible.', 'Open it straight from your home screen, faster, even on a weak network.')}</p>
             <div className="flex gap-2 mt-3">
-              <button type="button" onClick={install} className="px-3 py-1.5 bg-accent hover:bg-accent-hover text-white rounded-md text-xs font-semibold">Installer</button>
-              <button type="button" onClick={later} className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 rounded-md text-xs font-semibold">Plus tard</button>
+              <button type="button" onClick={install} className="px-3 py-1.5 bg-accent hover:bg-accent-hover text-white rounded-md text-xs font-semibold">{tr('Installer', 'Install')}</button>
+              <button type="button" onClick={later} className="px-3 py-1.5 text-slate-600 hover:bg-slate-100 rounded-md text-xs font-semibold">{tr('Plus tard', 'Later')}</button>
             </div>
           </div>
         </div>

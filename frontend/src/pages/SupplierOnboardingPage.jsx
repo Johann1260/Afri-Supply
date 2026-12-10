@@ -14,9 +14,12 @@ import { useLocale } from '../context/LocaleContext';
 import { authAPI, categoriesAPI, productsAPI, supplierAPI } from '../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTr } from '../lib/tr';
 
 // ── Step 1 — Profil ────────────────────────────────────────────────────────────
-const StepProfile = ({ data, onChange, t }) => (
+const StepProfile = ({ data, onChange, t }) => {
+  const tr = useTr();
+  return (
   <div className="space-y-5">
     <div>
       <Label htmlFor="company_name">{t('onboarding.profile.name')} *</Label>
@@ -58,21 +61,22 @@ const StepProfile = ({ data, onChange, t }) => (
       />
     </div>
     <div>
-      <Label htmlFor="capacity">Capacité de production / livraison</Label>
+      <Label htmlFor="capacity">{tr('Capacité de production / livraison', 'Production / delivery capacity')}</Label>
       <Input
         id="capacity"
         value={data.capacity}
         maxLength={300}
         onChange={(e) => onChange('capacity', e.target.value)}
-        placeholder="Ex. 500 tonnes/mois, 2 camions 10 t, stock permanent à Douala"
+        placeholder={tr('Ex. 500 tonnes/mois, 2 camions 10 t, stock permanent à Douala', 'e.g. 500 tonnes/month, two 10 t trucks, permanent stock in Douala')}
       />
-      <p className="text-xs text-slate-500 mt-1">Elle aide l'équipe à vous inviter sur les demandes à votre mesure.</p>
+      <p className="text-xs text-slate-500 mt-1">{tr('Elle aide l\'équipe à vous inviter sur les demandes à votre mesure.', 'It helps the team invite you to requests that fit your size.')}</p>
     </div>
     <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
       {t('onboarding.profile.tip')}
     </div>
   </div>
 );
+};
 
 // ── Step 2 — Documents ─────────────────────────────────────────────────────────
 const StepDocuments = ({ files, onAddFiles, onRemove, userId, onSkip, t }) => {
@@ -130,14 +134,16 @@ const StepDocuments = ({ files, onAddFiles, onRemove, userId, onSkip, t }) => {
 };
 
 // ── Step 3 — Premier produit ───────────────────────────────────────────────────
-const StepFirstProduct = ({ data, onChange, categories, t }) => (
+const StepFirstProduct = ({ data, onChange, categories, t }) => {
+  const tr = useTr();
+  return (
   <div className="space-y-5">
     <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-sm text-green-800">
       {t('onboarding.product.tipFull')}
     </div>
     <div>
       <Label>{t('product.form.nameLabel')} *</Label>
-      <Input value={data.name} onChange={(e) => onChange('name', e.target.value)} placeholder="Ex: Poutrelles IPE 200, Ciment CEM I 42.5..." />
+      <Input value={data.name} onChange={(e) => onChange('name', e.target.value)} placeholder={tr('Ex: Poutrelles IPE 200, Ciment CEM I 42.5...', 'e.g. IPE 200 beams, CEM I 42.5 cement...')} />
     </div>
     <div className="grid grid-cols-2 gap-4">
       <div>
@@ -177,6 +183,7 @@ const StepFirstProduct = ({ data, onChange, categories, t }) => (
     </div>
   </div>
 );
+};
 
 // ── Step 4 — Succès ────────────────────────────────────────────────────────────
 const StepSuccess = ({ onDashboard, t }) => (

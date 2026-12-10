@@ -4,12 +4,12 @@ import { useTr, apiError } from '../../lib/tr';
 import { toast } from 'sonner';
 
 const LABELS = {
-  acceptance_rate:   ['Commandes acceptées', 'Orders accepted', "Acceptez ou refusez chaque commande sous 48 h, même pour dire non."],
-  on_time_rate:      ['Expédiées à temps', 'Shipped on time', "Annoncez un délai réaliste dans vos fiches produits : il fixe la date d'expédition promise."],
-  cancel_rate:       ['Annulées par vous', 'Cancelled by you', 'Tenez vos stocks à jour pour ne pas annuler faute de marchandise.'],
-  dispute_rate:      ['Commandes en litige', 'Orders in dispute', 'Photos au départ, description fidèle et réponse rapide aux messages évitent la plupart des litiges.'],
-  rfq_response_rate: ['Demandes de devis traitées', 'Quote requests handled', 'Répondez ou déclinez chaque invitation : un refus motivé compte aussi.'],
-  quote_win_rate:    ['Devis gagnés', 'Quotes won', 'Joignez vos certificats, tenez un délai réaliste et répondez aux questions des acheteurs.'],
+  acceptance_rate:   ['Commandes acceptées', 'Orders accepted', "Acceptez ou refusez chaque commande sous 48 h, même pour dire non.", 'Accept or decline each order within 48 h, even to say no.'],
+  on_time_rate:      ['Expédiées à temps', 'Shipped on time', "Annoncez un délai réaliste dans vos fiches produits : il fixe la date d'expédition promise.", 'Set a realistic lead time on your listings: it sets the promised shipping date.'],
+  cancel_rate:       ['Annulées par vous', 'Cancelled by you', 'Tenez vos stocks à jour pour ne pas annuler faute de marchandise.', 'Keep stock levels up to date so you never cancel for lack of goods.'],
+  dispute_rate:      ['Commandes en litige', 'Orders in dispute', 'Photos au départ, description fidèle et réponse rapide aux messages évitent la plupart des litiges.', 'Photos at dispatch, accurate descriptions and quick replies avoid most disputes.'],
+  rfq_response_rate: ['Demandes de devis traitées', 'Quote requests handled', 'Répondez ou déclinez chaque invitation : un refus motivé compte aussi.', 'Answer or decline every invitation: a reasoned refusal counts too.'],
+  quote_win_rate:    ['Devis gagnés', 'Quotes won', 'Joignez vos certificats, tenez un délai réaliste et répondez aux questions des acheteurs.', 'Attach your certificates, keep realistic lead times and answer buyers’ questions.'],
 };
 const TONE = { good: 'bg-emerald-50 border-emerald-200 text-emerald-700', warn: 'bg-amber-50 border-amber-200 text-amber-700',
                bad: 'bg-red-50 border-red-200 text-red-700', none: 'bg-slate-50 border-slate-200 text-slate-500' };
@@ -39,7 +39,8 @@ export default function SupplierPerformance() {
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {d.indicators.map((i) => {
-          const [fr, en, tip] = LABELS[i.key];
+          const [fr, en, tipFr, tipEn] = LABELS[i.key];
+          const tip = tr(tipFr, tipEn);
           return (
             <div key={i.key} className={`border rounded-xl p-4 ${TONE[i.level]}`}>
               <p className="text-sm font-medium">{tr(fr, en)}</p>

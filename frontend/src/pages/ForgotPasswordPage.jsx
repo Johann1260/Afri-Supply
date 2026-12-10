@@ -10,8 +10,10 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import api from '../lib/api';
 import { toast } from 'sonner';
+import { useTr } from '../lib/tr';
 
 const ForgotPasswordPage = () => {
+  const tr = useTr();
   const { t } = useLocale();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -62,13 +64,12 @@ const ForgotPasswordPage = () => {
                 </div>
                 <h1 className="font-heading font-bold text-xl mb-2">{t('auth.forgot.sent.title')}</h1>
                 <p className="text-slate-500 mb-6">
-                  Si un compte existe pour <strong>{email}</strong>, vous recevrez un lien de
-                  réinitialisation dans les prochaines minutes. Vérifiez aussi vos spams.
+                  {tr('Si un compte existe pour', 'If an account exists for')} <strong>{email}</strong>{tr(', vous recevrez un lien de réinitialisation dans les prochaines minutes. Vérifiez aussi vos spams.', ', you will receive a reset link in the next few minutes. Check your spam folder too.')}
                 </p>
                 <Link to="/login">
                   <Button variant="outline" className="w-full">
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Retour à la connexion
+                    {tr('Retour à la connexion', 'Back to sign in')}
                   </Button>
                 </Link>
               </div>
@@ -76,11 +77,10 @@ const ForgotPasswordPage = () => {
               /* Formulaire */
               <>
                 <h1 className="font-heading font-bold text-2xl text-center mb-2">
-                  Mot de passe oublié
+                  {tr('Mot de passe oublié', 'Forgot password')}
                 </h1>
                 <p className="text-slate-500 text-center mb-6">
-                  Entrez votre email et nous vous enverrons un lien pour réinitialiser votre mot de
-                  passe.
+                  {tr('Entrez votre email et nous vous enverrons un lien pour réinitialiser votre mot de passe.', 'Enter your email and we will send you a link to reset your password.')}
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 mb-5">
@@ -98,7 +98,7 @@ const ForgotPasswordPage = () => {
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="votre@email.com"
+                        placeholder={tr('votre@email.com', 'you@email.com')}
                         className="pl-9"
                         required
                         data-testid="forgot-email"
@@ -123,7 +123,7 @@ const ForgotPasswordPage = () => {
                     className="flex items-center justify-center gap-1 text-accent font-medium hover:underline"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    Retour à la connexion
+                    {tr('Retour à la connexion', 'Back to sign in')}
                   </Link>
                 </p>
               </>

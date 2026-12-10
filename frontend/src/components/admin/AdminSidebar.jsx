@@ -5,6 +5,7 @@ import {
   FileText, Newspaper, List, Wallet, SignOut, Bell, ArrowLeft, X, Bank, Scales, MagnifyingGlass, Flag,
 } from '@phosphor-icons/react';
 import { useLocale } from '../../context/LocaleContext';
+import { useTr } from '../../lib/tr';
 
 const TABS = [
   { id: 'overview',   icon: ChartBar,      labelKey: 'admin.tab.overview' },
@@ -28,16 +29,17 @@ const TABS = [
 ];
 
 const SidebarContent = ({ active, setActive, badges, user, onLogout, onClose }) => {
+  const tr = useTr();
   const { t, locale } = useLocale();
   return (
     <div className="flex flex-col h-full">
       <div className="px-4 py-5 border-b border-white/10 flex items-start justify-between gap-2">
         <div>
           <p className="text-white font-bold text-lg">AfriSupply</p>
-          <p className="text-white/60 text-xs mt-0.5">Admin Panel</p>
+          <p className="text-white/60 text-xs mt-0.5">{tr('Admin Panel', 'Admin panel')}</p>
         </div>
         {onClose && (
-          <button onClick={onClose} aria-label="Fermer" className="text-white/70 hover:text-white p-1 -mr-1">
+          <button onClick={onClose} aria-label={tr('Fermer', 'Close')} className="text-white/70 hover:text-white p-1 -mr-1">
             <X className="w-5 h-5" />
           </button>
         )}

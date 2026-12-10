@@ -15,11 +15,13 @@ import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
 import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
+import { useTr } from '../lib/tr';
 
 const UNITS = ['unité', 'kg', 'tonne', 'm²', 'm'];
 
 // ── Composant Spécifications Structurées ─────────────────────────────────────
 const SpecsBuilder = ({ value, onChange, t }) => {
+  const tr = useTr();
   const [rows, setRows] = React.useState(() => {
     try {
       const parsed = typeof value === 'string' ? JSON.parse(value || '{}') : (value || {});
@@ -86,6 +88,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
 };
 
 export default function NewProductPage() {
+  const tr = useTr();
   const navigate = useNavigate();
   const { isSupplier } = useAuth();
   const { t } = useLocale();
@@ -265,8 +268,8 @@ export default function NewProductPage() {
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="py-6 px-6" disabled={loading}
-                  onClick={() => { if (window.confirm('Abandonner cette fiche ? Le brouillon sera effacé.')) { localStorage.removeItem(DRAFT_KEY); navigate('/dashboard'); } }}>
-                  Annuler
+                  onClick={() => { if (window.confirm(tr('Abandonner cette fiche ? Le brouillon sera effacé.', 'Discard this listing? The draft will be deleted.'))) { localStorage.removeItem(DRAFT_KEY); navigate('/dashboard'); } }}>
+                  {tr('Annuler', 'Cancel')}
                 </Button>
                 <Button type="submit" className="flex-1 py-6 text-lg" disabled={loading}>
                   {loading ? t('common.loading') : t('product.form.publish')}

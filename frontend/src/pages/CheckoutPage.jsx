@@ -351,13 +351,13 @@ const CheckoutPage = () => {
               orderIds.map((oid) => (
                 <Button key={oid} onClick={() => navigate(`/orders/${oid}`)}
                   className="bg-accent hover:bg-accent-hover" data-testid="view-order">
-                  Voir ma commande
+                  {tr('Voir ma commande', 'View my order')}
                 </Button>
               ))
             ) : (
               <Button onClick={() => navigate('/dashboard')}
                 className="bg-accent hover:bg-accent-hover" data-testid="view-orders">
-                Voir mes commandes
+                {tr('Voir mes commandes', 'View my orders')}
               </Button>
             )}
           </div>
@@ -381,7 +381,7 @@ const CheckoutPage = () => {
             onClick={() => navigate('/cart')}
             className="bg-accent hover:bg-accent-hover"
           >
-            Retour au panier
+            {tr('Retour au panier', 'Back to cart')}
           </Button>
         </div></div>
       </Layout>
@@ -435,7 +435,7 @@ const CheckoutPage = () => {
                       id="shipping_address"
                       value={formData.shipping_address}
                       onChange={(e) => setFormData({ ...formData, shipping_address: e.target.value })}
-                      placeholder="Rue, quartier, numéro..."
+                      placeholder={tr('Rue, quartier, numéro...', 'Street, district, number...')}
                       required
                       data-testid="shipping-address"
                     />

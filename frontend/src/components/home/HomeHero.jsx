@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { MagnifyingGlass, FileText, SealCheck } from '@phosphor-icons/react';
 import { statsAPI } from '../../lib/api';
 import { useTr } from '../../lib/tr';
-import { startRfqDraft } from '../rfq/LotRFQCreate';
-import { SEARCH_EXAMPLES, useRotatingExample } from '../search/examples';
+import { startRfqDraft } from '../../lib/rfqDraft';
+import { searchExamples, useRotatingExample } from '../search/examples';
+import { useLocale } from '../../context/LocaleContext';
 
 /* Bandeau d'accueil : fond bleu nuit à motif géométrique discret, titre, carte de recherche à deux
    onglets (trouver un produit / demander des devis), demandes fréquentes, photo de chantier et
@@ -33,6 +34,7 @@ const short = (name = '') => name.split(/\s[—–-]\s|,|\(/)[0].trim().split(/\
 
 export default function HomeHero({ popular = [] }) {
   const tr = useTr();
+  const { locale } = useLocale();
   const navigate = useNavigate();
   const [tab, setTab] = useState('find');
   const [q, setQ] = useState('');
@@ -41,7 +43,7 @@ export default function HomeHero({ popular = [] }) {
   useEffect(() => { statsAPI.getPublic().then((r) => setStats(r.data)).catch(() => {}); }, []);
 
   const chips = [...new Set(popular.map((p) => short(p.name)).filter(Boolean))].slice(0, 4);
-  const chipList = chips.length >= 3 ? chips : SEARCH_EXAMPLES.slice(0, 4);
+  const chipList = chips.length >= 3 ? chips : searchExamples(locale).slice(0, 4);
 
   const submit = (e) => {
     e.preventDefault();
@@ -116,7 +118,7 @@ export default function HomeHero({ popular = [] }) {
           {facts.length > 0 && (
             <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
               {facts.map(([n, label]) => (
-                <li key={label} className="flex items-baseline gap-1.5"><strong className="font-heading text-lg text-white">{n.toLocaleString('fr-FR')}</strong>{label}</li>
+                <li key={label} className="flex items-baseline gap-1.5"><strong className="font-heading text-lg text-white">{n.toLocaleString(locale === 'en' ? 'en-US' : 'fr-FR')}</strong>{label}</li>
               ))}
             </ul>
           )}

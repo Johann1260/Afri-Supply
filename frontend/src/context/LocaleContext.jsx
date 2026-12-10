@@ -8,7 +8,7 @@
  *   tf(product, 'description')→ product.description_en si EN + dispo, sinon product.description
  */
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // DICTIONNAIRE COMPLET
@@ -991,7 +991,7 @@ const T = {
     'register.verify.step1':    'Ouvrez votre boîte email',
     'register.verify.step2':    'Cliquez sur le lien de confirmation',
     'register.verify.step3':    'Revenez ici pour vous connecter',
-    'register.supplier.note':   'Fournisseur : Après inscription, vous devrez soumettre vos documents',
+    'register.supplier.note':   "Fournisseur : après l'inscription, envoyez vos documents d'entreprise. Votre compte est activé après vérification.",
 
     // ── Navigation (suppléments) ─────────────────────────────────────────────
     'nav.invoices':         'Mes factures',
@@ -2249,7 +2249,7 @@ const T = {
     'register.verify.step1':    'Open your inbox',
     'register.verify.step2':    'Click the confirmation link',
     'register.verify.step3':    'Come back here to log in',
-    'register.supplier.note':   'Supplier: After registration, you will need to submit your documents',
+    'register.supplier.note':   'Supplier: after signing up, send your company documents. Your account is activated once they are checked.',
 
     // ── RFQ (suppléments) ─────────────────────────────────────────────────────
     'rfq.submitQuote':        'Submit quote',
@@ -2318,9 +2318,16 @@ const T = {
 const LocaleContext = createContext(null);
 
 export const LocaleProvider = ({ children }) => {
-  const [locale, setLocale] = useState(() => {
-    try { return localStorage.getItem('afri_locale') || 'fr'; } catch { return 'fr'; }
+  const [locale, setLocaleState] = useState(() => {
+    try { return localStorage.getItem('afri_locale') === 'en' ? 'en' : 'fr'; } catch { return 'fr'; }
   });
+  // Choix gardé d'une visite à l'autre ; il fixe aussi la langue des appels à l'API et de la page
+  const setLocale = useCallback((l) => {
+    const v = l === 'en' ? 'en' : 'fr';
+    try { localStorage.setItem('afri_locale', v); } catch { /* navigation privée */ }
+    setLocaleState(v);
+  }, []);
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const t = useCallback(
     (key) => T[locale]?.[key] ?? T.fr[key] ?? key,

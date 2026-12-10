@@ -17,6 +17,7 @@ import { useLocale } from '../context/LocaleContext';
 import { authAPI } from '../lib/api';
 import { toast } from 'sonner';
 import PhoneCodeForm from '../components/auth/PhoneCodeForm';
+import { useTr } from '../lib/tr';
 
 const CEMAC_COUNTRIES = ["Cameroun"]; // marchés ouverts
 
@@ -27,6 +28,7 @@ const STEP_VERIFY  = 'verify';   // vérification email
 const STEP_PENDING = 'pending';  // compte en attente de vérification (suppliers)
 
 const RegisterPage = () => {
+  const tr = useTr();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { register } = useAuth();
@@ -66,7 +68,7 @@ const RegisterPage = () => {
     if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email))
       e.email = t('register.email.invalid');
     if (formData.phone.replace(/\D/g, '').length < 9)
-      e.phone = locale === 'en' ? 'Phone number required (we send you a code)' : 'Numéro requis (nous vous envoyons un code)';
+      e.phone = tr('Numéro requis (nous vous envoyons un code)', 'Phone number required (we send you a code)');
     if (formData.password.length < 8)
       e.password = t('register.pwd.min');
     if (!/[A-Z]/.test(formData.password))
@@ -76,7 +78,7 @@ const RegisterPage = () => {
     if (formData.user_type === 'supplier' && !formData.company_name.trim())
       e.company_name = t('common.required');
     if (formData.nui && !/^[A-Z]\d{12}[A-Z]$/.test(formData.nui.replace(/[\s.-]/g, '')))
-      e.nui = 'Format attendu : 1 lettre, 12 chiffres, 1 lettre (ex. M012345678901A)';
+      e.nui = tr('Format attendu : 1 lettre, 12 chiffres, 1 lettre (ex. M012345678901A)', 'Expected format: 1 letter, 12 digits, 1 letter (e.g. M012345678901A)');
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -246,7 +248,7 @@ const RegisterPage = () => {
                   onClick={handleSkipDocs}
                   disabled={docUploading}
                 >
-                  Passer (envoyer plus tard)
+                  {tr('Passer (envoyer plus tard)', 'Skip (send later)')}
                 </Button>
                 <Button
                   className="flex-1 bg-accent hover:bg-accent-hover"
@@ -275,14 +277,14 @@ const RegisterPage = () => {
             <h1 className="font-heading font-bold text-2xl mb-3">{t('auth.register.pending.title')}</h1>
             <p className="text-slate-500 mb-6">{t('auth.register.pending.sub')}</p>
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-left space-y-2 mb-8">
-              <p className="text-sm font-medium text-slate-700">Prochaines étapes :</p>
-              <p className="text-sm text-slate-500">Compte créé avec succès</p>
-              <p className="text-sm text-slate-500">Vérification des documents</p>
-              <p className="text-sm text-slate-500">Email de confirmation à l'activation</p>
-              <p className="text-sm text-slate-500">Accès complet à la plateforme</p>
+              <p className="text-sm font-medium text-slate-700">{tr('Prochaines étapes :', 'Next steps:')}</p>
+              <p className="text-sm text-slate-500">{tr('Compte créé avec succès', 'Account created')}</p>
+              <p className="text-sm text-slate-500">{tr('Vérification des documents', 'Document check')}</p>
+              <p className="text-sm text-slate-500">{tr('Email de confirmation à l\'activation', 'Confirmation email on activation')}</p>
+              <p className="text-sm text-slate-500">{tr('Accès complet à la plateforme', 'Full access to the platform')}</p>
             </div>
             <Button onClick={() => navigate('/')} variant="outline" className="w-full">
-              Retour à l'accueil
+              {tr('Retour à l\'accueil', 'Back to home')}
             </Button>
           </motion.div>
         </div>
@@ -303,18 +305,18 @@ const RegisterPage = () => {
             <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
               <PhoneCodeForm phone={formData.phone} onVerified={() => navigate(formData.user_type === 'supplier' ? '/onboarding/supplier' : '/dashboard')} />
             </div>
-            <p className="text-xs uppercase tracking-wide text-slate-400 mb-3">{locale === 'en' ? 'or by email' : 'ou par email'}</p>
+            <p className="text-xs uppercase tracking-wide text-slate-400 mb-3">{tr('ou par email', 'or by email')}</p>
             <p className="text-slate-500 mb-2">{t('auth.verify.sub')}</p>
             <p className="font-semibold text-slate-800 mb-6">{registeredEmail}</p>
 
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-left mb-8">
-              <p className="text-sm font-medium text-slate-700 mb-2">Instructions :</p>
+              <p className="text-sm font-medium text-slate-700 mb-2">{tr('Instructions :', 'Instructions:')}</p>
               <ol className="text-sm text-slate-500 space-y-1 list-decimal list-inside">
                 <li>{t('register.verify.step1')}</li>
                 <li>{t('register.verify.step2')}</li>
                 <li>{t('register.verify.step3')}</li>
               </ol>
-              <p className="text-xs text-slate-400 mt-3">Vérifiez aussi vos spams.</p>
+              <p className="text-xs text-slate-400 mt-3">{tr('Vérifiez aussi vos spams.', 'Check your spam folder too.')}</p>
             </div>
 
             <Button
@@ -331,7 +333,7 @@ const RegisterPage = () => {
             </Button>
             <Link to="/login">
               <Button variant="ghost" className="w-full text-slate-500">
-                Se connecter
+                {tr('Se connecter', 'Sign in')}
               </Button>
             </Link>
           </motion.div>
@@ -407,7 +409,7 @@ const RegisterPage = () => {
                       id="company_name"
                       value={formData.company_name}
                       onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                      placeholder="Entreprise SARL"
+                      placeholder={tr('Entreprise SARL', 'Company Ltd')}
                       data-testid="register-company"
                     />
                     {errors.company_name && <p className="text-xs text-red-500 mt-1">{errors.company_name}</p>}
@@ -415,7 +417,7 @@ const RegisterPage = () => {
                 )}
                 {formData.user_type === 'supplier' && (
                   <div className="col-span-2">
-                    <Label htmlFor="nui">NIU (numéro d'identifiant unique) — facultatif</Label>
+                    <Label htmlFor="nui">{tr('NIU (numéro d\'identifiant unique) — facultatif', 'NIU (tax ID number) — optional')}</Label>
                     <Input
                       id="nui"
                       value={formData.nui}
@@ -425,7 +427,7 @@ const RegisterPage = () => {
                       data-testid="register-nui"
                     />
                     {errors.nui && <p className="text-xs text-red-500 mt-1">{errors.nui}</p>}
-                    <p className="text-xs text-slate-500 mt-1">Il permet de vérifier que votre entreprise n'est pas déjà inscrite.</p>
+                    <p className="text-xs text-slate-500 mt-1">{tr('Il permet de vérifier que votre entreprise n\'est pas déjà inscrite.', 'It lets us check that your company is not already registered.')}</p>
                   </div>
                 )}
 
@@ -436,7 +438,7 @@ const RegisterPage = () => {
                       id="company_name_buyer"
                       value={formData.company_name}
                       onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
-                      placeholder="Entreprise SARL"
+                      placeholder={tr('Entreprise SARL', 'Company Ltd')}
                       data-testid="register-company"
                     />
                   </div>
@@ -449,7 +451,7 @@ const RegisterPage = () => {
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="votre@email.com"
+                    placeholder={tr('votre@email.com', 'you@email.com')}
                     required
                     data-testid="register-email"
                   />
@@ -536,7 +538,7 @@ const RegisterPage = () => {
                     </div>
                   )}
                   <p className="text-xs text-slate-400 mt-1">
-                    Min. 8 caractères, 1 majuscule, 1 chiffre
+                    {tr('Min. 8 caractères, 1 majuscule, 1 chiffre', 'Min. 8 characters, 1 capital letter, 1 digit')}
                   </p>
                 </div>
               </div>
@@ -546,7 +548,7 @@ const RegisterPage = () => {
                 <span className="text-slate-600">
                   {t('auth.register.terms')}{' '}
                   <Link to="/terms" className="text-accent hover:underline">{t('auth.register.terms.link')}</Link>
-                  {' '}{locale === 'fr' ? 'et la' : 'and the'}{' '}
+                  {' '}{tr('et la', 'and the')}{' '}
                   <Link to="/privacy" className="text-accent hover:underline">{t('auth.register.privacy')}</Link>
                 </span>
               </div>
@@ -555,7 +557,6 @@ const RegisterPage = () => {
               {formData.user_type === 'supplier' && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm text-blue-800">
                   {t('register.supplier.note')}
-                  d'entreprise. Votre compte est activé après vérification.
                 </div>
               )}
 
