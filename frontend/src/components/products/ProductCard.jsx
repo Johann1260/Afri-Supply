@@ -9,7 +9,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { favoritesAPI } from '../../lib/api';
 import { registerFavoritesCacheReset } from '../../context/AuthContext';
 import { toast } from 'sonner';
-import { useTr } from '../../lib/tr';
+import { useTr, unitLabel } from '../../lib/tr';
 
 let _favoritesCache = null;
 let _favoritesLoading = false;
@@ -61,7 +61,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
   const compared = useCompare().includes(product.id);
   const onCompare = (e) => {
     e.preventDefault(); e.stopPropagation();
-    if (!toggleCompare(product.id)) toast.error(`${COMPARE_MAX} produits au maximum dans le comparateur`);
+    if (!toggleCompare(product.id)) toast.error(tr(`${COMPARE_MAX} produits au maximum dans le comparateur`, `${COMPARE_MAX} products at most in the comparison`));
   };
   const onPromo = product.on_promo && product.effective_price != null && Number(product.effective_price) < Number(product.price);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
@@ -125,7 +125,9 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
     }
   };
 
-  const unit = product.unit || 'unité';
+  const { locale } = useLocale();
+  const unit = unitLabel(product.unit || 'unité', locale);
+  const units = unitLabel(product.unit || 'unité', locale, product.min_order_quantity || 1);
   return (
     <Link
       to={`/products/${product.id}`}
@@ -137,7 +139,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
         {product.images?.[0] ? (
           <img
             src={getImageUrl(product.images[0], 400)}
-            alt={product.name}
+            alt={tf(product, 'name')}
             loading="lazy" decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
@@ -172,7 +174,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
         <button type="button" onClick={onCompare} data-testid={`compare-${product.id}`}
           className={`absolute bottom-2 right-2 flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium shadow-sm backdrop-blur-sm transition ${
             compared ? 'bg-slate-900 text-white' : 'bg-white/90 text-slate-700 hover:bg-white lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100'}`}>
-          <Scales className="w-3.5 h-3.5" />{compared ? '✓ ' : ''}Comparer
+          <Scales className="w-3.5 h-3.5" />{compared ? '✓ ' : ''}{tr('Comparer', 'Compare')}
         </button>
       </div>
 
@@ -201,10 +203,10 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
           </button>}
         </div>
 
-        <p className="text-[11px] text-slate-500 truncate">Min. {product.min_order_quantity || 1} {unit}</p>
+        <p className="text-[11px] text-slate-500 truncate">Min. {product.min_order_quantity || 1} {units}</p>
         {product.delivery_city && (product.delivers_to_city ? (
-          <p className="text-[11px] text-emerald-700 truncate" title={`${formatPrice(product.delivered_total_moq)} livrés pour ${product.min_order_quantity} ${unit}, frais ${formatPrice(product.delivery_fee)}`}>
-            {formatPrice(product.delivered_unit_price)} livré à {product.delivery_city}{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} j` : ''}
+          <p className="text-[11px] text-emerald-700 truncate" title={tr(`${formatPrice(product.delivered_total_moq)} livrés pour ${product.min_order_quantity} ${units}, frais ${formatPrice(product.delivery_fee)}`, `${formatPrice(product.delivered_total_moq)} delivered for ${product.min_order_quantity} ${units}, fee ${formatPrice(product.delivery_fee)}`)}>
+            {formatPrice(product.delivered_unit_price)} {tr('livré à', 'delivered to')} {product.delivery_city}{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} ${tr('j', 'd')}` : ''}
           </p>
         ) : (
           <p className="text-[11px] text-slate-400 truncate">{tr(`Ne livre pas ${product.delivery_city}`, `No delivery to ${product.delivery_city}`)}</p>

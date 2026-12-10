@@ -14,12 +14,12 @@ import { useLocale } from '../context/LocaleContext';
 import { toast } from 'sonner';
 import { categoryIcon } from '../lib/categoryIcons';
 import { PageShell, PageBanner, Panel, RfqBanner } from '../components/design';
-import { useTr } from '../lib/tr';
+import { useLoc } from '../lib/tr';
 
 const ITEMS_PER_PAGE = 24; // plus grand batch pour le load-more
 
 const ProductsPage = () => {
-  const tr = useTr();
+  const { tr, L, locale: uiLocale } = useLoc();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { t } = useLocale();
@@ -185,8 +185,8 @@ const ProductsPage = () => {
   const clearSearch = () => { setSearch(''); setDebouncedSearch(''); setSearchParams((p) => { const sp = new URLSearchParams(p); sp.delete('search'); return sp; }); };
 
   const activeFiltersCount = [search, categoryId, committedPrice[0] > 0 || committedPrice[1] < 10000000, tech.norm, tech.spec_key && tech.spec_value].filter(Boolean).length;
-  const currentCategoryName = categories.find((c) => c.id === categoryId)?.name;
-  const title = debouncedSearch ? `Résultats pour « ${debouncedSearch} »` : (currentCategoryName || t('products.title'));
+  const currentCategoryName = (() => { const c = categories.find((x) => x.id === categoryId); return c ? L(c) : undefined; })();
+  const title = debouncedSearch ? tr(`Résultats pour « ${debouncedSearch} »`, `Results for “${debouncedSearch}”`) : (currentCategoryName || t('products.title'));
 
   // Filtres actifs, retirables d'un clic
   const chips = [
@@ -196,7 +196,7 @@ const ProductsPage = () => {
     tech.norm && [`Norme ${tech.norm}`, () => { setNorm(''); setTech((x) => ({ ...x, norm: '' })); }],
     tech.spec_key && tech.spec_value && [`${tech.spec_key} = ${tech.spec_value}`, () => { setSpecKey(''); setSpecValue(''); setTech((x) => ({ ...x, spec_key: '', spec_value: '' })); }],
     promoOnly && [tr('En promotion', 'On sale'), togglePromo],
-    city && deliverableOnly && [`Livre à ${city}`, () => setDeliverableOnly(false)],
+    city && deliverableOnly && [tr(`Livre à ${city}`, `Delivers to ${city}`), () => setDeliverableOnly(false)],
   ].filter(Boolean);
 
   const label = 'text-[13px] font-bold text-slate-900 mb-2 block';
@@ -206,9 +206,9 @@ const ProductsPage = () => {
     <Layout>
       <PageShell>
         <PageBanner
-          crumbs={[['Accueil', '/'], ...(currentCategoryName || debouncedSearch ? [['Produits', '/products'], [currentCategoryName || 'Recherche']] : [['Produits']])]}
+          crumbs={[[tr('Accueil', 'Home'), '/'], ...(currentCategoryName || debouncedSearch ? [[tr('Produits', 'Products'), '/products'], [currentCategoryName || tr('Recherche', 'Search')]] : [[tr('Produits', 'Products')]])]}
           title={title}
-          sub={<>{loading ? '…' : totalCount.toLocaleString('fr-FR')} {t('products.count')} · fournisseurs vérifiés du Cameroun</>}
+          sub={<>{loading ? '…' : totalCount.toLocaleString(uiLocale === 'en' ? 'en-US' : 'fr-FR')} {t('products.count')} · {tr('fournisseurs vérifiés du Cameroun', 'verified suppliers in Cameroon')}</>}
         >
           {categories.length > 0 && (
             <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto no-scrollbar" role="list" aria-label={tr('Catégories', 'Categories')}>
@@ -219,7 +219,7 @@ const ProductsPage = () => {
                   <button key={c.id || 'all'} type="button" role="listitem" onClick={() => chooseCategory(c.id)}
                     className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${
                       on ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-accent hover:text-accent'}`}>
-                    <Icon size={16} weight={on ? 'fill' : 'duotone'} />{c.name}
+                    <Icon size={16} weight={on ? 'fill' : 'duotone'} />{L(c)}
                   </button>
                 );
               })}
@@ -261,7 +261,7 @@ const ProductsPage = () => {
                       <li key={c.id || 'all'}>
                         <button type="button" onClick={() => chooseCategory(c.id)}
                           className={`w-full text-left flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${on ? 'bg-accent/10 text-accent font-semibold' : 'text-slate-700 hover:bg-slate-50 hover:text-accent'}`}>
-                          <span className="truncate">{c.name}</span>{on && <Check size={14} weight="bold" />}
+                          <span className="truncate">{L(c)}</span>{on && <Check size={14} weight="bold" />}
                         </button>
                       </li>
                     );

@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, formatPrice } from '../../lib/utils';
 import { useLocale } from '../../context/LocaleContext';
 import { useRotatingExample } from './examples';
-import { useTr } from '../../lib/tr';
+import { useTr, useLoc } from '../../lib/tr';
 
 const RECENT_KEY = 'afrisupply_recent_searches';
 const MAX_RECENT = 5;
@@ -24,6 +24,7 @@ const saveRecent = (q) => {
 
 const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) => {
   const tr = useTr();
+  const { L, u } = useLoc();
   const header = variant === 'header'; // version de l'en-tête : contour dégradé et bouton Rechercher
   const navigate  = useNavigate();
   const { locale } = useLocale();
@@ -198,8 +199,8 @@ const SearchAutocomplete = ({ className = '', onClose, variant = 'default' }) =>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-900 truncate">{p.name}</p>
-                        <p className="text-xs text-slate-400 truncate">{p.category_name}</p>
+                        <p className="text-sm font-medium text-slate-900 truncate">{L(p)}</p>
+                        <p className="text-xs text-slate-400 truncate">{L(p, 'category_name')}</p>
                       </div>
                       <p className="text-sm font-bold text-primary flex-shrink-0">{formatPrice(p.price)}</p>
                     </button>

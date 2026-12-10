@@ -293,7 +293,7 @@ const MessagesPage = () => {
       fetchConversations();
     } catch (err) {
       const detail = err?.response?.data?.detail;
-      toast.error(typeof detail === 'string' ? `Message non envoyé : ${detail}` : t('messages.send.error'));
+      toast.error(typeof detail === 'string' ? tr(`Message non envoyé : ${detail}`, `Message not sent: ${detail}`) : t('messages.send.error'));
       setNewMessage(content);
     } finally {
       setSending(false);
@@ -465,8 +465,7 @@ const MessagesPage = () => {
                 <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5">
                   <p className="text-sm font-semibold text-slate-800">{tr('Coordonnées protégées', 'Contact details protected')}</p>
                   <p className="text-xs text-slate-600">
-                    Téléphone, e-mail et adresse ne sont jamais échangés entre acheteur et fournisseur. Tout passe par
-                    AfriSupply : paiement sous séquestre, suivi de livraison et litiges.
+                    {tr('Téléphone, e-mail et adresse ne sont jamais échangés entre acheteur et fournisseur. Tout passe par AfriSupply : paiement sous séquestre, suivi de livraison et litiges.', 'Phone, email and address are never exchanged between buyer and supplier. Everything goes through AfriSupply: escrow payment, delivery tracking and disputes.')}
                   </p>
                 </div>
                 <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
@@ -490,7 +489,7 @@ const MessagesPage = () => {
                           {!isSystem && (msg.order_id || msg.rfq_id) && (
                             <Link to={msg.order_id ? `/orders/${msg.order_id}` : `/rfq/${msg.rfq_id}`}
                                   className={`text-[11px] underline block mb-1 ${isMine ? 'text-white/80' : 'text-primary'}`}>
-                              {msg.order_id ? 'À propos de la commande' : 'À propos de la demande de devis'}
+                              {msg.order_id ? tr('À propos de la commande', 'About the order') : tr('À propos de la demande de devis', 'About the quote request')}
                             </Link>
                           )}
                           <p className="break-words whitespace-pre-wrap">{msg.content}</p>
@@ -518,7 +517,7 @@ const MessagesPage = () => {
 
                 {(aboutOrder || aboutRfq) && (
                   <div className="px-4 pt-2 text-xs text-slate-600 border-t border-slate-200 bg-slate-50">
-                    Vos messages seront rattachés à {aboutOrder ? <Link className="underline" to={`/orders/${aboutOrder}`}>cette commande</Link> : <Link className="underline" to={`/rfq/${aboutRfq}`}>cette demande de devis</Link>}.
+                    {tr('Vos messages seront rattachés à', 'Your messages will be linked to')} {aboutOrder ? <Link className="underline" to={`/orders/${aboutOrder}`}>{tr('cette commande', 'this order')}</Link> : <Link className="underline" to={`/rfq/${aboutRfq}`}>{tr('cette demande de devis', 'this quote request')}</Link>}.
                   </div>
                 )}
                 {firstContact && partnerProducts.length > 0 && (

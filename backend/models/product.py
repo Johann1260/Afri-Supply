@@ -55,5 +55,5 @@ class ProductOut(BaseModel):
 class CategoryOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str; name: str; name_en: Optional[str]=None
-    icon: Optional[str]=None; description: Optional[str]=None
+    icon: Optional[str]=None; description: Optional[str]=None; description_en: Optional[str]=None
     image_url: Optional[str]=None

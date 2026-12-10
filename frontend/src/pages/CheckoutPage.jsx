@@ -33,7 +33,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
 import { paymentAPI, mobileMoneyAPI, deliveryAPI, checkoutAPI, ordersAPI, addressesAPI } from '../lib/api';
-import { useTr, apiError } from '../lib/tr';
+import { useTr, useLoc, apiError } from '../lib/tr';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 import { PageShell, PageBanner, CheckoutSteps } from '../components/design';
@@ -48,6 +48,7 @@ const CheckoutPage = () => {
   const { user, isAuthenticated } = useAuth();
   const { t } = useLocale();
   const tr = useTr();
+  const { L, u } = useLoc();
   const [loading, setLoading] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState(null);
   const [orderIds, setOrderIds] = useState([]);
@@ -577,7 +578,7 @@ const CheckoutPage = () => {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium line-clamp-1">{item.product_name}</p>
+                      <p className="text-sm font-medium line-clamp-1">{L(item, 'product_name')}</p>
                       <p className="text-xs text-slate-500">x{item.quantity}</p>
                     </div>
                     <p className="text-sm font-medium">{formatPrice(item.subtotal)}</p>
@@ -762,7 +763,7 @@ const CheckoutPage = () => {
                 onClick={handleCloseMobileMoneyPending}
                 data-testid="close-mobile-money-pending"
               >
-                Compris, retour au tableau de bord
+                {tr('Compris, retour au tableau de bord', 'Got it, back to dashboard')}
               </Button>
             </div>
           )}

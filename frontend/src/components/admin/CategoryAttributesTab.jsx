@@ -33,12 +33,12 @@ const CategoryAttributesTab = () => {
       <h2 className="font-bold">{tr('Attributs par famille', 'Attributes by family')}</h2>
       <p className="text-xs text-slate-500">{tr('Un attribut par ligne. Ils sont proposés aux fournisseurs dans la fiche produit et servent de filtres au catalogue.', 'One attribute per line. Suppliers see them in the product form and they serve as catalogue filters.')}</p>
       <select className="w-full h-10 border border-slate-200 rounded-md px-2 text-sm" value={sel} onChange={(e) => setSel(e.target.value)}>
-        <option value="">— Choisir une famille —</option>
-        {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        <option value="">{tr('— Choisir une famille —', '— Choose a family —')}</option>
+        {cats.map((c) => <option key={c.id} value={c.id}>{c.name}{c.name_en ? ` / ${c.name_en}` : ''}</option>)}
       </select>
       {sel && (<>
         <textarea rows={8} className="w-full border border-slate-200 rounded-md p-2 text-sm" value={text}
-                  onChange={(e) => setText(e.target.value)} placeholder={'Nuance\nÉpaisseur (mm)\nNorme'} />
+                  onChange={(e) => setText(e.target.value)} placeholder={tr('Nuance\nÉpaisseur (mm)\nNorme', 'Grade\nThickness (mm)\nStandard')} />
         <Button disabled={busy} onClick={save}>{tr('Enregistrer', 'Save')}</Button>
       </>)}
       {!sel && <Input disabled placeholder={tr('Sélectionnez une famille pour modifier ses attributs', 'Select a family to edit its attributes')} />}

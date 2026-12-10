@@ -24,10 +24,10 @@ import { toast } from 'sonner';
 import { PriceBlock, ReportProduct, ReviewExtras, unitPriceFor } from '../components/products/ProductPricing';
 import ShareButton from '../components/common/ShareButton';
 import { useDeliveryCity } from '../lib/deliveryCity';
-import { useTr } from '../lib/tr';
+import { useLoc } from '../lib/tr';
 
 const ProductDetailPage = () => {
-  const tr = useTr();
+  const { tr, L, u } = useLoc();
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, loading: cartLoading } = useCart();
@@ -110,7 +110,7 @@ const ProductDetailPage = () => {
       const q = Math.max(product.min_order_quantity || 1, quantity);
       if (q !== quantity) setQuantity(q);
       await addToCart(product.id, q);
-      toast.success(`${t('products.addToCart')} — prix réservé 24 h`);
+      toast.success(`${t('products.addToCart')} — ${tr('prix réservé 24 h', 'price held 24 h')}`);
     } catch { toast.error(t('common.error')); }
   };
 
@@ -209,8 +209,8 @@ const ProductDetailPage = () => {
               <CaretLeft className="w-4 h-4" />{t('common.back')}
             </button>
             <span className="w-px h-4 bg-slate-300 shrink-0" />
-            <Crumbs items={[['Accueil', '/'], ['Produits', '/products'],
-              ...(product.category_id ? [[product.category_name || 'Famille', `/products?category_id=${product.category_id}`]] : []), [name]]} />
+            <Crumbs items={[[tr('Accueil', 'Home'), '/'], [tr('Produits', 'Products'), '/products'],
+              ...(product.category_id ? [[L(product, 'category_name') || tr('Famille', 'Family'), `/products?category_id=${product.category_id}`]] : []), [name]]} />
           </div>
 
           {/* Bloc principal : galerie + informations d'achat */}
@@ -247,7 +247,7 @@ const ProductDetailPage = () => {
             <div className="min-w-0">
               {product.category_name && (
                 <Link to={`/products?category_id=${product.category_id}`} className="inline-flex items-center rounded-full bg-slate-100 hover:bg-accent/10 hover:text-accent text-slate-600 text-xs font-medium px-2.5 py-1">
-                  {product.category_name}
+                  {L(product, 'category_name')}
                 </Link>
               )}
 
@@ -277,11 +277,11 @@ const ProductDetailPage = () => {
                 <div className={`mb-4 rounded-lg border p-3 text-sm ${product.delivers_to_city ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
                   {product.delivers_to_city ? (<>
                     <p className="font-semibold text-emerald-800">
-                      {formatPrice(total + product.delivery_fee)} livrés à {product.delivery_city} pour {quantity} {product.unit}
+                      {formatPrice(total + product.delivery_fee)} {tr('livrés à', 'delivered to')} {product.delivery_city} {tr('pour', 'for')} {quantity} {u(product.unit, quantity)}
                     </p>
                     <p className="text-xs text-emerald-700">
-                      Livraison {formatPrice(product.delivery_fee)} par commande{product.delivery_lead_days != null ? ` · ${product.delivery_lead_days} jour(s) après expédition` : ''}
-                      {' · '}soit {formatPrice(Math.round((total + product.delivery_fee) / Math.max(1, quantity)))} / {product.unit}
+                      {tr('Livraison', 'Delivery')} {formatPrice(product.delivery_fee)} {tr('par commande', 'per order')}{product.delivery_lead_days != null ? tr(` · ${product.delivery_lead_days} jour(s) après expédition`, ` · ${product.delivery_lead_days} day(s) after dispatch`) : ''}
+                      {' · '}{tr('soit', 'i.e.')} {formatPrice(Math.round((total + product.delivery_fee) / Math.max(1, quantity)))} / {u(product.unit)}
                     </p>
                   </>) : (
                     <p className="text-slate-600">Ce fournisseur n'a pas de tarif de livraison pour {product.delivery_city}. Demandez un devis ou contactez-le.</p>
@@ -309,13 +309,13 @@ const ProductDetailPage = () => {
                     <button type="button" onClick={() => setQuantity((q) => clampQty(q + 1))}
                       className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label={tr('Plus', 'More')} data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
                   </div>
-                  <span className="text-sm text-slate-500">{product.unit} · total <strong className="text-slate-900 text-base">{formatPrice(total)}</strong></span>
+                  <span className="text-sm text-slate-500">{u(product.unit, quantity)} · total <strong className="text-slate-900 text-base">{formatPrice(total)}</strong></span>
                 </div>
                 <p className="mt-2 mb-5 text-xs text-slate-500" data-testid="vat-breakdown">
                   {product.supplier_vat_registered
                     ? (() => { const ht = Math.round(total / 1.1925); return tr(`Prix TTC — dont HT ${formatPrice(ht)} et TVA 19,25 % ${formatPrice(total - ht)}`, `Price incl. VAT — ${formatPrice(ht)} excl. VAT and 19.25% VAT ${formatPrice(total - ht)}`); })()
                     : tr('Fournisseur non assujetti à la TVA : prix sans TVA', 'Supplier not VAT-registered: price without VAT')}
-                  {' · '}{tr(`Minimum ${product.min_order_quantity} ${product.unit} · prix réservé 24 h après ajout au panier`, `Minimum ${product.min_order_quantity} ${product.unit} · price held 24 h after adding to cart`)}
+                  {' · '}{tr(`Minimum ${product.min_order_quantity} ${product.unit} · prix réservé 24 h après ajout au panier`, `Minimum ${product.min_order_quantity} ${u(product.unit, product.min_order_quantity)} · price held 24 h after adding to cart`)}
                 </p>
 
                 <div className="flex flex-col sm:flex-row gap-2.5">
@@ -348,7 +348,7 @@ const ProductDetailPage = () => {
                     {variants.map((v) => (
                       <Link key={v.id} to={`/products/${v.id}`}
                         className="text-xs border border-slate-200 rounded-full px-3 py-1.5 hover:border-accent hover:text-accent">
-                        {v.name} <span className="text-slate-400">· {formatPrice(v.price)}/{v.unit}</span>
+                        {L(v)} <span className="text-slate-400">· {formatPrice(v.price)}/{u(v.unit)}</span>
                       </Link>
                     ))}
                   </div>
@@ -511,7 +511,7 @@ const ProductDetailPage = () => {
 
           {similar.length > 0 && (
             <section className="mt-8">
-              <SectionTitle title={t('products.related')} sub={product.category_name ? `Dans ${product.category_name}` : undefined}
+              <SectionTitle title={t('products.related')} sub={product.category_name ? tr(`Dans ${product.category_name}`, `In ${L(product, 'category_name')}`) : undefined}
                 to={product.category_id ? `/products?category_id=${product.category_id}` : '/products'} />
               <ProductGrid products={similar} loading={false} />
             </section>

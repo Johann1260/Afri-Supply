@@ -31,6 +31,19 @@ def _get_lang(request) -> str:
     accept = getattr(request, "headers", {}).get("accept-language", "fr") if request else "fr"
     return accept[:2].lower() if accept else "fr"
 
+async def _with_names_en(session: AsyncSession, dicts: list[dict]) -> list[dict]:
+    """Site bilingue : ajoute à chaque ligne le nom anglais actuel du produit (product_name_en)."""
+    pids = {it["product_id"] for d in dicts for it in d.get("items", []) if it.get("product_id")}
+    if not pids:
+        return dicts
+    names = dict((await session.execute(
+        select(Product.id, Product.name_en).where(Product.id.in_([parse_uuid(str(p)) for p in pids])))).all())
+    names = {str(k): v for k, v in names.items()}
+    for d in dicts:
+        for it in d.get("items", []):
+            it["product_name_en"] = names.get(str(it.get("product_id"))) if it.get("product_id") else None
+    return dicts
+
 def _order_dict(order: Order, viewer_id: str, lang: str = "fr") -> dict:
     """Commande → format API historique. Les noms des parties sont des identifiants
     anonymes calculés (jamais stockés) ; celui du lecteur reste le sien."""
@@ -89,7 +102,7 @@ async def get_orders(
         except ValueError:
             raise HTTPException(400, "Curseur invalide")
     orders = (await session.execute(q.order_by(Order.created_at.desc()).limit(limit))).scalars().all()
-    return [_order_dict(o, u["id"], lang) for o in orders]
+    return await _with_names_en(session, [_order_dict(o, u["id"], lang) for o in orders])
 
 _INVOICE_COLS = ("Facture", "Date", "Sens", "Vendeur", "NIU vendeur", "RCCM vendeur", "Acheteur", "NIU acheteur",
                   "Statut", "Marchandise TTC", "Livraison TTC", "Total HT", "TVA", "Total TTC", "Remboursé")
@@ -157,7 +170,7 @@ async def list_invoices(
 async def get_order(order_id: str, request: Request, u: dict = Depends(get_current_user),
                     session: AsyncSession = Depends(get_session)):
     order = await _get_order_as_party(session, order_id, u)
-    return _order_dict(order, u["id"], _get_lang(request))
+    return (await _with_names_en(session, [_order_dict(order, u["id"], _get_lang(request))]))[0]
 
 # Étapes de préparation que le fournisseur déclare librement (sans effet sur l'argent).
 # Tout ce qui touche à l'argent passe par un endpoint dédié : accept, cancel, ship, deliver,

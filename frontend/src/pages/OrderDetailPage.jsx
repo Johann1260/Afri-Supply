@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import OrderActions from '../components/orders/OrderActions';
 import DisputeThread from '../components/orders/DisputeThread';
 import TradeDocuments from '../components/orders/TradeDocuments';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 const ORDER_STEPS = ['pending','confirmed','processing','quality_check','shipped','in_transit','delivered','completed'];
 
@@ -112,6 +112,7 @@ const TrackingTimeline = ({ events }) => {
 const OrderDetailPage = () => {
   const { t, localizeAnon } = useLocale();
   const tr = useTr();
+  const { L, u } = useLoc();
   const { id }   = useParams();
   const navigate  = useNavigate();
   const { user }  = useAuth();
@@ -202,13 +203,13 @@ const OrderDetailPage = () => {
                   <div key={i} className="flex gap-4 p-5">
                     <div className="w-16 h-16 bg-slate-100 rounded-lg flex-shrink-0 overflow-hidden">
                       {item.product_image
-                        ? <img src={getImageUrl(item.product_image, 200)} alt={item.product_name} className="w-full h-full object-cover" />
+                        ? <img src={getImageUrl(item.product_image, 200)} alt={L(item, 'product_name')} className="w-full h-full object-cover" />
                         : <div className="w-full h-full flex items-center justify-center"><Package className="w-7 h-7 text-slate-300" /></div>}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Link to={`/products/${item.product_id}`} className="font-medium text-slate-900 hover:text-accent line-clamp-1">
-                          {item.product_name}
+                          {L(item, 'product_name')}
                         </Link>
                         {order.payment_status === 'paid' && (
                           <a href={ordersAPI.getInvoice(order.id)} target="_blank" rel="noopener noreferrer"
@@ -218,7 +219,7 @@ const OrderDetailPage = () => {
                         )}
                       </div>
                       <p className="text-sm text-slate-500 mt-0.5">
-                        {formatPrice(item.price)} / {item.unit} × {item.quantity}
+                        {formatPrice(item.price)} / {u(item.unit)} × {item.quantity}
                       </p>
                     </div>
                     <p className="font-heading font-bold text-slate-900 flex-shrink-0">{formatPrice(item.subtotal)}</p>

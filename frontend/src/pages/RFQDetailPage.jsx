@@ -15,7 +15,7 @@ import { rfqAPI, quotationsAPI, sourcingAPI } from '../lib/api';
 import LotRFQView from '../components/rfq/LotRFQView';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 // ── status helpers ────────────────────────────────────────────────────────────
 const STATUS_COLOR = {
@@ -154,11 +154,12 @@ function QuotationsTable({ quotes, rfq, isBuyer, onAccept, onReject, onMessage, 
 // ── RFQ info panel ────────────────────────────────────────────────────────────
 function RFQInfo({ rfq }) {
   const tr = useTr();
+  const { u } = useLoc();
   const { t } = useLocale();
   const fields = [
     [t('rfq.ref'), rfq.rfq_number],
     [t('rfq.typeLabel'), rfq.rfq_type === 'public' ? t('rfq.publicType') : t('rfq.privateType')],
-    [t('rfq.quantityLabel'), `${rfq.quantity} ${rfq.unit || t('rfq.unitPh')}`],
+    [t('rfq.quantityLabel'), `${rfq.quantity} ${rfq.unit ? u(rfq.unit, rfq.quantity) : t('rfq.unitPh')}`],
     [t('rfq.locationLabel'), rfq.delivery_location],
     rfq.target_price && [t('rfq.budgetLabel'), formatPrice(rfq.target_price)],
     rfq.delivery_deadline && [t('rfq.deadlineLabel'), rfq.delivery_deadline],
@@ -333,7 +334,7 @@ export default function RFQDetailPage() {
           <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-lg px-4 py-3">
             <Seal size={20} weight="fill" className="text-green-600 shrink-0" />
             <div className="flex-1 text-sm text-green-800">
-              Devis accepté — <strong>commande créée</strong>. Procédez au paiement pour lancer la production.
+              {tr('Devis accepté', 'Quote accepted')} — <strong>{tr('commande créée', 'order created')}</strong>. {tr('Procédez au paiement pour lancer la production.', 'Proceed to payment to start production.')}
             </div>
             <Link to="/orders" className="text-sm font-medium text-green-700 underline flex items-center gap-1">
               Mes commandes <ArrowRight size={13} />

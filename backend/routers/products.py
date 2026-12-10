@@ -103,14 +103,15 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
     cat_ids = sorted({p.category_id for p in products if p.category_id}, key=str)
     sup_ids = list({p.supplier_id for p in products})
     # Catégories quasi statiques : cache 1h
-    cats_ck = f"cats_bulk:{':'.join(map(str, cat_ids))}"
+    cats_ck = f"cats_bulk2:{':'.join(map(str, cat_ids))}"
     cached = await cache_get(cats_ck)
     if cached:
-        cats = {c["id"]: c["name"] for c in cached}
+        cats = {c["id"]: (c["name"], c.get("name_en")) for c in cached}
     else:
-        rows = (await session.execute(select(Category.id, Category.name).where(Category.id.in_(cat_ids)))).all() if cat_ids else []
-        cats = {str(i): n for i, n in rows}
-        await cache_set(cats_ck, [{"id": k, "name": v} for k, v in cats.items()], 3600)
+        rows = (await session.execute(select(Category.id, Category.name, Category.name_en)
+                                      .where(Category.id.in_(cat_ids)))).all() if cat_ids else []
+        cats = {str(i): (n, ne) for i, n, ne in rows}
+        await cache_set(cats_ck, [{"id": k, "name": v[0], "name_en": v[1]} for k, v in cats.items()], 3600)
     sup_rows = (await session.execute(
         select(User.id, User.anonymous_id, User.vat_registered).where(User.id.in_(sup_ids)))).all()
     anon_ids = {i: a for i, a, _ in sup_rows}
@@ -118,7 +119,9 @@ async def _enrich(session: AsyncSession, products: list[Product], lang: str = "f
     out = []
     for p in products:
         d = row_to_dict(p, exclude=("rating_sum",))
-        d["category_name"] = cats.get(d["category_id"]) if d["category_id"] else None
+        cat = cats.get(d["category_id"]) if d["category_id"] else None
+        d["category_name"] = cat[0] if cat else None
+        d["category_name_en"] = cat[1] if cat else None   # site bilingue : nom anglais de la famille
         # STRICT : jamais l'identité réelle du fournisseur — identifiant anonyme localisé
         anon = localize_anonymous_id(anon_ids.get(p.supplier_id) or generate_anonymous_id(str(p.supplier_id)), lang)
         d["supplier_name"] = anon

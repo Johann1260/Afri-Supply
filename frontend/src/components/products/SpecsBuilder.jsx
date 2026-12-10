@@ -67,7 +67,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
         onClick={add}
         className="text-sm text-accent hover:underline"
       >
-        {t ? t('sheet.specs.add') : '+ Ajouter une caractéristique'}
+        {t ? t('sheet.specs.add') : tr('+ Ajouter une caractéristique', '+ Add a characteristic')}
       </button>
       <p className="text-xs text-slate-400 mt-1">
         {tr('Incluses dans la fiche produit PDF téléchargeable par vos clients.', 'Included in the product PDF sheet your customers can download.')}

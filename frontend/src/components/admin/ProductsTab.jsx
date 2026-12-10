@@ -27,7 +27,7 @@ const OrphanProductsPanel = () => {
     setBusy(true);
     try {
       const r = await adminAPI.deleteOrphanProducts();
-      toast.success(`${r.data.deleted} produit(s) supprimés`);
+      toast.success(tr(`${r.data.deleted} produit(s) supprimés`, `${r.data.deleted} product(s) deleted`));
       setOrphans(null); setOpen(false);
     } catch { toast.error(tr('Erreur suppression', 'Delete failed')); }
     finally { setBusy(false); }
@@ -68,7 +68,7 @@ const OrphanProductsPanel = () => {
               </div>
               <button onClick={deleteAll} disabled={busy}
                 className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg disabled:opacity-40">
-                {busy ? '...' : `Supprimer les ${orphans.total_orphan_products} produits orphelins`}
+                {busy ? '...' : tr(`Supprimer les ${orphans.total_orphan_products} produits orphelins`, `Delete the ${orphans.total_orphan_products} orphan products`)}
               </button>
             </>
           )}
@@ -91,7 +91,7 @@ const ReviewSheet = ({ productId }) => {
       <span className={`inline-block px-2 py-0.5 rounded-full font-semibold ${tone}`}>Qualité {r.score}/100</span>
       {r.missing?.length > 0 && <p className="text-slate-500">À compléter : {r.missing.join(' · ')}</p>}
       {r.duplicates?.length > 0 && (
-        <p className="text-amber-700">Doublons possibles : {r.duplicates.map((d) => `${d.name} (${d.similarity} %${d.same_supplier ? ', même fournisseur' : ''})`).join(' · ')}</p>
+        <p className="text-amber-700">Doublons possibles : {r.duplicates.map((d) => `${d.name} (${d.similarity} %${d.same_supplier ? tr(', même fournisseur', ', same supplier') : ''})`).join(' · ')}</p>
       )}
     </div>
   );

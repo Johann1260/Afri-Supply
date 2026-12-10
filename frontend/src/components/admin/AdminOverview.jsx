@@ -41,7 +41,7 @@ const AdminOverview = ({ stats }) => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" data-testid="kpi-pilotage">
         <StatCard icon={TrendUp}      label={tr('Revenu plateforme (commissions)', 'Platform revenue (commissions)')} value={formatPrice(stats.platform_revenue ?? 0)} color="green" />
         <StatCard icon={ShoppingCart} label={tr('Volume payé (30 jours)', 'Paid volume (30 days)')}          value={formatPrice(stats.gmv_30d ?? 0)}          color="blue" />
-        <StatCard icon={FileText}     label={`Demandes chiffrées (90 j, ${stats.rfq_90d ?? 0})`}
+        <StatCard icon={FileText}     label={tr(`Demandes chiffrées (90 j, ${stats.rfq_90d ?? 0})`, `Requests quoted (90 d, ${stats.rfq_90d ?? 0})`)}
                   value={stats.rfq_liquidity == null ? '—' : `${stats.rfq_liquidity} %`} color="amber" />
         <StatCard icon={FileText}     label={tr('Devis reçus par demande', 'Quotes per request')}        value={stats.quotes_per_rfq ?? '—'}              color="primary" />
       </div>

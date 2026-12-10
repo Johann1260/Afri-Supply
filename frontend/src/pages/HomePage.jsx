@@ -9,7 +9,7 @@ import { categoriesAPI, productsAPI } from '../lib/api';
 import { categoryIcon } from '../lib/categoryIcons';
 import { withRetry } from '../lib/retry';
 import { CompactProduct, firstImage } from '../components/design';
-import { useTr } from '../lib/tr';
+import { useLoc } from '../lib/tr';
 
 /* Accueil « mobile first » sur le modèle des grandes places de marché B2B :
    la recherche, trois atouts, une rangée compacte (catégories, recherches fréquentes,
@@ -42,7 +42,7 @@ function FrequentTile({ title, to, items, extra }) {
 }
 
 export default function HomePage() {
-  const tr = useTr();
+  const { tr, L } = useLoc();
   const [cats, setCats] = useState([]);
   const [popular, setPopular] = useState([]);
   const [promos, setPromos] = useState([]);
@@ -90,12 +90,12 @@ export default function HomePage() {
     const source = popular.length ? popular : feed;
     const by = {};
     source.forEach((p) => { if (!p.category_id) return; (by[p.category_id] ||= []).push(p); });
-    const name = (id) => cats.find((c) => c.id === id)?.name;
+    const name = (id) => { const c = cats.find((x) => x.id === id); return c ? L(c) : undefined; };
     const tiles = Object.entries(by).filter(([id]) => name(id)).sort((a, b) => b[1].length - a[1].length)
       .slice(0, 4).map(([id, items]) => ({ title: name(id), to: `/products?category_id=${id}`, items }));
     if (tiles.length < 2 && source.length >= 3) tiles.push({ title: tr('Les plus demandés', 'Most requested'), to: '/products', items: source });
     return tiles.slice(0, 4);
-  }, [popular, feed, cats, tr]);
+  }, [popular, feed, cats, tr, L]);
 
   // Le fil commence par les produits populaires, puis le reste du catalogue
   const items = useMemo(() => {
@@ -130,7 +130,7 @@ export default function HomePage() {
               {cats.map((c) => { const Icon = categoryIcon(c.icon); return (
                 <Link key={c.id} to={`/products?category_id=${c.id}`}
                   className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 h-9 text-[13px] text-slate-700">
-                  <Icon size={16} weight="duotone" className="text-primary" />{c.name}
+                  <Icon size={16} weight="duotone" className="text-primary" />{L(c)}
                 </Link>
               ); })}
             </div>
@@ -145,7 +145,7 @@ export default function HomePage() {
                   <li key={c.id}>
                     <Link to={`/products?category_id=${c.id}`} className="group flex items-center gap-3 px-4 py-1.5 text-sm text-slate-700 hover:bg-accent/5 hover:text-accent">
                       <Icon size={18} weight="duotone" className="text-slate-400 group-hover:text-accent" />
-                      <span className="flex-1 truncate">{c.name}</span>
+                      <span className="flex-1 truncate">{L(c)}</span>
                       <CaretRight size={12} className="text-slate-300 group-hover:text-accent" />
                     </Link>
                   </li>
@@ -166,7 +166,7 @@ export default function HomePage() {
             <Link to="/promotions" className="group relative rounded-xl overflow-hidden bg-gradient-to-br from-accent to-[#FF3D00] text-white p-4 flex lg:flex-col gap-3 items-center lg:items-start min-h-[6.5rem]">
               <div className="flex-1 min-w-0">
                 <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-white/85"><Lightning size={14} weight="fill" /> {tr('Offres du jour', 'Today’s deals')}</p>
-                <p className="mt-1 font-heading font-bold text-lg leading-tight line-clamp-2">{deal ? deal.name : tr('Prix réduits sur une sélection de produits', 'Reduced prices on selected products')}</p>
+                <p className="mt-1 font-heading font-bold text-lg leading-tight line-clamp-2">{deal ? L(deal) : tr('Prix réduits sur une sélection de produits', 'Reduced prices on selected products')}</p>
                 <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white text-accent text-sm font-semibold px-4 h-9 group-hover:bg-orange-50">
                   {tr('Voir les offres', 'See deals')} <ArrowRight size={14} />
                 </span>

@@ -66,6 +66,14 @@ CATEGORIES = {
                 "Pagnes, tenues de travail, casques et protections."),
 }
 
+# Description anglaise de chaque catégorie (site bilingue)
+CATEGORY_DESC_EN = {
+    "btp": "Cement, blocks, sand, paint, plumbing.", "metal": "Rebar, sheets, tubes and sections.",
+    "maint": "Parts, maintenance contracts, safety equipment.", "agro": "Cereals, cocoa, coffee, spices, oils.",
+    "emb": "Woven bags, cartons, bottles, pallets.", "energie": "Generators, pumps, solar.",
+    "textile": "Wax prints, workwear, helmets and protective gear.",
+}
+
 # Photo de couverture de chaque catégorie (accueil, page Catégories), distincte des photos produits
 CATEGORY_PHOTOS = {
     "btp": "1668609268461-4f6a15269ff1",       # ouvrier sur un tas de briques
@@ -380,6 +388,7 @@ def build(password: str) -> str:
                    f"select {q(_id('cat', key))}, {q(name)}, {q(name_en)}, {q(icon)}, {q(desc)} "
                    f"where not exists (select 1 from public.categories where name = {q(name)});")
         out.append(f"update public.categories set icon = {q(icon)}, description = coalesce(description, {q(desc)}), "
+                   f"description_en = coalesce(description_en, {q(CATEGORY_DESC_EN[key])}), "
                    f"image_url = {q(_img(CATEGORY_PHOTOS[key]))} where name = {q(name)};")
 
     def user(uid, email, full_name, user_type, extra: dict):

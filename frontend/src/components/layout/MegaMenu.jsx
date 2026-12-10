@@ -5,7 +5,7 @@ import { categoriesAPI, statsAPI, productsAPI, blogAPI } from '../../lib/api';
 import { categoryIcon } from '../../lib/categoryIcons';
 import { getImageUrl, thumb, formatPrice } from '../../lib/utils';
 import { withRetry } from '../../lib/retry';
-import { useTr } from '../../lib/tr';
+import { useLoc } from '../../lib/tr';
 
 // Panneaux déroulants de la navigation (au survol), inspirés des grands sites B2B :
 // une carte d'accroche avec chiffres clés, des vignettes avec de vraies photos du site
@@ -95,7 +95,7 @@ const Panel = ({ intro, tiles, side, onNavigate }) => (
 );
 
 export const MegaMenu = ({ id, onNavigate }) => {
-  const tr = useTr();
+  const { tr, L, u } = useLoc();
   const { cats, stats: s, popular, promos, posts } = useMenuData();
   const byName = (re) => cats.find((c) => re.test(c.name || '')) || null;
 
@@ -108,13 +108,13 @@ export const MegaMenu = ({ id, onNavigate }) => {
           {cats.map((c) => { const Icon = categoryIcon(c.icon); return (
             <li key={c.id}>
               <Link to={`/products?category_id=${c.id}`} onClick={onNavigate} className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-700 hover:bg-white hover:text-accent">
-                <Icon size={18} className="shrink-0 text-slate-500" /> <span className="truncate">{c.name}</span>
+                <Icon size={18} className="shrink-0 text-slate-500" /> <span className="truncate">{L(c)}</span>
               </Link>
             </li>
           ); })}
         </ul>
         <div className="flex-1 min-w-0 grid grid-cols-2 lg:grid-cols-3 rounded-2xl overflow-hidden">
-          {withImg.map((c, i) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={c.name} sub={tr('Voir les produits', 'See products')} onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
+          {withImg.map((c, i) => <Tile key={c.id} to={`/products?category_id=${c.id}`} img={cimg(c)} title={L(c)} sub={tr('Voir les produits', 'See products')} onNavigate={onNavigate} className={i === 2 ? 'hidden lg:block' : ''} />)}
         </div>
         <div className="hidden xl:flex w-56 shrink-0 rounded-2xl bg-slate-100 p-5 flex-col">
           <p className="font-heading font-bold text-base text-slate-900">{n(s.categories)} {tr('secteurs industriels', 'industrial sectors')}</p>
@@ -125,7 +125,7 @@ export const MegaMenu = ({ id, onNavigate }) => {
     );
   }
 
-  const productTile = (p) => ({ to: `/products/${p.id}`, img: pimg(p), title: p.name, sub: `${formatPrice(p.effective_price ?? p.price)} / ${p.unit || tr('unité', 'unit')}` });
+  const productTile = (p) => ({ to: `/products/${p.id}`, img: pimg(p), title: L(p), sub: `${formatPrice(p.effective_price ?? p.price)} / ${u(p.unit || 'unité')}` });
   const off = (p) => (p.promo_price && p.price ? `-${Math.round((1 - p.promo_price / p.price) * 100)}%` : null);
   const btp = byName(/btp|construction/i), agro = byName(/agro/i), emb = byName(/emball/i), metal = byName(/m[ée]tal/i), textile = byName(/textile/i), energy = byName(/[ée]nergie/i);
 
@@ -142,7 +142,7 @@ export const MegaMenu = ({ id, onNavigate }) => {
     },
     suppliers: {
       intro: { title: tr('Votre accès à des fournisseurs vérifiés', 'Your access to verified suppliers'), stats: [[n(s.suppliers), tr('Fournisseurs vérifiés', 'Verified suppliers')], [n(s.categories), tr('Secteurs couverts', 'Sectors covered')], [n(s.orders_delivered), tr('Commandes livrées', 'Orders delivered')]], cta: [tr('Aller découvrir', 'Explore'), '/suppliers'] },
-      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: `/suppliers?category=${c.id}`, img: cimg(c), title: tr(`Fournisseurs ${c.name.toLowerCase()}`, `${c.name} suppliers`), sub: tr('Documents d’entreprise contrôlés', 'Company documents checked') })),
+      tiles: [btp, agro, emb].filter(Boolean).map((c) => ({ to: `/suppliers?category=${c.id}`, img: cimg(c), title: tr(`Fournisseurs ${c.name.toLowerCase()}`, `${L(c)} suppliers`), sub: tr('Documents d’entreprise contrôlés', 'Company documents checked') })),
       side: { title: tr('Autres accès', 'Other links'), links: [[tr('Annuaire des fournisseurs', 'Supplier directory'), '/suppliers'], [tr('Recevoir des offres (devis)', 'Get offers (quotes)'), '/rfq'], [tr('Vendre sur AfriSupply', 'Sell on AfriSupply'), '/sell']] },
     },
     news: {

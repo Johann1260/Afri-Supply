@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
+import { useLoc } from '../lib/tr';
 import { rfqAPI, quotationsAPI, productsAPI, categoriesAPI } from '../lib/api';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
@@ -44,6 +45,7 @@ function StatusBadge({ status }) {
 // ── RFQ card ──────────────────────────────────────────────────────────────────
 function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
   const { t } = useLocale();
+  const { u } = useLoc();
   const isPublic = rfq.rfq_type === 'public';
   return (
     <article className="bg-white rounded-xl border border-slate-200 hover:border-accent/50 hover:shadow-md transition cursor-pointer" onClick={() => onView(rfq.id)}>
@@ -61,7 +63,7 @@ function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
         </div>
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">
-          <span>{t('rfq.qty')} : <strong className="text-gray-800">{rfq.quantity} {rfq.unit || 'unités'}</strong></span>
+          <span>{t('rfq.qty')} : <strong className="text-gray-800">{rfq.quantity} {u(rfq.unit || 'unités', rfq.quantity)}</strong></span>
           {rfq.target_price && <span>{t('rfq.budget')} : <strong className="text-gray-800">{formatPrice(rfq.target_price)}</strong></span>}
           {rfq.quote_count > 0 && <span>{t('rfq.quote')} : <strong className="text-blue-600">{rfq.quote_count}</strong></span>}
           {rfq.best_price && <span>{t('rfq.bestPrice')} : <strong className="text-green-600">{formatPrice(rfq.best_price)}</strong></span>}
@@ -90,6 +92,7 @@ function RFQCard({ rfq, onView, isBuyer, isSupplier, onSubmitQuote }) {
 // ── QuotationModal (supplier submit) ─────────────────────────────────────────
 function QuotationModal({ rfq, open, onClose, onSuccess }) {
   const { t } = useLocale();
+  const { u } = useLoc();
   const [form, setForm] = useState({
     unit_price: '', quantity: rfq?.quantity || 1,
     currency: 'XAF', delivery_time_days: 14,
@@ -128,7 +131,7 @@ function QuotationModal({ rfq, open, onClose, onSuccess }) {
           <DialogTitle>{t('rfq.quoteDialog')}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-500 -mt-2">
-          {rfq.title || rfq.product_name} — {rfq.quantity} {rfq.unit || 'unités'}
+          {rfq.title || rfq.product_name} — {rfq.quantity} {u(rfq.unit || 'unités', rfq.quantity)}
         </p>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">

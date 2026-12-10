@@ -178,7 +178,7 @@ const ProfilePage = () => {
                         const r = await emailChangeAPI.confirm({ new_email: newEmail, otp_code: otpCode });
                         toast.success(r.data.message);
                         setEmailChangeOpen(false); setEmailStep(1); setOtpCode(''); setNewEmail('');
-                      } catch (e) { toast.error(e.response?.data?.detail || 'Erreur'); }
+                      } catch (e) { toast.error(e.response?.data?.detail || tr('Erreur', 'Error')); }
                       finally { setEmailLoading(false); }
                     }}>
                       {emailLoading ? t('email.change.verifying') : t('email.change.confirm')}

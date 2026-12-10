@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLocale } from '../context/LocaleContext';
+import { useTr } from '../lib/tr';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 
@@ -73,7 +74,7 @@ recherches effectuées) et les données transactionnelles (commandes, paiements,
       heading: 'Utilisation des données',
       body: `Vos données sont utilisées pour la fourniture du service, l'amélioration de la
 plateforme, la personnalisation des recommandations, l'envoi de notifications transactionnelles
-et, avec votre consentement, la communication marketing. Nous n'vendons jamais vos
+et, avec votre consentement, la communication marketing. Nous ne vendons jamais vos
 données à des tiers.`,
     },
     {
@@ -150,16 +151,96 @@ Horaires : du lundi au vendredi, 8h–18h (WAT)`,
   ],
 };
 
+// ─── English version (same content, translated) ─────────────────────────────
+
+const TERMS_EN = {
+  title: 'Terms of Use',
+  lastUpdated: 'January 1, 2025',
+  sections: [
+    { heading: 'Purpose', body: `These Terms of Use govern access to and use of the AfriSupply platform, an industrial B2B
+marketplace operated by AfriSupply SAS, a company registered in Douala, Cameroon. By using the
+service, you accept these Terms without reservation.` },
+    { heading: 'Registration and accounts', body: `Some features require an account. You agree to provide accurate information and to keep
+your credentials confidential. AfriSupply may suspend any account that breaches these Terms.` },
+    { heading: 'Use of the service', body: `The platform is reserved for B2B transactions between professionals. Any fraudulent use,
+publication of false product information or attempt to bypass the payment process is strictly
+prohibited and may lead to legal action.` },
+    { heading: 'Transactions and payments', body: `AfriSupply connects buyers and suppliers but is not a party to the sales contract.
+Payments are processed by certified providers (Stripe, Mobile Money operators). Any dispute about
+a transaction must be reported within 14 days of delivery.` },
+    { heading: 'Liability', body: `AfriSupply cannot be held liable for indirect damage resulting from use of the platform,
+service interruptions or errors by third-party suppliers. AfriSupply's direct liability is limited
+to the fees paid by the user over the last 12 months.` },
+    { heading: 'Changes and termination', body: `AfriSupply may change these Terms at any time. Users will be notified by email at least
+30 days before changes take effect. Any user may close their account at any time from the
+Profile page.` },
+    { heading: 'Governing law', body: `These Terms are governed by Cameroonian law. Any dispute falls under the exclusive
+jurisdiction of the courts of Douala, Cameroon, subject to any mandatory provision to the contrary.` },
+  ],
+};
+
+const PRIVACY_EN = {
+  title: 'Privacy Policy',
+  lastUpdated: 'January 1, 2025',
+  sections: [
+    { heading: 'Data collected', body: `We collect the information you give us when you sign up (name, email, phone, company,
+location), browsing data (pages visited, searches) and transaction data (orders, payments,
+messages).` },
+    { heading: 'Use of data', body: `Your data is used to provide the service, improve the platform, personalise
+recommendations, send transactional notifications and, with your consent, marketing messages.
+We never sell your data to third parties.` },
+    { heading: 'Data sharing', body: `Your data may be shared with our service providers (hosting, payment, email) strictly to
+provide the service, and with the other parties to your transactions (company name and city
+only). No personal data is passed to third parties for commercial purposes.` },
+    { heading: 'Retention', body: `Account data is kept for the duration of the contractual relationship and 3 years after
+the account is closed. Transaction data is kept for 10 years in line with accounting and tax
+obligations.` },
+    { heading: 'Your rights', body: `Under applicable data protection laws, you have the right to access, correct, erase and
+port your data, and to object to its processing. To exercise these rights, contact us at
+privacy@afrisupply.com.` },
+    { heading: 'Cookies', body: `We use technical cookies (needed for the site to work), analytics cookies (anonymised
+audience measurement via Posthog) and functional cookies (language preference, session). You can
+manage cookies in your browser settings.` },
+    { heading: 'Contact', body: `Data Protection Officer: dpo@afrisupply.com
+AfriSupply SAS, PO Box 1234, Douala, Cameroon.` },
+  ],
+};
+
+const LEGAL_EN = {
+  title: 'Legal Notice',
+  lastUpdated: 'January 1, 2025',
+  sections: [
+    { heading: 'Site publisher', body: `AfriSupply SAS
+Registered office: Rue de la Douane, Bonanjo, Douala, Cameroon
+Share capital: 10,000,000 XAF
+Trade register (RCCM): RC/DLA/2024/B/XXXX
+Publication director: [Name of the manager]` },
+    { heading: 'Hosting', body: `The AfriSupply site is hosted by:
+Amazon Web Services (AWS), eu-west-1 region (Ireland).
+Amazon Web Services EMEA SARL, 38 avenue John F. Kennedy, L-1855, Luxembourg.` },
+    { heading: 'Intellectual property', body: `All content on this site (text, images, logos, icons, data) is the exclusive property of
+AfriSupply SAS or its partners and is protected by applicable intellectual property laws. Any
+reproduction, distribution or use without prior written permission is prohibited.` },
+    { heading: 'Limitation of liability', body: `AfriSupply strives to keep the information published accurate and up to date. However,
+AfriSupply cannot be held responsible for errors, omissions or results obtained from using
+this information.` },
+    { heading: 'Contact', body: `For any question about the site:
+Email: contact@afrisupply.com
+Phone: +237 655 90 42 33
+Hours: Monday to Friday, 8 am–6 pm (WAT)` },
+  ],
+};
+
 const PAGES = {
-  terms: TERMS_CONTENT,
-  privacy: PRIVACY_CONTENT,
-  legal: LEGAL_CONTENT,
+  terms: { fr: TERMS_CONTENT, en: TERMS_EN },
+  privacy: { fr: PRIVACY_CONTENT, en: PRIVACY_EN },
+  legal: { fr: LEGAL_CONTENT, en: LEGAL_EN },
 };
 
 const BACK_LABELS = {
-  terms: 'Conditions Générales',
-  privacy: 'Confidentialité',
-  legal: 'Mentions Légales',
+  terms: ['Conditions Générales', 'Terms of Use'],
+  privacy: ['Confidentialité', 'Privacy'],
+  legal: ['Mentions Légales', 'Legal Notice'],
 };
 
 // ─── Composant ──────────────────────────────────────────────────────────────
@@ -167,7 +248,10 @@ const BACK_LABELS = {
 const LegalPage = () => {
   const { pathname } = useLocation();
   const type = Object.keys(PAGES).find((k) => pathname.includes(k)) || 'terms';
-  const page = PAGES[type] || PAGES.terms;
+  const { locale } = useLocale();
+  const tr = useTr();
+  const en = locale === 'en';
+  const page = (PAGES[type] || PAGES.terms)[en ? 'en' : 'fr'];
 
   return (
     <Layout>
@@ -178,13 +262,13 @@ const LegalPage = () => {
           className="inline-flex items-center gap-2 text-slate-500 hover:text-primary text-sm mb-8 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Retour à l'accueil
+          {tr("Retour à l'accueil", 'Back to home')}
         </Link>
 
         {/* Header */}
         <div className="mb-10">
           <h1 className="font-heading font-bold text-3xl text-slate-900 mb-2">{page.title}</h1>
-          <p className="text-sm text-slate-400">Dernière mise à jour : {page.lastUpdated}</p>
+          <p className="text-sm text-slate-400">{tr('Dernière mise à jour :', 'Last updated:')} {page.lastUpdated}</p>
         </div>
 
         {/* Navigation rapide entre pages légales */}
@@ -199,7 +283,7 @@ const LegalPage = () => {
                   : 'border-slate-200 text-slate-600 hover:border-primary hover:text-primary'
               }`}
             >
-              {label}
+              {label[en ? 1 : 0]}
             </Link>
           ))}
         </div>
@@ -219,12 +303,12 @@ const LegalPage = () => {
         {/* Footer légal */}
         <div className="mt-12 pt-8 border-t border-slate-200">
           <p className="text-xs text-slate-400 text-center">
-            © {new Date().getFullYear()} AfriSupply SAS — Tous droits réservés
+            © {new Date().getFullYear()} AfriSupply SAS — {tr('Tous droits réservés', 'All rights reserved')}
           </p>
           <div className="flex justify-center gap-6 mt-3 text-xs">
-            <Link to="/terms" className="text-slate-400 hover:text-accent transition-colors">CGU</Link>
-            <Link to="/privacy" className="text-slate-400 hover:text-accent transition-colors">Confidentialité</Link>
-            <Link to="/legal" className="text-slate-400 hover:text-accent transition-colors">Mentions légales</Link>
+            <Link to="/terms" className="text-slate-400 hover:text-accent transition-colors">{tr('CGU', 'Terms')}</Link>
+            <Link to="/privacy" className="text-slate-400 hover:text-accent transition-colors">{tr('Confidentialité', 'Privacy')}</Link>
+            <Link to="/legal" className="text-slate-400 hover:text-accent transition-colors">{tr('Mentions légales', 'Legal notice')}</Link>
           </div>
         </div>
       </div>

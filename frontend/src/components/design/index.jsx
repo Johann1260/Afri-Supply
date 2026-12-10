@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CaretRight, SealCheck, MapPin, Star, Package, ChatText } from '@phosphor-icons/react';
 import { formatPrice, thumb } from '../../lib/utils';
-import { useTr } from '../../lib/tr';
+import { useTr, useLoc } from '../../lib/tr';
 import { startRfqDraft } from '../../lib/rfqDraft';
 
 /* Éléments de mise en page communs, repris de la page d'accueil :
@@ -70,25 +70,25 @@ export function PageBanner({ crumbs, title, sub, children, aside }) {
 
 /** Carte produit compacte (grilles denses de l'accueil). */
 export function CompactProduct({ p }) {
-  const tr = useTr();
-  const unit = p.unit || tr('unité', 'unit');
+  const { tr, L, u } = useLoc();
+  const unit = u(p.unit || 'unité');
   const promo = p.on_promo && p.promo_price && p.promo_price < p.price;
   const off = promo ? Math.round((1 - p.promo_price / p.price) * 100) : 0;
   return (
     <Link to={`/products/${p.id}`} className="group bg-white rounded-lg border border-slate-200 hover:border-accent/50 hover:shadow-md transition overflow-hidden flex flex-col">
       <div className="relative aspect-square bg-slate-100 overflow-hidden">
-        <img src={firstImage(p, 400)} alt={p.name} loading="lazy" decoding="async"
+        <img src={firstImage(p, 400)} alt={L(p)} loading="lazy" decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         {promo && <span className="absolute top-2 left-2 bg-accent text-white text-[11px] font-bold px-1.5 py-0.5 rounded">-{off}%</span>}
       </div>
       <div className="p-2.5 flex flex-col gap-1 flex-1">
-        <p className="text-[13px] text-slate-800 leading-snug line-clamp-2 min-h-[2.4em]">{p.name}</p>
+        <p className="text-[13px] text-slate-800 leading-snug line-clamp-2 min-h-[2.4em]">{L(p)}</p>
         <p className="text-base font-bold text-slate-900">
           {formatPrice(price(p))}
           <span className="text-[11px] font-normal text-slate-500"> /{unit}</span>
         </p>
         {promo && <p className="text-[11px] text-slate-400 line-through -mt-1">{formatPrice(p.price)}</p>}
-        <p className="text-[11px] text-slate-500">Min. {p.min_order_quantity || 1} {unit}</p>
+        <p className="text-[11px] text-slate-500">Min. {p.min_order_quantity || 1} {u(p.unit || 'unité', p.min_order_quantity || 1)}</p>
         <p className="mt-auto pt-1 flex items-center gap-1 text-[11px] text-sky-700">
           <SealCheck size={13} weight="fill" /> {tr('Fournisseur vérifié', 'Verified supplier')}
         </p>
@@ -109,7 +109,7 @@ export const SupplierAvatar = ({ name, size = 'w-12 h-12 text-base' }) => (
 
 /** Carte fournisseur : identité, chiffres de confiance, aperçu de ses produits, actions. */
 export function SupplierCard({ s, products = [] }) {
-  const tr = useTr();
+  const { tr, L } = useLoc();
   const name = s.company_name || s.full_name || tr('Fournisseur', 'Supplier');
   const count = s.product_count ?? s.products_count ?? 0;
   const year = s.created_at ? new Date(s.created_at).getFullYear() : null;
@@ -142,10 +142,10 @@ export function SupplierCard({ s, products = [] }) {
         {shown.map((p) => (
           <Link key={p.id} to={`/products/${p.id}`} className="block min-w-0">
             <span className="block aspect-square rounded-lg overflow-hidden bg-slate-100">
-              <img src={firstImage(p, 300)} alt={p.name} loading="lazy" decoding="async" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+              <img src={firstImage(p, 300)} alt={L(p)} loading="lazy" decoding="async" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
             </span>
             <span className="mt-1.5 block text-xs font-bold text-slate-900 truncate">{formatPrice(price(p))}</span>
-            <span className="block text-[11px] text-slate-500 truncate">{p.name}</span>
+            <span className="block text-[11px] text-slate-500 truncate">{L(p)}</span>
           </Link>
         ))}
         {Array.from({ length: Math.max(0, 3 - shown.length) }).map((_, i) => (

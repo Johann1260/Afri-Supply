@@ -5,10 +5,12 @@ import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { authAPI } from '../lib/api';
 import { useLocale } from '../context/LocaleContext';
+import { useTr } from '../lib/tr';
 
 const VerifyEmailPage = () => {
   const [searchParams] = useSearchParams();
   const { t } = useLocale();
+  const tr = useTr();
   const token = searchParams.get('token');
 
   const [status, setStatus] = useState('checking'); // checking | success | error
@@ -58,12 +60,11 @@ const VerifyEmailPage = () => {
               </div>
               <h1 className="font-heading font-bold text-2xl mb-3">{t('auth.verify.success')}</h1>
               <p className="text-slate-500 mb-8">
-                Votre adresse email a été confirmée. Vous pouvez maintenant accéder à toutes les
-                fonctionnalités d'AfriSupply.
+                {tr("Votre adresse email a été confirmée. Vous pouvez maintenant accéder à toutes les fonctionnalités d'AfriSupply.", 'Your email address is confirmed. You now have access to every AfriSupply feature.')}
               </p>
               <Link to="/login">
                 <Button className="w-full bg-accent hover:bg-accent-hover">
-                  Se connecter
+                  {tr('Se connecter', 'Sign in')}
                 </Button>
               </Link>
             </div>
@@ -76,18 +77,17 @@ const VerifyEmailPage = () => {
               </div>
               <h1 className="font-heading font-bold text-2xl mb-3">{t('auth.verify.error')}</h1>
               <p className="text-slate-500 mb-8">
-                Le lien de confirmation est invalide ou a expiré (durée de validité : 24h).
-                Veuillez vous réinscrire ou demander un nouveau lien depuis la page de connexion.
+                {tr('Le lien de confirmation est invalide ou a expiré (durée de validité : 24h). Veuillez vous réinscrire ou demander un nouveau lien depuis la page de connexion.', 'The confirmation link is invalid or has expired (valid for 24 h). Please sign up again or request a new link from the sign-in page.')}
               </p>
               <div className="flex flex-col gap-3">
                 <Link to="/login">
                   <Button className="w-full bg-accent hover:bg-accent-hover">
-                    Aller à la connexion
+                    {tr('Aller à la connexion', 'Go to sign in')}
                   </Button>
                 </Link>
                 <Link to="/register">
                   <Button variant="outline" className="w-full">
-                    Créer un nouveau compte
+                    {tr('Créer un nouveau compte', 'Create a new account')}
                   </Button>
                 </Link>
               </div>

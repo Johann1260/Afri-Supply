@@ -9,7 +9,7 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { sourcingAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, useLoc, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import ShareButton from '../common/ShareButton';
@@ -32,6 +32,7 @@ const groupLots = (lots = [], tr) => {
 /** Demande de devis par lots : questions-réponses, devis par lot (fournisseur), comparatif pondéré et attribution (acheteur). */
 const LotRFQView = ({ rfqId }) => {
   const tr = useTr();
+  const { u } = useLoc();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [d, setD] = useState(null);
@@ -168,7 +169,7 @@ const LotRFQView = ({ rfqId }) => {
                   <td className="px-3 py-3 text-slate-500">{k + 1}</td>
                   <td className="px-3 py-3 font-medium">{l.title}{l.target_price ? <p className="text-xs text-slate-400 font-normal">{tr('Prix cible', 'Target')} {formatPrice(l.target_price)}</p> : null}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{l.quantity}</td>
-                  <td className="px-3 py-3 whitespace-nowrap">{l.unit}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{u(l.unit, l.quantity)}</td>
                   <td className="px-3 py-3">{l.grade || '—'}</td>
                   <td className="px-3 py-3 text-slate-500 whitespace-pre-line">{l.specifications || '—'}</td>
                   <td className="px-3 py-3 text-slate-500">{(l.certificates || []).join(', ') || '—'}</td>
@@ -273,7 +274,7 @@ const LotRFQView = ({ rfqId }) => {
             </div>
             {cmp.lots.map((lot) => (
               <div key={lot.id}>
-                <p className="text-sm font-medium mb-2">{lot.lot_group ? `${lot.lot_group} · ` : `${lot.position}. `}{lot.title} <span className="text-slate-400 font-normal">· {lot.quantity} {lot.unit}</span></p>
+                <p className="text-sm font-medium mb-2">{lot.lot_group ? `${lot.lot_group} · ` : `${lot.position}. `}{lot.title} <span className="text-slate-400 font-normal">· {lot.quantity} {u(lot.unit, lot.quantity)}</span></p>
                 {lot.offers.length === 0 ? <p className="text-xs text-slate-400 mb-2">{tr('Aucune offre pour ce lot.', 'No offer for this lot.')}</p> : (
                   <div className="overflow-x-auto"><table className="w-full text-xs min-w-[560px]">
                     <thead className="text-slate-500"><tr>

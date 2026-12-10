@@ -135,7 +135,7 @@ export default function AdminDashboard() {
       const updated = action === 'add' ? [...new Set([...current, badge])] : current.filter(b => b !== badge);
       return { ...s, admin_badges: updated };
     }));
-    try { await adminMgmtAPI.setBadge(supplierId, badge, action); toast.success(action === 'add' ? `Badge ajouté : ${badge}` : `Badge retiré : ${badge}`); }
+    try { await adminMgmtAPI.setBadge(supplierId, badge, action); toast.success(action === 'add' ? tr(`Badge ajouté : ${badge}`, `Badge added: ${badge}`) : tr(`Badge retiré : ${badge}`, `Badge removed: ${badge}`)); }
     catch (err) {
       try { const res = await adminAPI.getUsers({ user_type: 'supplier', limit: 500 }); setSuppliers(res.data?.users || res.data || []); } catch { /* silencieux */ }
       toast.error(err.response?.data?.detail || tr('Erreur badge', 'Badge error'));

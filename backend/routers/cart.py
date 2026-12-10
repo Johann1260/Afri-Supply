@@ -30,7 +30,7 @@ async def _get_enriched_cart(session: AsyncSession, user_id: str, city: str | No
         until = reserved_until(reserved, added)
         sub = price * qty
         total += sub
-        enriched.append({"product_id": str(p.id), "product_name": p.name,
+        enriched.append({"product_id": str(p.id), "product_name": p.name, "product_name_en": p.name_en,
             "product_image": (p.images or [None])[0],
             "supplier_id": str(p.supplier_id), "supplier_name": generate_anonymous_id(str(p.supplier_id)),
             "price": price, "base_price": float(p.price), "on_promo": promo_active(p), "quantity": qty, "unit": p.unit,

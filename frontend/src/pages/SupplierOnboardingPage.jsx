@@ -80,11 +80,12 @@ const StepProfile = ({ data, onChange, t }) => {
 
 // ── Step 2 — Documents ─────────────────────────────────────────────────────────
 const StepDocuments = ({ files, onAddFiles, onRemove, userId, onSkip, t }) => {
+  const tr = useTr();
   const fileInputRef = React.useRef(null);
 
   const handleFiles = (e) => {
     const newFiles = Array.from(e.target.files).filter((f) => {
-      if (f.size > 10 * 1024 * 1024) { toast.error(`${f.name} dépasse 10 Mo`); return false; }
+      if (f.size > 10 * 1024 * 1024) { toast.error(tr(`${f.name} dépasse 10 Mo`, `${f.name} is larger than 10 MB`)); return false; }
       return true;
     });
     onAddFiles(newFiles);

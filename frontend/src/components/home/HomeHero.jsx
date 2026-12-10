@@ -18,7 +18,9 @@ const DOTS = { backgroundImage: 'radial-gradient(rgba(255,255,255,0.09) 1px, tra
   WebkitMaskImage: 'radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 100%)' };
 
 // Nom court pour une puce : avant le premier tiret ou la première virgule, au plus 3 mots
-const short = (name = '') => name.split(/\s[—–-]\s|,|\(/)[0].trim().split(/\s+/).slice(0, 3).join(' ');
+// Avant le premier tiret ou la première virgule, sans chiffre de tête (« 20 kVA », « 50 L »), au plus 3 mots
+const short = (name = '') => name.split(/\s[—–-]\s|,|\(/)[0].trim()
+  .replace(/^(\d[\d.,"]*\s*(kVA|kW|W|L|kg|m|mm|t)?\s+)+/i, '').split(/\s+/).slice(0, 3).join(' ');
 
 export default function HomeHero({ popular = [] }) {
   const tr = useTr();
@@ -30,7 +32,7 @@ export default function HomeHero({ popular = [] }) {
   const example = useRotatingExample(!!q);
   useEffect(() => { statsAPI.getPublic().then((r) => setStats(r.data)).catch(() => {}); }, []);
 
-  const chips = [...new Set(popular.map((p) => short(p.name)).filter(Boolean))].slice(0, 4);
+  const chips = [...new Set(popular.map((p) => short(locale === 'en' && p.name_en ? p.name_en : p.name)).filter(Boolean))].slice(0, 4);
   const chipList = chips.length >= 3 ? chips : searchExamples(locale).slice(0, 4);
 
   const submit = (e) => {

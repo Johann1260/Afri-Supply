@@ -26,11 +26,12 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import ProductApprovalBadge from "../components/products/ProductApprovalBadge";
 import DeliveryRatesCard from "../components/supplier/DeliveryRatesCard";
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 
 export default function DashboardSupplier() {
   const tr = useTr();
+  const { L } = useLoc();
   const { isSupplier } = useAuth();
   const { t, localizeAnon, locale } = useLocale();
   const navigate         = useNavigate();
@@ -231,7 +232,7 @@ export default function DashboardSupplier() {
                               <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(order.status)}`}>{getStatusLabel(order.status)}</span>
                               {(order.actions || []).some((x) => ['accept', 'ship', 'deliver'].includes(x)) && (
                                 <Link to={`/orders/${order.id}`} className="block text-xs text-accent font-medium mt-1 hover:underline">
-                                  {{ accept: 'À accepter', ship: 'À expédier', deliver: 'À livrer' }[['accept', 'ship', 'deliver'].find((x) => order.actions.includes(x))]} →
+                                  {{ accept: tr('À accepter', 'To accept'), ship: tr('À expédier', 'To ship'), deliver: tr('À livrer', 'To deliver') }[['accept', 'ship', 'deliver'].find((x) => order.actions.includes(x))]} →
                                 </Link>
                               )}
                               {order.is_late && <p className="text-xs text-orange-600 mt-1">{tr('En retard', 'Late')}</p>}
@@ -295,7 +296,7 @@ export default function DashboardSupplier() {
                               )}
                             </div>
                             <div className="p-4">
-                              <h3 className="font-medium line-clamp-1">{product.name}</h3>
+                              <h3 className="font-medium line-clamp-1">{L(product)}</h3>
                               <div className="mt-1 flex items-center justify-between gap-2">
                                 <p className="text-accent font-bold">{formatPrice(product.price)}</p>
                                 <ProductApprovalBadge product={product} />

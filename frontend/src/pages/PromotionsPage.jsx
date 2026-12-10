@@ -6,7 +6,7 @@ import { ProductGrid } from '../components/products';
 import { productsAPI } from '../lib/api';
 import { useDeliveryCity } from '../lib/deliveryCity';
 import { formatPrice } from '../lib/utils';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 import { PageShell, PageBanner, Panel, SectionTitle, RfqBanner, firstImage } from '../components/design';
 
 // Page dédiée aux offres en cours : une vitrine (remises, fin proche, par catégorie),
@@ -30,6 +30,7 @@ const SORTS = [
 
 export default function PromotionsPage() {
   const tr = useTr();
+  const { L, u } = useLoc();
   const [city] = useDeliveryCity();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +112,7 @@ export default function PromotionsPage() {
                       <span className="absolute top-1 left-1 bg-accent text-white text-[10px] font-bold px-1 py-0.5 rounded">−{discount(p)}%</span>
                     </span>
                     <span className="min-w-0 flex flex-col">
-                      <span className="text-[13px] text-slate-800 leading-snug line-clamp-2">{p.name}</span>
+                      <span className="text-[13px] text-slate-800 leading-snug line-clamp-2">{L(p)}</span>
                       <span className="mt-1 font-bold text-slate-900">{formatPrice(p.effective_price)}
                         <span className="ml-1 text-[11px] font-normal text-slate-400 line-through">{formatPrice(p.price)}</span></span>
                       <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-red-600"><Lightning size={12} weight="fill" />{endsLabel(p)}</span>

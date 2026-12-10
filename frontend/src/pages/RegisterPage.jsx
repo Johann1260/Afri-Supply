@@ -115,7 +115,7 @@ const RegisterPage = () => {
   const handleAddFiles = (e) => {
     const newFiles = Array.from(e.target.files).filter((f) => {
       if (f.size > 10 * 1024 * 1024) {
-        toast.error(`${f.name} dépasse 10 Mo`);
+        toast.error(tr(`${f.name} dépasse 10 Mo`, `${f.name} is larger than 10 MB`));
         return false;
       }
       return true;

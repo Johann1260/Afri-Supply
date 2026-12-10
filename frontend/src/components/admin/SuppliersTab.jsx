@@ -204,8 +204,8 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge, onVe
 
   const TABS = [
     ['pending', tr('En attente', 'Pending'), 'bg-amber-100 text-amber-700'],
-    ['active',  'Vérifiés', 'bg-green-100 text-green-700'],
-    ['other',   'Autres', 'bg-slate-100 text-slate-600'],
+    ['active',  tr('Vérifiés', 'Verified'), 'bg-green-100 text-green-700'],
+    ['other',   tr('Autres', 'Other'), 'bg-slate-100 text-slate-600'],
   ];
 
   return (
@@ -226,7 +226,7 @@ const SuppliersTab = ({ suppliers, onApprove, onReject, loadingId, onBadge, onVe
       {shown.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
           <CheckCircle className="w-10 h-10 mx-auto text-green-400 mb-3" weight="fill" />
-          <p className="font-semibold text-slate-600">{filter === 'pending' && !needle ? t('admin.suppliers.no_pending') : 'Aucun fournisseur'}</p>
+          <p className="font-semibold text-slate-600">{filter === 'pending' && !needle ? t('admin.suppliers.no_pending') : tr('Aucun fournisseur', 'No suppliers')}</p>
         </div>
       ) : shown.map(s => <SupplierCard key={s.id} s={s} />)}
     </div>

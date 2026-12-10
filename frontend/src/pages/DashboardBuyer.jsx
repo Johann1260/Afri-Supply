@@ -18,9 +18,11 @@ import { formatPrice, formatDate, getStatusColor, getStatusLabel, getImageUrl } 
 import { exportBuyerOrders } from "../lib/exportUtils";
 import { useLocale } from "../context/LocaleContext";
 import { toast } from "sonner";
+import { useLoc } from '../lib/tr';
 
 export default function DashboardBuyer() {
   const { t, localizeAnon } = useLocale();
+  const { L } = useLoc();
   const [orders, setOrders]               = useState([]);
   const [favorites, setFavorites]         = useState([]);
   const [pendingReviews, setPendingReviews] = useState([]);
@@ -143,7 +145,7 @@ export default function DashboardBuyer() {
                   {item.product_image && (
                     <img src={getImageUrl(item.product_image, 200)} alt="" className="w-8 h-8 rounded object-cover" />
                   )}
-                  <span className="font-medium line-clamp-1 max-w-[160px]">{item.product_name}</span>
+                  <span className="font-medium line-clamp-1 max-w-[160px]">{L(item, 'product_name')}</span>
                   <span className="text-amber-600 text-xs flex-shrink-0">{t('review.rateBtn')}</span>
                 </button>
               ))}
@@ -275,10 +277,10 @@ export default function DashboardBuyer() {
                         className="border border-slate-200 rounded-xl p-4 hover:border-accent transition-colors">
                         <div className="aspect-video bg-slate-100 rounded-lg mb-3 overflow-hidden">
                           {product.images?.[0] && (
-                            <img src={getImageUrl(product.images[0], 400)} alt={product.name} className="w-full h-full object-cover" />
+                            <img src={getImageUrl(product.images[0], 400)} alt={L(product)} className="w-full h-full object-cover" />
                           )}
                         </div>
-                        <h4 className="font-medium line-clamp-2">{product.name}</h4>
+                        <h4 className="font-medium line-clamp-2">{L(product)}</h4>
                         <p className="text-accent font-bold mt-1">{formatPrice(product.price)}</p>
                       </Link>
                     ))}
@@ -296,7 +298,7 @@ export default function DashboardBuyer() {
           <DialogHeader>
             <DialogTitle>{t('review.title')}</DialogTitle>
             <DialogDescription>
-              {reviewTarget?.product_name}
+              {L(reviewTarget, 'product_name')}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-5 pt-2">

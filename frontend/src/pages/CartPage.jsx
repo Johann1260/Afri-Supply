@@ -5,7 +5,7 @@ import { Layout } from '../components/layout';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { toast } from 'sonner';
 import { cartAPI } from '../lib/api';
@@ -20,6 +20,7 @@ const CartPage = () => {
   const { isAuthenticated } = useAuth();
   const { t, localizeAnon } = useLocale();
   const tr = useTr();
+  const { L, u } = useLoc();
   const [city, setCity] = useDeliveryCity();
   // Vue regroupée par fournisseur (B3.1) : HT, TVA et frais de livraison pour la ville choisie
   const [view, setView] = useState(null);
@@ -123,7 +124,7 @@ const CartPage = () => {
                         <li key={item.product_id} className="flex gap-3 sm:gap-4 p-4" data-testid={`cart-item-${item.product_id}`}>
                           <Link to={`/products/${item.product_id}`} className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 bg-slate-100 rounded-lg overflow-hidden">
                             {item.product_image ? (
-                              <img src={getImageUrl(item.product_image, 200)} alt={item.product_name} className="w-full h-full object-cover" />
+                              <img src={getImageUrl(item.product_image, 200)} alt={L(item, 'product_name')} className="w-full h-full object-cover" />
                             ) : (
                               <span className="w-full h-full flex items-center justify-center"><ShoppingCart className="w-8 h-8 text-slate-300" /></span>
                             )}
@@ -132,11 +133,11 @@ const CartPage = () => {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-3">
                               <Link to={`/products/${item.product_id}`} className="text-[15px] font-semibold text-slate-900 hover:text-accent line-clamp-2">
-                                {item.product_name}
+                                {L(item, 'product_name')}
                               </Link>
                               <p className="font-heading font-bold text-base sm:text-lg text-slate-900 whitespace-nowrap">{formatPrice(item.subtotal)}</p>
                             </div>
-                            <p className="text-sm text-slate-500 mt-0.5">{formatPrice(item.price)} / {item.unit}</p>
+                            <p className="text-sm text-slate-500 mt-0.5">{formatPrice(item.price)} / {u(item.unit)}</p>
                             {!g.supplier_name && <p className="text-xs text-slate-500">{t('cart.seller')} : {localizeAnon(item.supplier_name)}</p>}
                             {item.reserved_until && (
                               <p className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 mt-1">

@@ -5,7 +5,7 @@ import { Textarea } from '../ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { reviewsV2API, extrasAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, useLoc, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 
@@ -25,10 +25,10 @@ export const unitPriceFor = (p, qty) => {
 
 /** Bloc prix : promotion, paliers dégressifs côte à côte, délai, normes et fiches techniques. */
 export const PriceBlock = ({ product: p, quantity, t, onPick }) => {
-  const tr = useTr();
+  const { tr, u: unitOf } = useLoc();
   const promo = promoActive(p);
   const unit = unitPriceFor(p, quantity);
-  const u = p.unit || tr('unité', 'unit');
+  const u = unitOf(p.unit || 'unité');
   // Paliers : le prix de base dès la quantité minimale, puis chaque palier du fournisseur
   const tiers = [{ min_qty: p.min_order_quantity || 1, price: Number(p.price) },
     ...(p.price_tiers || []).map((x) => ({ min_qty: Number(x.min_qty), price: Number(x.price) }))]

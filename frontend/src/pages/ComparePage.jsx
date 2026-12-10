@@ -5,7 +5,7 @@ import { Layout } from '../components/layout';
 import { Button } from '../components/ui/button';
 import { productsAPI } from '../lib/api';
 import { useCompare, toggleCompare, clearCompare } from '../lib/compare';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 import { useLocale } from '../context/LocaleContext';
 import { formatPrice, getImageUrl } from '../lib/utils';
 import { unitPriceFor } from '../components/products/ProductPricing';
@@ -13,6 +13,7 @@ import { unitPriceFor } from '../components/products/ProductPricing';
 /** Comparateur de produits (B1.6–B1.7) : prix, MOQ, délai, norme, note côte à côte. */
 const ComparePage = () => {
   const tr = useTr();
+  const { L, u } = useLoc();
   const { tf, localizeAnon } = useLocale();
   const ids = useCompare();
   const [items, setItems] = useState(null);
@@ -27,14 +28,14 @@ const ComparePage = () => {
       const u = unitPriceFor(p, p.min_order_quantity || 1);
       return <>{formatPrice(u)}{u < Number(p.price) && <span className="block text-xs text-slate-400 line-through">{formatPrice(p.price)}</span>}</>;
     }, (p) => unitPriceFor(p, p.min_order_quantity || 1), 'min'],
-    [tr('Commande minimum', 'Minimum order'), (p) => `${p.min_order_quantity} ${p.unit}`],
+    [tr('Commande minimum', 'Minimum order'), (p) => `${p.min_order_quantity} ${u(p.unit, p.min_order_quantity)}`],
     [tr('Prix dégressifs', 'Volume pricing'), (p) => (p.price_tiers || []).length
       ? p.price_tiers.map((t) => `${t.min_qty}+ : ${formatPrice(t.price)}`).join(' · ') : '—'],
     [tr("Délai d'expédition", 'Lead time'), (p) => `${p.lead_time_days ?? 3} ${tr('j', 'd')}`, (p) => p.lead_time_days ?? 3, 'min'],
     [tr('Normes', 'Standards'), (p) => p.norms || '—'],
     [tr('Note', 'Rating'), (p) => p.rating > 0 ? <span className="inline-flex items-center gap-1"><Star className="w-4 h-4 text-yellow-500" weight="fill" />{p.rating.toFixed(1)} ({p.review_count})</span> : '—',
       (p) => p.rating || 0, 'max'],
-    [tr('Stock', 'Stock'), (p) => p.is_available ? `${p.stock_quantity} ${p.unit}` : tr('Rupture', 'Out of stock')],
+    [tr('Stock', 'Stock'), (p) => p.is_available ? `${p.stock_quantity} ${u(p.unit, p.stock_quantity)}` : tr('Rupture', 'Out of stock')],
     [tr('Fiches techniques', 'Data sheets'), (p) => (p.documents || []).length || '—'],
     [tr('Fournisseur', 'Supplier'), (p) => localizeAnon(p.supplier_company || p.supplier_name || '—')],
   ];

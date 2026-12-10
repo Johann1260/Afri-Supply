@@ -8,7 +8,7 @@ import { Layout } from '../layout';
 import { ProductGrid } from '../products';
 import { storefrontAPI, supplierAPI, productsAPI, reviewsV2API } from '../../lib/api';
 import { useLocale } from '../../context/LocaleContext';
-import { useTr } from '../../lib/tr';
+import { useTr, useLoc } from '../../lib/tr';
 import { formatDate, getImageUrl } from '../../lib/utils';
 import { withRetry } from '../../lib/retry';
 import { PageShell, Panel, Crumbs, SupplierAvatar, RfqBanner } from '../design';
@@ -30,6 +30,7 @@ const Stars = ({ value, size = 14 }) => (
 export default function SupplierStore({ slug }) {
   const { tf, localizeAnon } = useLocale();
   const tr = useTr();
+  const { L, u } = useLoc();
   const [data, setData] = useState(null);       // { storefront, supplier }
   const [error, setError] = useState(false);
   const [products, setProducts] = useState([]);
@@ -74,13 +75,13 @@ export default function SupplierStore({ slug }) {
   // Familles de produits du fournisseur, tirées de son catalogue
   const cats = useMemo(() => {
     const m = new Map();
-    products.forEach((p) => p.category_name && m.set(p.category_id, { id: p.category_id, name: p.category_name, n: (m.get(p.category_id)?.n || 0) + 1 }));
+    products.forEach((p) => p.category_name && m.set(p.category_id, { id: p.category_id, name: p.category_name, name_en: p.category_name_en, n: (m.get(p.category_id)?.n || 0) + 1 }));
     return [...m.values()].sort((a, b) => b.n - a.n);
   }, [products]);
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
-    return products.filter((p) => (!cat || p.category_id === cat) && (!term || (p.name || '').toLowerCase().includes(term)));
+    return products.filter((p) => (!cat || p.category_id === cat) && (!term || `${p.name || ''} ${p.name_en || ''}`.toLowerCase().includes(term)));
   }, [products, cat, q]);
 
   // Répartition des notes à partir des avis reçus
@@ -211,7 +212,7 @@ export default function SupplierStore({ slug }) {
                     {[{ id: '', name: tr('Tout', 'All'), n: products.length }, ...cats].map((c) => (
                       <button key={c.id || 'all'} type="button" onClick={() => setCat(c.id)}
                         className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors ${cat === c.id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-accent hover:text-accent'}`}>
-                        {c.name} <span className={cat === c.id ? 'text-white/60' : 'text-slate-400'}>{c.n}</span>
+                        {L(c)} <span className={cat === c.id ? 'text-white/60' : 'text-slate-400'}>{c.n}</span>
                       </button>
                     ))}
                   </div>

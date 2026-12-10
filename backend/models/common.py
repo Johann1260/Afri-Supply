@@ -30,7 +30,7 @@ class BlogPostUpdate(BaseModel):
 
 class CategoryCreate(BaseModel):
     name: str; name_en: Optional[str]=None
-    icon: Optional[str]=None; description: Optional[str]=None
+    icon: Optional[str]=None; description: Optional[str]=None; description_en: Optional[str]=None
     image_url: Optional[str] = Field(None, max_length=500, pattern=r"^https://")
 
 class SupplierRating(BaseModel):

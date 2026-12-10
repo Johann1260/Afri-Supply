@@ -5,7 +5,7 @@ import { Layout } from '../components/layout';
 import SupplierStore from '../components/suppliers/SupplierStore';
 import { supplierAPI, productsAPI, categoriesAPI } from '../lib/api';
 import { useLocale } from '../context/LocaleContext';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 import { withRetry } from '../lib/retry';
 import { categoryIcon } from '../lib/categoryIcons';
 import { PageShell, PageBanner, Panel, SupplierCard, RfqBanner } from '../components/design';
@@ -21,6 +21,7 @@ const SORTS = {
 function SuppliersList() {
   const { localizeAnon } = useLocale();
   const tr = useTr();
+  const { L, u } = useLoc();
   const [params, setParams] = useSearchParams();
   const category = params.get('category') || '';
   const [cats, setCats] = useState([]);
@@ -81,7 +82,7 @@ function SuppliersList() {
               <button type="button" onClick={() => setCategory('')} className={chip(!category)}>{tr('Tous les secteurs', 'All sectors')}</button>
               {cats.map((c) => { const Icon = categoryIcon(c.icon); const on = category === c.id; return (
                 <button key={c.id} type="button" onClick={() => setCategory(c.id)} className={chip(on)}>
-                  <Icon size={16} weight={on ? 'fill' : 'duotone'} />{c.name}
+                  <Icon size={16} weight={on ? 'fill' : 'duotone'} />{L(c)}
                 </button>
               ); })}
             </div>
