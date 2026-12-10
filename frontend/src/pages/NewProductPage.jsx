@@ -15,7 +15,7 @@ import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
 import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 import { confirmDialog } from '../components/ui/confirm';
 
 const UNITS = ['unité', 'kg', 'tonne', 'm²', 'm'];
@@ -90,6 +90,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
 
 export default function NewProductPage() {
   const tr = useTr();
+  const { L } = useLoc();
   const navigate = useNavigate();
   const { isSupplier } = useAuth();
   const { t } = useLocale();
@@ -220,7 +221,7 @@ export default function NewProductPage() {
                 <Select value={formData.category_id} onValueChange={(v) => setFormData((p) => ({ ...p, category_id: v }))} required>
                   <SelectTrigger><SelectValue placeholder={t('product.form.catPh')} /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                    {categories.map((c) => <SelectItem key={c.id} value={c.id}>{L(c)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

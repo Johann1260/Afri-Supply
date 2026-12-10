@@ -9,7 +9,7 @@ import { useLocale } from '../context/LocaleContext';
 import api, { messagesAPI, contactAPI, productsAPI, extrasAPI } from '../lib/api';
 import { startRealtime, onRealtime } from '../lib/realtime';
 import { toast } from 'sonner';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 // P4-21: dériver l'URL WebSocket depuis REACT_APP_BACKEND_URL
 const WS_BASE = (import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000'))
@@ -20,6 +20,7 @@ const MAX_RECONNECT = 5;
 
 const MessagesPage = () => {
   const tr = useTr();
+  const { L } = useLoc();
   const navigate = useNavigate();
   const { partnerId } = useParams();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -236,7 +237,9 @@ const MessagesPage = () => {
 
   // ── Auto-scroll ───────────────────────────────────────────────────
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Fait défiler la zone de conversation seulement : scrollIntoView faisait aussi descendre toute la page jusqu'au pied.
+    const box = messagesEndRef.current?.parentElement;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
   // ── API helpers ───────────────────────────────────────────────────
@@ -435,7 +438,7 @@ const MessagesPage = () => {
           </div>
 
           {/* Messages area */}
-          <div className={`flex-1 flex flex-col ${!partnerId ? 'hidden md:flex' : ''}`}>
+          <div className={`flex-1 min-w-0 min-h-0 flex flex-col ${!partnerId ? 'hidden md:flex' : ''}`}>
             {partnerId ? (
               <>
                 <div className="p-4 border-b border-slate-200 flex items-center gap-3">
@@ -468,7 +471,7 @@ const MessagesPage = () => {
                     {tr('Téléphone, e-mail et adresse ne sont jamais échangés entre acheteur et fournisseur. Tout passe par AfriSupply : paiement sous séquestre, suivi de livraison et litiges.', 'Phone, email and address are never exchanged between buyer and supplier. Everything goes through AfriSupply: escrow payment, delivery tracking and disputes.')}
                   </p>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 bg-slate-50">
                   {messages.map((msg) => {
                     const isSystem = msg.sender_id === 'system' || msg.is_system;
                     const isMine = !isSystem && msg.sender_id === user?.id;
@@ -525,7 +528,7 @@ const MessagesPage = () => {
                     <label className="text-xs font-medium text-slate-600 block mb-1">{tr('Votre question concerne le produit :', 'Your question is about the product:')}</label>
                     <select value={aboutProduct} onChange={(e) => setAboutProduct(e.target.value)}
                       className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white mb-2">
-                      {partnerProducts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {partnerProducts.map((p) => <option key={p.id} value={p.id}>{L(p)}</option>)}
                     </select>
                     <p className="text-xs text-slate-400 pb-2">{tr('Les coordonnées (téléphone, e-mail) sont masquées jusqu\'à une commande payée.', 'Contact details (phone, email) stay hidden until an order is paid.')}</p>
                   </div>

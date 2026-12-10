@@ -23,7 +23,7 @@ class ProductOut(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str; name: str; description: str = ""
     name_en: Optional[str]=None; description_en: Optional[str]=None
-    category_id: Optional[str]=None; category_name: Optional[str]=None
+    category_id: Optional[str]=None; category_name: Optional[str]=None; category_name_en: Optional[str]=None
     supplier_id: str; supplier_name: Optional[str]=None
     supplier_company: Optional[str]=None
     supplier_vat_registered: bool = False

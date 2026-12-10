@@ -6,7 +6,7 @@ import { adminAPI, extrasAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { Skeleton } from '../ui/skeleton';
 import { BACKEND_URL } from './shared';
-import { useTr } from '../../lib/tr';
+import { useTr, useLoc } from '../../lib/tr';
 import { confirmDialog } from '../ui/confirm';
 
 const OrphanProductsPanel = () => {
@@ -99,6 +99,7 @@ const ReviewSheet = ({ productId }) => {
 };
 
 const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
+  const { L } = useLoc();
   const tr = useTr();
   const [reviewing, setReviewing] = React.useState(null);
   const { t } = useLocale();
@@ -144,7 +145,7 @@ const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
               <div className="w-14 h-14 rounded-lg bg-slate-100 overflow-hidden shrink-0">
                 {p.images?.[0] ? (
                   <img src={p.images[0].startsWith('http') ? p.images[0] : `${BACKEND_URL}${p.images[0]}`}
-                    alt={p.name} className="w-full h-full object-cover" />
+                    alt={L(p)} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-300">
                     <Package className="w-6 h-6" />
@@ -152,7 +153,7 @@ const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-slate-900 truncate">{p.name}</p>
+                <p className="font-semibold text-slate-900 truncate">{L(p)}</p>
                 <p className="text-sm text-slate-500">{formatPrice(p.price)} · {p.unit}</p>
                 <div className="flex gap-2 mt-1 text-[11px] text-slate-400">
                   <span className="font-mono">{p.id?.slice(0, 8).toUpperCase()}</span>

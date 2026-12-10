@@ -3,7 +3,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { adminFinanceAPI, extrasAPI } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, apiError, useLoc } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import ReconciliationPanel from './ReconciliationPanel';
@@ -14,6 +14,7 @@ const BATCH = { draft: ['À approuver', 'To approve'], approved: ['Approuvé, à
 
 /** Finances : commission, sommes dues, lots de reversement (deux signatures), virements entrants. */
 const FinanceTab = () => {
+  const { L } = useLoc();
   const tr = useTr();
   const { user } = useAuth();
   const [sum, setSum] = useState(null);
@@ -177,7 +178,7 @@ const FinanceTab = () => {
             <ul className="mt-3 space-y-2">
               {com.categories.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 text-sm">
-                  <span className="flex-1">{c.name}</span>
+                  <span className="flex-1">{L(c)}</span>
                   <Input type="number" step="0.1" min="0" max="50" className="w-24" defaultValue={c.rate ?? ''} placeholder={String(com.default)} id={`com-${c.id}`} />
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
                     const raw = document.getElementById(`com-${c.id}`).value;

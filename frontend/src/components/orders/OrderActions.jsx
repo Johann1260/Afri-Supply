@@ -7,7 +7,7 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { orderFlowAPI, ordersAPI, reviewsV2API, supplierAPI } from '../../lib/api';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, apiError, useLoc } from '../../lib/tr';
 import { formatDate, formatPrice } from '../../lib/utils';
 import { toast } from 'sonner';
 
@@ -33,6 +33,7 @@ const Stars = ({ value, onChange }) => (
  * l'interface n'affiche que ces boutons, chacun ouvrant un formulaire court.
  */
 const OrderActions = ({ order, isBuyer, onChanged }) => {
+  const { L } = useLoc();
   const tr = useTr();
   const navigate = useNavigate();
   const actions = order.actions || [];
@@ -245,7 +246,7 @@ const OrderActions = ({ order, isBuyer, onChanged }) => {
           <div className="space-y-2">
             {(order.items || []).filter((i) => i.product_id).map((i) => (
               <div key={i.product_id} className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex-1 truncate">{i.product_name} <span className="text-slate-400">/ {i.quantity}</span></span>
+                <span className="flex-1 truncate">{L(i, 'product_name')} <span className="text-slate-400">/ {i.quantity}</span></span>
                 <Input type="number" min={0} max={i.quantity} className="w-24" value={form[i.product_id] ?? i.quantity}
                   onChange={(e) => set(i.product_id, Math.max(0, Math.min(i.quantity, parseInt(e.target.value || '0', 10))))} />
               </div>

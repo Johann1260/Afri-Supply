@@ -14,7 +14,7 @@ import { useLocale } from '../context/LocaleContext';
 import { authAPI, categoriesAPI, productsAPI, supplierAPI } from '../lib/api';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 // ── Step 1 — Profil ────────────────────────────────────────────────────────────
 const StepProfile = ({ data, onChange, t }) => {
@@ -136,6 +136,7 @@ const StepDocuments = ({ files, onAddFiles, onRemove, userId, onSkip, t }) => {
 
 // ── Step 3 — Premier produit ───────────────────────────────────────────────────
 const StepFirstProduct = ({ data, onChange, categories, t }) => {
+  const { L } = useLoc();
   const tr = useTr();
   return (
   <div className="space-y-5">
@@ -170,7 +171,7 @@ const StepFirstProduct = ({ data, onChange, categories, t }) => {
         className="w-full h-10 border border-slate-200 rounded-lg px-3 text-sm focus:outline-none focus:border-primary"
       >
         <option value="">{t('onboarding.product.catPh')}</option>
-        {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {categories.map((c) => <option key={c.id} value={c.id}>{L(c)}</option>)}
       </select>
     </div>
     <div>

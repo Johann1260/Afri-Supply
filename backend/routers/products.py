@@ -310,6 +310,7 @@ async def get_product_sheet(request: Request, product_id: str, u: dict = Depends
     product = row_to_dict(product_row)
     cat = await session.get(Category, product_row.category_id) if product_row.category_id else None
     product["category_name"] = cat.name if cat else None
+    product["category_name_en"] = cat.name_en if cat else None
     sup_row = await session.get(User, product_row.supplier_id)
     supplier = row_to_dict(sup_row, exclude=("password_hash", "email_verification_token",
                                              "password_reset_token", "email_change_token")) if sup_row else {}

@@ -7,7 +7,7 @@ import { Textarea } from '../ui/textarea';
 import { Label } from '../ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { categoriesAPI, sourcingAPI, productsAPI } from '../../lib/api';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, apiError, useLoc } from '../../lib/tr';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { RFQ_DRAFT_KEY, blankDraft, emptyItem, emptyLot, loadRfqDraft, startRfqDraft } from '../../lib/rfqDraft';
@@ -31,6 +31,7 @@ export { startRfqDraft };
 /** Nouvelle demande de devis par lots : ouverte, express (fournisseurs qualifiés invités) ou accompagnée. */
 const LotRFQCreate = ({ open, onClose }) => {
   const tr = useTr();
+  const { L } = useLoc();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [cats, setCats] = useState([]);
@@ -126,7 +127,7 @@ const LotRFQCreate = ({ open, onClose }) => {
             <div><Label>{tr('Famille de produits', 'Product family')}{f.mode === 'express' ? ' *' : ''}</Label>
               <select className="mt-1 w-full h-10 border border-slate-200 rounded-md px-2 text-sm" value={f.category_id} onChange={(e) => setF({ ...f, category_id: e.target.value })}>
                 <option value="">{tr('— Toutes —', '— Any —')}</option>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {cats.map((c) => <option key={c.id} value={c.id}>{L(c)}</option>)}
               </select></div>
             <div><Label>{tr('Lieu de livraison', 'Delivery place')}</Label><Input className="mt-1" value={f.delivery_location} onChange={(e) => setF({ ...f, delivery_location: e.target.value })} placeholder="Douala, Akwa" /></div>
             <div><Label>{tr('Livraison souhaitée avant le', 'Deliver by')}</Label><Input type="date" className="mt-1" value={f.delivery_deadline} onChange={(e) => setF({ ...f, delivery_deadline: e.target.value })} /></div>

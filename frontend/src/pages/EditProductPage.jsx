@@ -15,7 +15,7 @@ import CategoryAttributesHint from '../components/products/CategoryAttributesHin
 import { getImageUrl } from '../lib/utils';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
-import { useTr } from '../lib/tr';
+import { useTr, useLoc } from '../lib/tr';
 
 // ── Composant Spécifications Structurées ─────────────────────────────────────
 const SpecsBuilder = ({ value, onChange, t }) => {
@@ -60,6 +60,7 @@ const SpecsBuilder = ({ value, onChange, t }) => {
 
 export default function EditProductPage() {
   const tr = useTr();
+  const { L } = useLoc();
   const { t } = useLocale();
   const { id } = useParams();
   const navigate = useNavigate();
@@ -232,7 +233,7 @@ export default function EditProductPage() {
                   <SelectTrigger><SelectValue placeholder={t('product.form.catSelectPh')} /></SelectTrigger>
                   <SelectContent>
                     {categories.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                      <SelectItem key={c.id} value={c.id}>{L(c)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

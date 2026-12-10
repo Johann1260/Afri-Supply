@@ -3,7 +3,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { adminFinanceAPI } from '../../lib/api';
-import { useTr, apiError } from '../../lib/tr';
+import { useTr, apiError, useLoc } from '../../lib/tr';
 import { formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import { confirmDialog } from '../ui/confirm';
@@ -12,6 +12,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
 
 /** Nouvelle grille de commission annoncée aux fournisseurs avec 30 jours de préavis (A6.4). */
 export default function CommissionSchedule({ com, onChange }) {
+  const { L } = useLoc();
   const tr = useTr();
   const [form, setForm] = useState({ default: '', date: inDays(31), note: '', cats: {} });
   if (!com) return null;
@@ -52,7 +53,7 @@ export default function CommissionSchedule({ com, onChange }) {
           <details className="text-sm"><summary className="cursor-pointer text-slate-500">{tr('Taux par famille', 'Rates per family')}</summary>
             <div className="grid sm:grid-cols-2 gap-2 mt-2">
               {com.categories.map((c) => (
-                <label key={c.id} className="flex items-center gap-2"><span className="flex-1 truncate">{c.name}</span>
+                <label key={c.id} className="flex items-center gap-2"><span className="flex-1 truncate">{L(c)}</span>
                   <Input className="w-24" type="number" step="0.1" placeholder={`${c.rate ?? com.default}`} value={form.cats[c.id] ?? ''}
                     onChange={(e) => setForm({ ...form, cats: { ...form.cats, [c.id]: e.target.value } })} /></label>
               ))}

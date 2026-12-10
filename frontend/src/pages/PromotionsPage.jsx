@@ -15,11 +15,12 @@ const discount = (p) => (p.price > 0 && p.effective_price < p.price ? Math.round
 const msLeft = (p) => (p.promo_ends_at ? new Date(p.promo_ends_at).getTime() - Date.now() : Infinity);
 const DAY = 86400000;
 
-const endsLabel = (p) => {
+const endsLabel = (p, tr = (f) => f) => {
   const ms = msLeft(p);
   if (!Number.isFinite(ms)) return null;
-  if (ms < DAY) return `Se termine dans ${Math.max(1, Math.round(ms / 3600000))} h`;
-  return `Se termine dans ${Math.ceil(ms / DAY)} j`;
+  if (ms < DAY) { const h = Math.max(1, Math.round(ms / 3600000)); return tr(`Se termine dans ${h} h`, `Ends in ${h} h`); }
+  const d = Math.ceil(ms / DAY);
+  return tr(`Se termine dans ${d} j`, `Ends in ${d} day${d > 1 ? 's' : ''}`);
 };
 
 const SORTS = [
@@ -51,6 +52,7 @@ export default function PromotionsPage() {
     products.forEach((p) => p.category_name && m.set(p.category_name, (m.get(p.category_name) || 0) + 1));
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [products]);
+  const catEn = useMemo(() => Object.fromEntries(products.filter((p) => p.category_name_en).map((p) => [p.category_name, p.category_name_en])), [products]);
 
   const shown = useMemo(() => {
     const list = products.filter((p) => !category || p.category_name === category);
@@ -115,7 +117,7 @@ export default function PromotionsPage() {
                       <span className="text-[13px] text-slate-800 leading-snug line-clamp-2">{L(p)}</span>
                       <span className="mt-1 font-bold text-slate-900">{formatPrice(p.effective_price)}
                         <span className="ml-1 text-[11px] font-normal text-slate-400 line-through">{formatPrice(p.price)}</span></span>
-                      <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-red-600"><Lightning size={12} weight="fill" />{endsLabel(p)}</span>
+                      <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-red-600"><Lightning size={12} weight="fill" />{endsLabel(p, tr)}</span>
                     </span>
                   </Link>
                 ))}
@@ -132,7 +134,7 @@ export default function PromotionsPage() {
               </button>
               {categories.map(([name, n]) => (
                 <button key={name} type="button" onClick={() => setCategory(name)} className={chip(category === name)}>
-                  {name} <span className={category === name ? 'text-white/60' : 'text-slate-400'}>{n}</span>
+                  {L({ name, name_en: catEn[name] })} <span className={category === name ? 'text-white/60' : 'text-slate-400'}>{n}</span>
                 </button>
               ))}
             </div>

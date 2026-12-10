@@ -2,7 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List, Dict, Any
 
 class OrderItem(BaseModel):
-    product_id: str; product_name: str
+    product_id: str; product_name: str; product_name_en: Optional[str] = None
     quantity: int; price: float; unit: str; subtotal: float
 
 class OrderCreate(BaseModel):

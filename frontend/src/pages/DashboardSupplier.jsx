@@ -292,7 +292,7 @@ export default function DashboardSupplier() {
                           <Link to={`/products/${product.id}`} className="block">
                             <div className="aspect-video bg-slate-100">
                               {product.images?.[0] && (
-                                <img src={getImageUrl(product.images[0], 400)} alt={product.name} className="w-full h-full object-cover" />
+                                <img src={getImageUrl(product.images[0], 400)} alt={L(product)} className="w-full h-full object-cover" />
                               )}
                             </div>
                             <div className="p-4">

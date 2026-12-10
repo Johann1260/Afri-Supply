@@ -194,6 +194,7 @@ function QuotationModal({ rfq, open, onClose, onSuccess }) {
 // ── CreateRFQModal ────────────────────────────────────────────────────────────
 function CreateRFQModal({ open, onClose, onSuccess }) {
   const { t } = useLocale();
+  const { L } = useLoc();
   const [rfqType, setRfqType] = useState('public');
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -296,7 +297,7 @@ function CreateRFQModal({ open, onClose, onSuccess }) {
                     <SelectTrigger><SelectValue placeholder={t('rfq.categoryPh')} /></SelectTrigger>
                     <SelectContent>
                       {categories.map(c => (
-                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                        <SelectItem key={c.id} value={c.id}>{L(c)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -310,7 +311,7 @@ function CreateRFQModal({ open, onClose, onSuccess }) {
                 <SelectTrigger><SelectValue placeholder={t('rfq.productPh')} /></SelectTrigger>
                 <SelectContent>
                   {products.map(p => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>{L(p)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
