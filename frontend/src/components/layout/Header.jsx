@@ -85,7 +85,7 @@ export const Header = () => {
 
   // Mêmes entrées qu'avant ; celles qui ont un panneau s'ouvrent au survol.
   const navLinks = [
-    { href: '/categories', label: t('nav.categories'), menu: 'categories', icon: true },
+    { href: '/categories', label: t('nav.categories'), menu: 'categories' },
     { href: '/products',   label: t('nav.products'), menu: 'products' },
     { href: '/promotions', label: locale === 'en' ? 'Deals' : 'Promotions', menu: 'promotions' },
     { href: '/suppliers',  label: t('nav.suppliers'), menu: 'suppliers' },
@@ -102,13 +102,10 @@ export const Header = () => {
   return (
     <header ref={headerRef} className={`sticky top-0 z-50 bg-white border-b border-slate-200 transition-shadow ${compact ? 'shadow-[0_4px_20px_-8px_rgba(3,65,104,0.25)]' : ''}`}
       onMouseLeave={closeMenu}>
-      {/* Bandeau : villes desservies, langue, vendre */}
+      {/* Bandeau : zone desservie (Douala pour l'instant) et langue */}
       <div className="bg-primary text-white text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center gap-3">
-          <p className="flex-1 min-w-0 truncate text-white/80">
-            <span className="hidden md:inline">Douala · Yaoundé · Garoua · Bafoussam : </span>
-            {t('topbar.delivery')}
-          </p>
+          <p className="flex-1 min-w-0 truncate text-white/80">{t('topbar.delivery')}</p>
           <div className="flex items-center gap-1" role="group" aria-label={t('topbar.language')}>
             {['fr', 'en'].map((l, i) => (
               <React.Fragment key={l}>
@@ -118,7 +115,6 @@ export const Header = () => {
               </React.Fragment>
             ))}
           </div>
-          <Link to="/sell" className="hidden sm:inline font-semibold text-accent hover:text-white whitespace-nowrap">{t('topbar.sell')}</Link>
         </div>
       </div>
       {/* Ligne principale : logo, recherche, actions */}
@@ -278,7 +274,6 @@ export const Header = () => {
                   className={`relative inline-flex items-center gap-1.5 h-11 whitespace-nowrap text-sm lg:text-[15px] transition-colors after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition-transform after:origin-left ${
                     menu === l.menu || isActive(l.href) ? 'text-slate-900 after:bg-slate-900 after:scale-x-100' : 'text-slate-700 hover:text-slate-900 after:bg-slate-900 after:scale-x-0'}`}
                   data-testid={`nav-${l.label.toLowerCase().replace(/\s/g,'-')}`}>
-                  {l.icon && <List className="w-[18px] h-[18px]" />}
                   {l.label}
                 </Link>
               </li>

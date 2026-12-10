@@ -45,9 +45,9 @@ export const QuickRail = ({ mobileRfq = false }) => {
       {mobileRfq && <Link to="/rfq" aria-label={tr('Demander un devis', 'Request a quote')}
         onClick={(e) => { if (!rfqOpen && !window.matchMedia('(hover: hover)').matches) { e.preventDefault(); setRfqOpen(true); } }}
         onMouseEnter={() => setRfqOpen(true)} onMouseLeave={() => setRfqOpen(false)} onBlur={() => setRfqOpen(false)}
-        className="lg:hidden fixed bottom-6 left-4 z-40 inline-flex items-center h-14 min-w-14 rounded-full bg-accent text-white font-semibold text-sm shadow-lg shadow-accent/40 ring-4 ring-white/70 transition-all duration-300">
-        <span className="w-14 h-14 shrink-0 inline-flex items-center justify-center"><FileText size={22} weight="bold" /></span>
-        <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${rfqOpen ? 'max-w-[11rem] pr-5 opacity-100' : 'max-w-0 opacity-0'}`}>
+        className="lg:hidden fixed bottom-5 left-4 z-40 inline-flex items-center h-11 rounded-full bg-accent text-white font-semibold text-[13px] shadow-[0_6px_16px_-4px_rgba(255,106,0,0.55)] transition-all duration-300">
+        <span className="w-11 h-11 shrink-0 inline-flex items-center justify-center"><FileText size={19} weight="bold" /></span>
+        <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${rfqOpen ? 'max-w-[10rem] pr-4 -ml-1 opacity-100' : 'max-w-0 opacity-0'}`}>
           {tr('Demander un devis', 'Request a quote')}
         </span>
       </Link>}
