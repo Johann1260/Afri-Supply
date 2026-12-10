@@ -6,6 +6,7 @@ import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { formatPrice, formatDate } from '../lib/utils';
 import { toast } from 'sonner';
+import { confirmDialog } from '../components/ui/confirm';
 
 /**
  * Admin page : valider manuellement les paiements Mobile Money en attente.
@@ -34,7 +35,7 @@ export default function AdminMobileMoneyPage() {
   useEffect(() => { load(); }, [load]);
 
   const onConfirm = async (txId) => {
-    if (!window.confirm(`${t('admin.momo.confirm')} ?`)) return;
+    if (!(await confirmDialog(`${t('admin.momo.confirm')} ?`))) return;
     try {
       setConfirming(txId);
       await adminAPI.confirmMomo(txId);

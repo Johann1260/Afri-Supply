@@ -14,6 +14,7 @@ import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import ShareButton from '../common/ShareButton';
 import RfqAttachments from './RfqAttachments';
+import { confirmDialog } from '../ui/confirm';
 
 const MODES = { standard: ['Ouverte à tous', 'Open to all'], express: ['Express (fournisseurs invités)', 'Express (invited suppliers)'], accompanied: ['Sourcing accompagné', 'Assisted sourcing'] };
 
@@ -86,7 +87,7 @@ const LotRFQView = ({ rfqId }) => {
   const award = async () => {
     const awards = Object.entries(choice).filter(([, q]) => q).map(([lot_id, quotation_id]) => ({ lot_id, quotation_id }));
     if (!awards.length) return;
-    if (!window.confirm(tr('Attribuer ces lots ? Les autres offres seront refusées.', 'Award these lots? Other offers will be declined.'))) return;
+    if (!(await confirmDialog(tr('Attribuer ces lots ? Les autres offres seront refusées.', 'Award these lots? Other offers will be declined.')))) return;
     const r = await act(() => sourcingAPI.award(rfqId, awards), tr('Lots attribués', 'Lots awarded'));
     if (r?.data?.orders?.length) navigate(`/orders/${r.data.orders[0].id}`);
   };

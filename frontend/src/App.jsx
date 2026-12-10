@@ -21,6 +21,7 @@ import CompareBar from "./components/products/CompareBar";
 import { RouteMemory } from "./lib/returnTo";
 import { ScrollToTop } from "./lib/ScrollToTop";
 import { useTr } from "./lib/tr";
+import { ConfirmHost } from './components/ui/confirm';
 const ProductDetailPage    = lazyRetry(() => import("./pages/ProductDetailPage"));
 const CategoriesPage       = lazyRetry(() => import("./pages/CategoriesPage"));
 const LoginPage            = lazyRetry(() => import("./pages/LoginPage"));
@@ -166,7 +167,8 @@ function App() {
             </ErrorBoundary>
             <CompareBar />
           </BrowserRouter>
-          <Toaster position="top-right" richColors />
+          <Toaster />
+          <ConfirmHost />
           <PwaStatus />
         </CartProvider>
       </AuthProvider>

@@ -8,6 +8,7 @@ import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import ReconciliationPanel from './ReconciliationPanel';
 import CommissionSchedule from './CommissionSchedule';
+import { confirmDialog } from '../ui/confirm';
 
 const BATCH = { draft: ['À approuver', 'To approve'], approved: ['Approuvé, à payer', 'Approved, to pay'], paid: ['Payé', 'Paid'], cancelled: ['Annulé', 'Cancelled'] };
 
@@ -143,7 +144,7 @@ const FinanceTab = () => {
                 {b.status === 'approved' && (<>
                   {/* A4.6 : virements Mobile Money envoyés par l'API Notch Pay ; les virements bancaires restent manuels */}
                   <Button size="sm" variant="outline" disabled={busy}
-                          onClick={() => { if (window.confirm(tr('Envoyer maintenant les versements Mobile Money de ce lot ?', 'Send the Mobile Money payouts of this batch now?'))) act(() => extrasAPI.sendPayoutBatch(b.id), tr('Virements envoyés', 'Transfers sent')); }}>
+                          onClick={async () => { if (await confirmDialog(tr('Envoyer maintenant les versements Mobile Money de ce lot ? Les fonds partent vers les fournisseurs.', 'Send the Mobile Money payouts of this batch now? Funds go out to suppliers.'))) act(() => extrasAPI.sendPayoutBatch(b.id), tr('Virements envoyés', 'Transfers sent')); }}>
                     {tr('Envoyer (Mobile Money)', 'Send (Mobile Money)')}</Button>
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => extrasAPI.syncPayoutBatch(b.id), tr('Statuts mis à jour', 'Statuses updated'))}>
                     {tr('Vérifier les virements', 'Check transfers')}</Button>
@@ -166,9 +167,9 @@ const FinanceTab = () => {
           <div className="flex items-center gap-2 mb-4">
             <span className="text-sm w-40">{tr('Taux par défaut (%)', 'Default rate (%)')}</span>
             <Input type="number" step="0.1" min="0" max="50" className="w-24" defaultValue={com.default} id="com-default" />
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => {
+            <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
               const v = parseFloat(document.getElementById('com-default').value);
-              if (!Number.isNaN(v) && window.confirm(tr(`Passer la commission par défaut à ${v} % ?`, `Set default commission to ${v}%?`)))
+              if (!Number.isNaN(v) && await confirmDialog(tr(`Passer la commission par défaut à ${v} % ?`, `Set default commission to ${v}%?`)))
                 act(() => adminFinanceAPI.setCommission(v), tr('Commission mise à jour', 'Commission updated'));
             }}>{tr('Enregistrer', 'Save')}</Button>
           </div>

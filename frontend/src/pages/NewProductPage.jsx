@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
 import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
 import { useTr } from '../lib/tr';
+import { confirmDialog } from '../components/ui/confirm';
 
 const UNITS = ['unité', 'kg', 'tonne', 'm²', 'm'];
 
@@ -268,7 +269,7 @@ export default function NewProductPage() {
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="py-6 px-6" disabled={loading}
-                  onClick={() => { if (window.confirm(tr('Abandonner cette fiche ? Le brouillon sera effacé.', 'Discard this listing? The draft will be deleted.'))) { localStorage.removeItem(DRAFT_KEY); navigate('/dashboard'); } }}>
+                  onClick={async () => { if (await confirmDialog(tr('Abandonner cette fiche ? Le brouillon sera effacé.', 'Discard this listing? The draft will be deleted.'), { danger: true })) { localStorage.removeItem(DRAFT_KEY); navigate('/dashboard'); } }}>
                   {tr('Annuler', 'Cancel')}
                 </Button>
                 <Button type="submit" className="flex-1 py-6 text-lg" disabled={loading}>

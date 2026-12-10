@@ -6,6 +6,7 @@ import { blogAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { coverSrc } from './shared';
 import { useTr } from '../../lib/tr';
+import { confirmDialog } from '../ui/confirm';
 
 // Les actualités de l'admin sont les articles du blog public (/blog) : une seule source,
 // ce qui est publié ici est exactement ce que voient les visiteurs.
@@ -95,7 +96,7 @@ const ActualitesTab = () => {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm(t('admin.news.delCfm'))) return;
+    if (!(await confirmDialog(t('admin.news.delCfm'), { danger: true }))) return;
     try { await blogAPI.remove(id); toast.success(t('admin.news.deleted')); if (editId === id) cancelForm(); await load(); }
     catch { toast.error(t('admin.err')); }
   }

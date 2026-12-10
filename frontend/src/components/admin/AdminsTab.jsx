@@ -3,6 +3,7 @@ import { useLocale } from '../../context/LocaleContext';
 import { adminMgmtAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { useTr } from '../../lib/tr';
+import { confirmDialog } from '../ui/confirm';
 
 const ROLE_KEYS = ['superadmin', 'moderator', 'support', 'finance'];
 const ROLE_COLORS = {
@@ -52,14 +53,14 @@ const AdminsTab = ({ currentAdminId }) => {
   }
 
   async function handleDeactivate(admin) {
-    if (!window.confirm(`${t('admin.admins.deactivate_confirm')} ${admin.full_name} ?`)) return;
+    if (!(await confirmDialog(`${t('admin.admins.deactivate_confirm')} ${admin.full_name} ?`, { danger: true }))) return;
     try { await adminMgmtAPI.deactivateAdmin(admin.id); toast.success(t('admin.admins.deactivate')); load(); }
     catch (err) { toast.error(err.response?.data?.detail || tr('Erreur', 'Error')); }
   }
 
   async function handleRoleChange(admin, newRole) {
     const roleLabel = ROLES.find(r => r.value === newRole)?.label || newRole;
-    if (!window.confirm(`${t('admin.admins.role_confirm')} ${admin.full_name} → "${roleLabel}" ?`)) return;
+    if (!(await confirmDialog(`${t('admin.admins.role_confirm')} ${admin.full_name} → "${roleLabel}" ?`))) return;
     try { await adminMgmtAPI.updateAdmin(admin.id, { admin_role: newRole }); toast.success(t('admin.admins.role_updated')); load(); }
     catch { toast.error(tr('Erreur', 'Error')); }
   }

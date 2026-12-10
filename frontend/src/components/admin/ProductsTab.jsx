@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Skeleton } from '../ui/skeleton';
 import { BACKEND_URL } from './shared';
 import { useTr } from '../../lib/tr';
+import { confirmDialog } from '../ui/confirm';
 
 const OrphanProductsPanel = () => {
   const tr = useTr();
@@ -23,7 +24,7 @@ const OrphanProductsPanel = () => {
   };
 
   const deleteAll = async () => {
-    if (!window.confirm(tr(`Supprimer ${orphans?.total_orphan_products} produit(s) orphelins ? Action irréversible.`, `Delete ${orphans?.total_orphan_products} orphan product(s)? This cannot be undone.`))) return;
+    if (!(await confirmDialog(tr(`Supprimer ${orphans?.total_orphan_products} produit(s) orphelins ? Action irréversible.`, `Delete ${orphans?.total_orphan_products} orphan product(s)? This cannot be undone.`), { danger: true }))) return;
     setBusy(true);
     try {
       const r = await adminAPI.deleteOrphanProducts();

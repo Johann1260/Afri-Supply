@@ -16,6 +16,7 @@ import LotRFQView from '../components/rfq/LotRFQView';
 import { formatPrice } from '../lib/utils';
 import { toast } from 'sonner';
 import { useTr, useLoc } from '../lib/tr';
+import { confirmDialog } from '../components/ui/confirm';
 
 // ── status helpers ────────────────────────────────────────────────────────────
 const STATUS_COLOR = {
@@ -262,7 +263,7 @@ export default function RFQDetailPage() {
   }
 
   async function handleCancel() {
-    if (!window.confirm(t('rfq.cancel.confirm'))) return;
+    if (!(await confirmDialog(t('rfq.cancel.confirm'), { danger: true }))) return;
     setCancelling(true);
     try {
       await rfqAPI.cancel(rfqId);

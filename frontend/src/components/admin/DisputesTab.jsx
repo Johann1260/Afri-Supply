@@ -8,6 +8,7 @@ import { useTr, apiError } from '../../lib/tr';
 import { formatPrice, formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
 import DisputeThread from '../orders/DisputeThread';
+import { confirmDialog } from '../ui/confirm';
 
 /** Litiges : les plus anciens d'abord ; décision motivée (remboursement total, partiel ou versement). */
 const DisputesTab = () => {
@@ -25,7 +26,7 @@ const DisputesTab = () => {
     if (x.note.trim().length < 5) { toast.error(tr('Expliquez la décision (visible des deux parties)', 'Explain the decision')); return; }
     const body = { decision: x.decision, note: x.note.trim() };
     if (x.decision === 'refund_partial') body.refund_amount = parseFloat(x.amount);
-    if (!window.confirm(tr('Appliquer cette décision ? Elle est définitive.', 'Apply this decision? It is final.'))) return;
+    if (!(await confirmDialog(tr('Appliquer cette décision ? Elle est définitive.', 'Apply this decision? It is final.'), { danger: true }))) return;
     setBusy(true);
     try { await adminAPI.resolveDispute(d.id, body); toast.success(tr('Litige tranché', 'Dispute resolved')); load(); }
     catch (e) { toast.error(apiError(e, tr('Décision impossible', 'Could not resolve'))); }

@@ -7,6 +7,7 @@ import { adminMgmtAPI } from '../../lib/api';
 import { toast } from 'sonner';
 import { StatusBadge } from './shared';
 import { useTr } from '../../lib/tr';
+import { confirmDialog } from '../ui/confirm';
 
 const USERS_PER_PAGE = 15;
 
@@ -40,7 +41,7 @@ const UserActions = ({ u, onRefresh }) => {
       )}
       {u.account_status !== 'banned' && (
         <button disabled={busy}
-          onClick={() => { if (!window.confirm(`${t('admin.action.ban_confirm')} ${u.full_name} ?`)) return; run(() => adminMgmtAPI.banUser(u.id), t('admin.action.ban')); }}
+          onClick={async () => { if (!(await confirmDialog(`${t('admin.action.ban_confirm')} ${u.full_name} ?`, { danger: true }))) return; run(() => adminMgmtAPI.banUser(u.id), t('admin.action.ban')); }}
           className="px-3 py-1.5 md:px-2 md:py-1 bg-red-100 text-red-700 rounded text-xs font-medium hover:bg-red-200 disabled:opacity-50">
           {t('admin.action.ban')}
         </button>

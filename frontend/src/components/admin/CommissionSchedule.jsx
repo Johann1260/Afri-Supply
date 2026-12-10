@@ -6,6 +6,7 @@ import { adminFinanceAPI } from '../../lib/api';
 import { useTr, apiError } from '../../lib/tr';
 import { formatDate } from '../../lib/utils';
 import { toast } from 'sonner';
+import { confirmDialog } from '../ui/confirm';
 
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -19,12 +20,12 @@ export default function CommissionSchedule({ com, onChange }) {
     const categories = Object.fromEntries(Object.entries(form.cats).filter(([, v]) => v !== '').map(([k, v]) => [k, parseFloat(v)]));
     const body = { effective_date: form.date, note: form.note, categories };
     if (form.default !== '') body.default = parseFloat(form.default);
-    if (!window.confirm(tr('Publier cette grille ? Tous les fournisseurs seront prévenus.', 'Publish? All suppliers will be notified.'))) return;
+    if (!(await confirmDialog(tr('Publier cette grille ? Tous les fournisseurs seront prévenus.', 'Publish this grid? All suppliers will be notified.')))) return;
     try { await adminFinanceAPI.scheduleCommission(body); toast.success(tr('Grille publiée', 'Grid published')); onChange(); }
     catch (e) { toast.error(apiError(e, tr('Publication impossible', 'Could not publish'))); }
   };
   const cancel = async () => {
-    if (!window.confirm(tr('Annuler la grille annoncée ? Les fournisseurs seront prévenus.', 'Cancel the announced grid?'))) return;
+    if (!(await confirmDialog(tr('Annuler la grille annoncée ? Les fournisseurs seront prévenus.', 'Cancel the announced grid? Suppliers will be notified.'), { danger: true }))) return;
     try { await adminFinanceAPI.cancelSchedule(); toast.success(tr('Grille annulée', 'Cancelled')); onChange(); }
     catch (e) { toast.error(apiError(e, tr('Impossible', 'Failed'))); }
   };
