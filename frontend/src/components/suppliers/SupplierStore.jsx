@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Star, MapPin, Calendar, SealCheck, ChatCircle, FileText, Package, ShieldCheck, Buildings,
-  Users, CircleNotch, ArrowDown, MagnifyingGlass, Truck, IdentificationCard,
+  Users, CircleNotch, ArrowDown, MagnifyingGlass, Truck, IdentificationCard, CaretRight,
 } from '@phosphor-icons/react';
 import { Layout } from '../layout';
 import { ProductGrid } from '../products';
@@ -174,13 +174,25 @@ export default function SupplierStore({ slug }) {
                   </div>
                 )}
               </div>
-              <div className="flex md:flex-col gap-2 md:w-60 shrink-0 md:[&>a]:whitespace-nowrap">
-                <Link to="/rfq" className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold h-11 px-5 shadow-md shadow-accent/25 transition-colors">
-                  <FileText size={18} /><span className="sm:hidden">{tr('Devis', 'Quote')}</span><span className="hidden sm:inline">{tr('Demander un devis', 'Request a quote')}</span>
-                </Link>
-                <Link to={`/messages/${s.id}`} className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 hover:border-slate-900 text-slate-800 font-semibold h-11 px-5 transition-colors">
-                  <ChatCircle size={18} />{tr('Contacter', 'Contact')}
-                </Link>
+              {/* Actions : un bloc à part, deux boutons de même gabarit, le devis en premier */}
+              <div className="shrink-0 md:w-64 md:rounded-2xl md:bg-slate-50 md:border md:border-slate-100 md:p-3">
+                <div className="flex md:flex-col gap-2">
+                  <Link to="/rfq"
+                    className="group flex-1 inline-flex items-center gap-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold h-12 pl-2 pr-4 shadow-[0_8px_20px_-10px_rgba(255,106,0,0.7)] hover:-translate-y-px transition-all">
+                    <span className="w-8 h-8 shrink-0 rounded-lg bg-white/20 flex items-center justify-center"><FileText size={18} weight="bold" /></span>
+                    <span className="flex-1 text-left whitespace-nowrap"><span className="sm:hidden">{tr('Devis', 'Quote')}</span><span className="hidden sm:inline">{tr('Demander un devis', 'Request a quote')}</span></span>
+                    <CaretRight size={14} weight="bold" className="hidden md:block opacity-70 group-hover:translate-x-0.5 transition-transform" />
+                  </Link>
+                  <Link to={`/messages/${s.id}`}
+                    className="group flex-1 inline-flex items-center gap-3 rounded-xl bg-white border border-slate-200 hover:border-primary/40 hover:bg-primary/5 text-primary font-semibold h-12 pl-2 pr-4 transition-colors">
+                    <span className="w-8 h-8 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center"><ChatCircle size={18} weight="duotone" /></span>
+                    <span className="flex-1 text-left whitespace-nowrap">{tr('Contacter', 'Contact')}</span>
+                    <CaretRight size={14} weight="bold" className="hidden md:block opacity-50 group-hover:translate-x-0.5 transition-transform" />
+                  </Link>
+                </div>
+                <p className="hidden md:flex items-center justify-center gap-1.5 mt-2.5 text-[11px] text-slate-500">
+                  <ShieldCheck size={13} weight="fill" className="text-emerald-600" />{tr('Paiement protégé par AfriSupply', 'Payment protected by AfriSupply')}
+                </p>
               </div>
             </div>
 
