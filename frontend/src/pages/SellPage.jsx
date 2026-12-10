@@ -55,7 +55,7 @@ const SellPage = () => {
               <div>
                 <p className="text-accent-light text-xs font-semibold uppercase tracking-wider">{tr('Pour les fournisseurs', 'For suppliers')}</p>
                 <h1 className="font-heading font-black text-3xl sm:text-5xl max-w-2xl leading-tight mt-2">
-                  {tr('Vendez aux entreprises du Cameroun, payé à coup sûr.', 'Sell to businesses in Cameroon, with guaranteed payment.')}
+                  {tr('Vendez aux entreprises du Cameroun.', 'Sell to businesses in Cameroon.')}
                 </h1>
                 <p className="mt-4 text-white/80 max-w-xl text-lg">
                   {tr("Pas d'abonnement : 5 % sur la marchandise vendue, rien d'autre.", 'No subscription: 5% on goods sold, nothing else.')}

@@ -39,6 +39,9 @@ const T = {
     'nav.register2':    "Devenir Fournisseur",
     'nav.register3':    "Devenir Acheteur",
     'nav.tagline':      "Marketplace B2B industrielle du Cameroun",
+    'topbar.delivery':  "livraison sur site et chantier",
+    'topbar.language':  "Langue",
+    'topbar.sell':      "Vendre sur AfriSupply",
 
     // ── Commun ──────────────────────────────────────────────────────────────
     'common.loading':   'Chargement...',
@@ -1251,6 +1254,9 @@ const T = {
     'nav.register2':    'Become a Supplier',
     'nav.register3':    'Become a Buyer',
     'nav.tagline':      "B2B industrial marketplace in Cameroon",
+    'topbar.delivery':  "delivery to your site",
+    'topbar.language':  "Language",
+    'topbar.sell':      "Sell on AfriSupply",
 
     // ── Commun ──────────────────────────────────────────────────────────────
     'common.loading':   'Loading...',

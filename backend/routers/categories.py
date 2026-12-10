@@ -36,7 +36,7 @@ async def public_stats(session: AsyncSession = Depends(get_session)):
     """Comptages réels affichés sur le site. Le frontend masque un chiffre nul."""
     cached = await cache_get("stats:public")
     if cached: return cached
-    from db.models import Order, User
+    from db.models import Order, Quotation, RFQ, User
     active_supplier = select(User.id).where(User.user_type == "supplier", User.account_status == "active")
     row = (await session.execute(select(
         select(func.count()).select_from(User).where(User.user_type == "supplier",
@@ -46,8 +46,11 @@ async def public_stats(session: AsyncSession = Depends(get_session)):
             Product.supplier_id.in_(active_supplier)).scalar_subquery(),
         select(func.count()).select_from(Category).scalar_subquery(),
         select(func.count()).select_from(Order).where(Order.status.in_(("delivered", "completed"))).scalar_subquery(),
+        select(func.count()).select_from(RFQ).scalar_subquery(),
+        select(func.count()).select_from(Quotation).scalar_subquery(),
     ))).one()
     data = {"suppliers": row[0], "products": row[1], "categories": row[2], "orders_delivered": row[3],
+            "rfqs": row[4], "quotes": row[5],
             "countries": ["Cameroun"]}
     await cache_set("stats:public", data, 600)
     return data

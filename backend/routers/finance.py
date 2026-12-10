@@ -280,7 +280,14 @@ async def finance_summary(u: dict = Depends(require_perm("view_orders")), sessio
     payouts = dict((await session.execute(select(Payout.status, _sum(Payout.net)).group_by(Payout.status))).all())
     commission = (await session.execute(select(_sum(Payout.commission)))).scalar()
     refunds = dict((await session.execute(select(Refund.status, _sum(Refund.amount)).group_by(Refund.status))).all())
+    # Commission sur toutes les commandes passées (hors annulées et remboursées) : la part déjà
+    # encaissée (reversements créés) et celle qui reste à valider (pas encore encaissée).
+    placed = (await session.execute(select(_sum(Order.commission_amount), func.count(Order.id))
+                                    .where(Order.status.not_in(("cancelled", "refunded"))))).one()
+    to_validate = max(Decimal(placed[0]) - Decimal(commission), Decimal(0))
     return {"escrowed": float(escrow[0]), "escrowed_orders": escrow[1],
+            "commission_all_orders": float(placed[0]), "orders_placed": placed[1],
+            "commission_to_validate": float(to_validate),
             "payouts_due": float(payouts.get("due", 0)), "payouts_in_transfer": float(payouts.get("batched", 0)),
             "payouts_paid": float(payouts.get("paid", 0)), "commission_earned": float(commission),
             "refunds_pending": float(refunds.get("pending", 0)), "refunds_paid": float(refunds.get("completed", 0))}

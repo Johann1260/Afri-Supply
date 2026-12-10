@@ -17,6 +17,18 @@ import RfqAttachments from './RfqAttachments';
 
 const MODES = { standard: ['Ouverte à tous', 'Open to all'], express: ['Express (fournisseurs invités)', 'Express (invited suppliers)'], accompanied: ['Sourcing accompagné', 'Assisted sourcing'] };
 
+// Lignes regroupées par lot (nom du lot), dans l'ordre de saisie ; une ancienne demande sans nom de lot
+// garde une ligne par lot.
+const groupLots = (lots = [], tr) => {
+  const out = [];
+  lots.forEach((l) => {
+    const name = l.lot_group || `${tr('Lot', 'Lot')} ${l.position}`;
+    const g = out.find(([n]) => n === name);
+    if (g) g[1].push(l); else out.push([name, [l]]);
+  });
+  return out;
+};
+
 /** Demande de devis par lots : questions-réponses, devis par lot (fournisseur), comparatif pondéré et attribution (acheteur). */
 const LotRFQView = ({ rfqId }) => {
   const tr = useTr();
@@ -133,24 +145,35 @@ const LotRFQView = ({ rfqId }) => {
 
         <RfqAttachments rfqId={rfqId} buyerId={d.buyer_id} />
 
-        {/* Lots */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-              <th className="text-left px-4 py-2">{tr('Lot', 'Lot')}</th><th className="text-left px-4 py-2">{tr('Quantité', 'Quantity')}</th>
-              <th className="text-left px-4 py-2 hidden sm:table-cell">{tr('Spécifications', 'Specs')}</th>
-              {d.can_quote && <th className="text-left px-4 py-2">{tr('Votre prix unitaire', 'Your unit price')}</th>}
+        {/* Lots : un tableau par lot, une ligne par produit */}
+        {groupLots(d.lots, tr).map(([name, lines]) => (
+        <div key={name} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <p className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 font-semibold text-sm text-slate-900">{name}
+            <span className="ml-2 text-xs font-normal text-slate-500">{lines.length} {tr(lines.length > 1 ? 'produits' : 'produit', lines.length > 1 ? 'products' : 'product')}</span></p>
+          <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[720px] table-fixed">
+            <thead className="text-xs text-slate-500"><tr className="border-b border-slate-100">
+              <th className="text-left px-3 py-2 w-14">{tr('Item', 'Item')}</th>
+              <th className="text-left px-3 py-2 w-[26%]">{tr('Désignation produit', 'Product description')}</th>
+              <th className="text-left px-3 py-2 w-24">{tr('Quantité', 'Quantity')}</th>
+              <th className="text-left px-3 py-2 w-20">{tr('Unité', 'Unit')}</th>
+              <th className="text-left px-3 py-2 w-24">{tr('Nuance', 'Grade')}</th>
+              <th className="text-left px-3 py-2">{tr('Spécifications', 'Specifications')}</th>
+              <th className="text-left px-3 py-2">{tr('Certificats attendus', 'Required certificates')}</th>
+              {d.can_quote && <th className="text-left px-3 py-2 w-44">{tr('Votre prix unitaire', 'Your unit price')}</th>}
             </tr></thead>
             <tbody className="divide-y">
-              {d.lots.map((l) => (
+              {lines.map((l, k) => (
                 <tr key={l.id} className="align-top">
-                  <td className="px-4 py-3 font-medium">{l.position}. {l.title}{l.target_price ? <p className="text-xs text-slate-400 font-normal">{tr('Prix cible', 'Target')} {formatPrice(l.target_price)}</p> : null}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">{l.quantity} {l.unit}</td>
-                  <td className="px-4 py-3 text-slate-500 hidden sm:table-cell whitespace-pre-line">{l.specifications || (!l.grade && !(l.certificates || []).length ? '—' : '')}
-                    {l.grade && <span className="block text-xs text-slate-700">{tr('Nuance', 'Grade')} : {l.grade}</span>}
-                    {(l.certificates || []).length > 0 && <span className="block text-xs text-slate-700">{tr('Certificats', 'Certificates')} : {l.certificates.join(', ')}</span>}</td>
+                  <td className="px-3 py-3 text-slate-500">{k + 1}</td>
+                  <td className="px-3 py-3 font-medium">{l.title}{l.target_price ? <p className="text-xs text-slate-400 font-normal">{tr('Prix cible', 'Target')} {formatPrice(l.target_price)}</p> : null}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{l.quantity}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{l.unit}</td>
+                  <td className="px-3 py-3">{l.grade || '—'}</td>
+                  <td className="px-3 py-3 text-slate-500 whitespace-pre-line">{l.specifications || '—'}</td>
+                  <td className="px-3 py-3 text-slate-500">{(l.certificates || []).join(', ') || '—'}</td>
                   {d.can_quote && (
-                    <td className="px-4 py-3 space-y-1 min-w-[160px]">
+                    <td className="px-3 py-3 space-y-1 min-w-[160px]">
                       <Input type="number" min="0" placeholder="XAF" value={quote.lines[l.id]?.unit_price ?? ''}
                         onChange={(e) => setQuote((q) => ({ ...q, lines: { ...q.lines, [l.id]: { ...q.lines[l.id], unit_price: e.target.value } } }))} />
                       <label className="flex items-center gap-1 text-xs text-slate-500">
@@ -168,7 +191,9 @@ const LotRFQView = ({ rfqId }) => {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
+        ))}
 
         {/* Formulaire de devis (fournisseur) */}
         {d.can_quote && (
@@ -248,7 +273,7 @@ const LotRFQView = ({ rfqId }) => {
             </div>
             {cmp.lots.map((lot) => (
               <div key={lot.id}>
-                <p className="text-sm font-medium mb-2">{lot.position}. {lot.title} <span className="text-slate-400 font-normal">· {lot.quantity} {lot.unit}</span></p>
+                <p className="text-sm font-medium mb-2">{lot.lot_group ? `${lot.lot_group} · ` : `${lot.position}. `}{lot.title} <span className="text-slate-400 font-normal">· {lot.quantity} {lot.unit}</span></p>
                 {lot.offers.length === 0 ? <p className="text-xs text-slate-400 mb-2">{tr('Aucune offre pour ce lot.', 'No offer for this lot.')}</p> : (
                   <div className="overflow-x-auto"><table className="w-full text-xs min-w-[560px]">
                     <thead className="text-slate-500"><tr>

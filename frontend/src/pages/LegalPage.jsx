@@ -144,7 +144,7 @@ d'omissions ou des résultats obtenus par l'usage de ces informations.`,
       heading: 'Contact',
       body: `Pour toute question relative au site :
 Email : contact@afrisupply.com
-Téléphone : +237 656 179 221
+Téléphone : +237 655 90 42 33
 Horaires : du lundi au vendredi, 8h–18h (WAT)`,
     },
   ],

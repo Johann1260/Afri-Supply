@@ -61,6 +61,7 @@ class LotIn(BaseModel):
     certificates: list[str] = Field(default_factory=list, max_length=10)     # B5.3 certificats exigés
     specifications: Optional[str] = Field(None, max_length=5000)
     target_price: Optional[float] = Field(None, ge=0)
+    group: Optional[str] = Field(None, max_length=120)                        # nom du lot (plusieurs produits)
 
 
 class LotRFQCreate(BaseModel):
@@ -71,7 +72,7 @@ class LotRFQCreate(BaseModel):
     delivery_deadline: Optional[date] = None
     closes_in_days: int = Field(7, ge=1, le=60)
     mode: str = Field("standard", pattern="^(standard|express|accompanied)$")
-    lots: list[LotIn] = Field(..., min_length=1, max_length=50)
+    lots: list[LotIn] = Field(..., min_length=1, max_length=200)
     attachments: list[str] = Field(default_factory=list, max_length=10)
 
 
@@ -169,7 +170,7 @@ async def create_lot_rfq(data: LotRFQCreate, request: Request, u: dict = Depends
                          session: AsyncSession = Depends(get_session)):
     if u.get("user_type") != "buyer":
         raise HTTPException(403, "Acheteur uniquement")
-    _no_contacts(data.title, data.description, *[(l.specifications or "") + " " + (l.grade or "") for l in data.lots])
+    _no_contacts(data.title, data.description, *[(l.specifications or "") + " " + (l.grade or "") + " " + (l.group or "") for l in data.lots])
     cid = parse_uuid(data.category_id) if data.category_id else None
     if data.mode == "express" and not cid:
         raise HTTPException(400, "Choisissez une famille de produits pour l'envoi express")
@@ -185,7 +186,7 @@ async def create_lot_rfq(data: LotRFQCreate, request: Request, u: dict = Depends
     for i, lot in enumerate(data.lots, 1):
         session.add(RFQLot(rfq_id=rfq.id, position=i, title=lot.title, quantity=lot.quantity, unit=lot.unit,
                            specifications=lot.specifications, grade=lot.grade,
-                           certificates=_clean_certs(lot.certificates),
+                           certificates=_clean_certs(lot.certificates), lot_group=(lot.group or "").strip() or None,
                            target_price=Decimal(str(lot.target_price)) if lot.target_price is not None else None))
     invited = 0
     if data.mode == "express":
@@ -449,7 +450,7 @@ async def comparison_pdf(rfq_id: str, request: Request, w_price: float = Query(6
              Paragraph(f"{rfq.title} · pondération prix {w_price:.0f} / délai {w_delay:.0f} / note {w_rating:.0f}",
                        st["Normal"]), Spacer(1, 4 * mm)]
     for lot in data["lots"]:
-        story.append(Paragraph(f"<b>Lot {lot['position']} — {lot['title']}</b> ({lot['quantity']} {lot['unit']})", st["Normal"]))
+        story.append(Paragraph(f"<b>{lot.get('lot_group') or 'Lot ' + str(lot['position'])} — {lot['title']}</b> ({lot['quantity']} {lot['unit']})", st["Normal"]))
         rows = [["Fournisseur", "Prix unit.", "Total", "Délai (j)", "Livraison", "Conforme", "Note", "Score"]]
         rows += [[o["supplier"], f"{o['unit_price']:,.0f}", f"{o['total']:,.0f}", o["delivery_time_days"],
                   f"{o['delivery_fee']:,.0f}", "oui" if o["compliant"] else "NON", o["rating"], o["score"]]
@@ -497,7 +498,7 @@ async def award_lots(rfq_id: str, data: AwardIn, u: dict = Depends(get_current_u
                       payment_method="rfq", subtotal=subtotal, delivery_fee=quote.delivery_fee,
                       total=subtotal + quote.delivery_fee, shipping_address=rfq.delivery_location,
                       notes=f"Demande {rfq.rfq_number}" + (f" — livraison avant {rfq.delivery_deadline}" if rfq.delivery_deadline else ""))
-        order.items = [OrderItem(product_name=f"Lot {lot.position} — {lot.title}", unit=lot.unit,
+        order.items = [OrderItem(product_name=f"{lot.lot_group or f'Lot {lot.position}'} — {lot.title}", unit=lot.unit,
                                  quantity=l.quantity, price=l.unit_price) for lot, l in lines]
         session.add(order)
         orders.append(order)
@@ -555,7 +556,7 @@ class SourcingUpdate(BaseModel):
     delivery_deadline: Optional[date] = None
     category_id: Optional[str] = None
     # A3.4 découper en lots (remplace les lots tant qu'aucun devis n'est arrivé)
-    lots: Optional[list[LotIn]] = Field(None, min_length=1, max_length=50)
+    lots: Optional[list[LotIn]] = Field(None, min_length=1, max_length=200)
     # B5.5 pièces jointes relues
     approve_attachments: Optional[bool] = None
     # A3.8 annoter le comparatif : [{quotation_id, note}]
@@ -601,7 +602,7 @@ async def update_sourcing(rfq_id: str, data: SourcingUpdate, u: dict = Depends(r
         for i, lot in enumerate(data.lots, 1):
             session.add(RFQLot(rfq_id=rfq.id, position=i, title=lot.title, quantity=lot.quantity, unit=lot.unit,
                                specifications=lot.specifications, grade=lot.grade,
-                               certificates=_clean_certs(lot.certificates),
+                               certificates=_clean_certs(lot.certificates), lot_group=(lot.group or "").strip() or None,
                                target_price=Decimal(str(lot.target_price)) if lot.target_price is not None else None))
         rfq.quantity = sum(l.quantity for l in data.lots)
     if data.approve_attachments is not None:

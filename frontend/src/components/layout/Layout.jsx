@@ -31,7 +31,7 @@ const SCHEMA = {
   "name": "AfriSupply", "url": "https://afri-supply.vercel.app",
   "logo": "https://afri-supply.vercel.app/logo.png",
   "areaServed": ["CM"],
-  "contactPoint": { "@type": "ContactPoint", "telephone": "+237-656-179-221", "contactType": "customer service" }
+  "contactPoint": { "@type": "ContactPoint", "telephone": "+237-655-90-42-33", "contactType": "customer service" }
 };
 
 const useSEO = (pathname, locale) => {
@@ -61,7 +61,7 @@ const useSEO = (pathname, locale) => {
 // C1.6 : le message pré-rempli cite la page consultée (produit, demande, commande) pour l'équipe support
 const WhatsAppButton = ({ t }) => (
   <a
-    href={`https://wa.me/237656179221?text=${encodeURIComponent(`Bonjour, j'ai besoin d'aide sur AfriSupply. Page : ${typeof window !== 'undefined' ? window.location.href : ''}`)}`}
+    href={`https://wa.me/237655904233?text=${encodeURIComponent(`Bonjour, j'ai besoin d'aide sur AfriSupply. Page : ${typeof window !== 'undefined' ? window.location.href : ''}`)}`}
     target="_blank"
     rel="noopener noreferrer"
     aria-label={t('whatsapp.label')}

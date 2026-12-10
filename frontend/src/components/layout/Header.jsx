@@ -6,7 +6,7 @@ import { useLocale } from '../../context/LocaleContext';
 import {
   ShoppingCart, User, List, X, SignOut,
   Package, Heart, ChatCircle, Bell,
-  FileText, GearSix, ShieldWarning, Receipt, Globe, CaretDown
+  FileText, GearSix, ShieldWarning, Receipt, Globe
 } from '@phosphor-icons/react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -100,6 +100,25 @@ export const Header = () => {
   return (
     <header ref={headerRef} className={`sticky top-0 z-50 bg-white border-b border-slate-200 transition-shadow ${compact ? 'shadow-[0_4px_20px_-8px_rgba(3,65,104,0.25)]' : ''}`}
       onMouseLeave={closeMenu}>
+      {/* Bandeau : villes desservies, langue, vendre */}
+      <div className="bg-primary text-white text-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center gap-3">
+          <p className="flex-1 min-w-0 truncate text-white/80">
+            <span className="hidden md:inline">Douala · Yaoundé · Garoua · Bafoussam : </span>
+            {t('topbar.delivery')}
+          </p>
+          <div className="flex items-center gap-1" role="group" aria-label={t('topbar.language')}>
+            {['fr', 'en'].map((l, i) => (
+              <React.Fragment key={l}>
+                {i > 0 && <span className="text-white/30" aria-hidden="true">|</span>}
+                <button type="button" onClick={() => setLocale(l)} aria-pressed={locale === l}
+                  className={`px-1 font-semibold ${locale === l ? 'text-white' : 'text-white/50 hover:text-white'}`}>{l.toUpperCase()}</button>
+              </React.Fragment>
+            ))}
+          </div>
+          <Link to="/sell" className="hidden sm:inline font-semibold text-accent hover:text-white whitespace-nowrap">{t('topbar.sell')}</Link>
+        </div>
+      </div>
       {/* Ligne principale : logo, recherche, actions */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 lg:gap-6 h-16 sm:h-[68px]`}>
         <Link to="/" className="flex items-center flex-shrink-0" data-testid="logo-link">
@@ -112,12 +131,6 @@ export const Header = () => {
         </div>
 
         <div className="flex items-center shrink-0 gap-0.5 sm:gap-1 lg:gap-1.5 ml-auto">
-          {/* Langue */}
-          <button type="button" onClick={() => setLocale(locale === 'fr' ? 'en' : 'fr')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2 py-2 rounded-full text-sm text-slate-700 hover:text-accent hover:bg-slate-100 transition-colors"
-            title={locale === 'fr' ? 'Switch to English' : 'Passer en français'}>
-            <Globe className="w-5 h-5" /> <span className="hidden lg:inline">{locale === 'fr' ? 'Français' : 'English'}</span>
-          </button>
 
           {(!isAuthenticated || isBuyer) && (
             <Link to="/cart" className={iconBtn} data-testid="cart-link" aria-label="Panier">
@@ -265,7 +278,6 @@ export const Header = () => {
                   data-testid={`nav-${l.label.toLowerCase().replace(/\s/g,'-')}`}>
                   {l.icon && <List className="w-[18px] h-[18px]" />}
                   {l.label}
-                  <CaretDown className={`w-3 h-3 text-slate-400 transition-transform ${menu === l.menu ? 'rotate-180' : ''}`} />
                 </Link>
               </li>
             ))}

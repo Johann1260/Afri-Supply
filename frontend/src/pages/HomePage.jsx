@@ -4,7 +4,7 @@ import {
   CaretRight, ShieldCheck, SealCheck, Factory, Lightning, ArrowRight, CircleNotch, Handshake,
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
-import HeroSearch from '../components/search/HeroSearch';
+import HomeHero from '../components/home/HomeHero';
 import { categoriesAPI, productsAPI } from '../lib/api';
 import { categoryIcon } from '../lib/categoryIcons';
 import { withRetry } from '../lib/retry';
@@ -106,15 +106,7 @@ export default function HomePage() {
   return (
     <Layout>
       <div className="bg-slate-100/70 pb-12">
-        {/* Recherche */}
-        <div className="bg-gradient-to-br from-orange-50 via-white to-rose-50 border-b border-slate-200/70">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 pb-4 sm:py-8">
-            <h1 className="text-center font-heading font-bold text-base sm:text-2xl text-slate-900 mb-3 sm:mb-4">
-              Trouvez vos fournisseurs industriels au Cameroun
-            </h1>
-            <HeroSearch />
-          </div>
-        </div>
+        <HomeHero popular={popular} />
 
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           {/* Trois atouts */}

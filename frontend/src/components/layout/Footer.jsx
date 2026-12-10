@@ -63,11 +63,11 @@ export const Footer = () => {
                 contact@afrisupply.com
               </a>
               <a
-                href="tel:+237656179221"
+                href="tel:+237655904233"
                 className="flex items-center gap-3 text-white/70 hover:text-white transition-colors"
               >
                 <Phone className="w-5 h-5" />
-                +237 656 179 221
+                +237 655 90 42 33
               </a>
               <p className="flex items-center gap-3 text-white/70">
                 <MapPin className="w-5 h-5" />

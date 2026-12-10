@@ -45,6 +45,26 @@ const FinanceTab = () => {
   return (
     <div className="space-y-8">
       {sum && (
+        <section className="rounded-xl border-2 border-accent/40 bg-accent/5 p-5 grid sm:grid-cols-3 gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-accent">{tr('Commission à valider', 'Commission to validate')}</p>
+            <p className="font-heading font-black text-3xl text-slate-900 mt-1">{formatPrice(sum.commission_to_validate ?? 0)}</p>
+            <p className="text-xs text-slate-500 mt-1">{tr('Commission des commandes passées pas encore encaissée', 'Commission on placed orders not yet earned')}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">{tr('Commission sur toutes les commandes passées', 'Commission on all orders placed')}</p>
+            <p className="font-bold text-xl text-slate-900 mt-1">{formatPrice(sum.commission_all_orders ?? 0)}</p>
+            <p className="text-xs text-slate-400">{sum.orders_placed ?? 0} {tr('commandes, hors annulées et remboursées', 'orders, excluding cancelled and refunded')}</p>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500">{tr('Déjà encaissée', 'Already earned')}</p>
+            <p className="font-bold text-xl text-emerald-700 mt-1">{formatPrice(sum.commission_earned ?? 0)}</p>
+            <p className="text-xs text-slate-400">{tr('Reversements fournisseurs créés', 'Supplier payouts created')}</p>
+          </div>
+        </section>
+      )}
+
+      {sum && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[[tr('En séquestre', 'In escrow'), sum.escrowed, `${sum.escrowed_orders} ${tr('commandes', 'orders')}`],
             [tr('À reverser', 'Payouts due'), sum.payouts_due, ''],

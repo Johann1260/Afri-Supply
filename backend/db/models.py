@@ -520,6 +520,7 @@ class RFQLot(Base):
     target_price: Mapped[Optional[Decimal]]
     grade: Mapped[Optional[str]]                       # 0016 (B5.3)
     certificates: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    lot_group: Mapped[Optional[str]]                   # 0017 : nom du lot qui regroupe ce produit
 
 
 class RFQInvitation(Base):
