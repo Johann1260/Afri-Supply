@@ -13,6 +13,8 @@ import { productsAPI, categoriesAPI } from '../lib/api';
 import { toast } from 'sonner';
 import CategoryAttributesHint from '../components/products/CategoryAttributesHint';
 import { getImageUrl } from '../lib/utils';
+import { prepareImage, appendVideos } from '../lib/media';
+import ProductVideosInput from '../components/products/ProductVideosInput';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { useTr, useLoc } from '../lib/tr';
@@ -72,6 +74,9 @@ export default function EditProductPage() {
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
+  const [existingVideos, setExistingVideos] = useState([]);
+  const [videoItems, setVideoItems] = useState([]);
+  const [videoProgress, setVideoProgress] = useState({});
 
   const [specsVersion, setSpecsVersion] = useState(0);
   const [formData, setFormData] = useState({
@@ -101,6 +106,7 @@ export default function EditProductPage() {
           is_available: p.is_available !== false,
         });
         setExistingImages(p.images || []);
+        setExistingVideos(p.videos || []);
         setExtras(extrasFromProduct(p));
         setCategories(catRes.data || []);
       } catch (err) {
@@ -118,8 +124,8 @@ export default function EditProductPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleNewImageChange = (e) => {
-    const files = Array.from(e.target.files);
+  const handleNewImageChange = async (e) => {
+    const files = await Promise.all(Array.from(e.target.files).map(prepareImage));
     setImageFiles((prev) => [...prev, ...files]);
     setImagePreviews((prev) => [...prev, ...files.map((f) => URL.createObjectURL(f))]);
   };
@@ -155,6 +161,8 @@ export default function EditProductPage() {
       form.append('existing_images', JSON.stringify(existingImages || []));
       appendExtras(form, extras, { edit: true });
       imageFiles.forEach((file) => form.append('images', file));
+      form.append('existing_videos', JSON.stringify(existingVideos.map((v) => v.url)));
+      if (videoItems.length) await appendVideos(form, videoItems, (i, p) => setVideoProgress((s) => ({ ...s, [i]: p })));
       await productsAPI.update(id, form);
       toast.success(t('product.form.updated'));
       navigate(`/products/${id}`);
@@ -296,6 +304,8 @@ export default function EditProductPage() {
                   </div>
                 )}
               </div>
+
+              <ProductVideosInput existing={existingVideos} onExistingChange={setExistingVideos} items={videoItems} onItemsChange={setVideoItems} progress={videoProgress} />
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="py-6 px-6" disabled={saving} onClick={() => navigate(-1)}>

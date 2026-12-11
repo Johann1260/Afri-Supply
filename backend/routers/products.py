@@ -21,7 +21,10 @@ from services.delivery_service import OTHER_CITIES, canonical_city, pick_rate, r
 from services.cache_service import cache_get, cache_set, cache_del_pattern, CACHE_TTL
 from services.pdf_service import generate_product_pdf
 from services.bypass_service import generate_anonymous_id, localize_anonymous_id
-from services.storage_service import StorageError, delete_public, upload_document, upload_image as _upload_image
+from services.storage_service import (StorageError, check_product_video, delete_public, signed_video_upload,
+                                     upload_document, upload_image as _upload_image)
+from services.media_standard import (VIDEO_MAX_BYTES, VIDEO_MAX_PER_PRODUCT, VIDEO_MAX_SECONDS, VIDEO_TYPES,
+                                     standardize_image)
 from config import get_settings
 from slowapi import Limiter
 from services.rate_limit import make_limiter
@@ -331,9 +334,9 @@ async def _upload_images(images: List[UploadFile], owner_id: str, strict: bool) 
         if not (img.content_type and img.content_type.startswith("image/")):
             continue
         content = await img.read()
-        ext = Path(img.filename or ".jpg").suffix.lower()
         try:
-            urls.append(await _upload_image(content, f"{uuid.uuid4()}{ext}", owner_id))
+            # Toutes les photos au même format : carré 1200 px, fond blanc, WebP (services/media_standard.py)
+            urls.append(await _upload_image(standardize_image(content), f"{uuid.uuid4()}.webp", owner_id))
         except ValueError as e:
             if strict: raise HTTPException(400, str(e))
             # en édition : on ignore une image invalide
@@ -341,6 +344,58 @@ async def _upload_images(images: List[UploadFile], owner_id: str, strict: bool) 
             await delete_public(urls)
             raise HTTPException(502, str(e))
     return urls
+
+class VideoUploadIn(BaseModel):
+    filename: str = Field(..., max_length=200)
+    size: int = Field(..., gt=0)
+    duration: float = Field(..., gt=0)
+
+
+async def _attach_videos(raw: str, posters: List[UploadFile], owner_id: str) -> list[dict]:
+    """Vidéos envoyées par le navigateur (URL signée) → [{url, poster, duration}].
+    `raw` : JSON [{url, duration}] ; `posters` : une image de couverture par vidéo, dans le même ordre."""
+    try: items = json.loads(raw or "[]")
+    except (json.JSONDecodeError, ValueError): raise HTTPException(400, "Liste de vidéos illisible")
+    if not isinstance(items, list): raise HTTPException(400, "Liste de vidéos illisible")
+    if len(items) > VIDEO_MAX_PER_PRODUCT: raise HTTPException(400, f"Maximum {VIDEO_MAX_PER_PRODUCT} vidéos")
+    if len(posters) != len(items): raise HTTPException(400, "Chaque vidéo doit avoir son image de couverture")
+    out: list[dict] = []
+    for item, poster in zip(items, posters):
+        url, duration = (item or {}).get("url"), (item or {}).get("duration")
+        try:
+            duration = float(duration)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Durée de vidéo manquante")
+        if not 0 < duration <= VIDEO_MAX_SECONDS + 0.5:
+            raise HTTPException(400, f"Vidéo de {VIDEO_MAX_SECONDS} secondes maximum")
+        try:
+            await check_product_video(url, owner_id, VIDEO_MAX_BYTES)
+            poster_url = await _upload_image(standardize_image(await poster.read()), f"{uuid.uuid4()}.webp", owner_id)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except StorageError as e:
+            raise HTTPException(502, str(e))
+        out.append({"url": url, "poster": poster_url, "duration": round(duration, 1)})
+    return out
+
+
+def _video_files(videos: list[dict]) -> list[str]:
+    return [x for v in videos or [] for x in (v.get("url"), v.get("poster")) if x]
+
+
+@router.post("/videos/upload-url")
+@limiter.limit("20/minute")
+async def video_upload_url(request: Request, body: VideoUploadIn, u: dict = Depends(require_onboarding_supplier)):
+    """Prépare l'envoi direct d'une vidéo produit au stockage (règles : services/media_standard.py)."""
+    ext = Path(body.filename).suffix.lower()
+    if ext not in VIDEO_TYPES: raise HTTPException(400, "Format accepté : MP4, WebM ou MOV")
+    if body.size > VIDEO_MAX_BYTES: raise HTTPException(400, f"Vidéo trop volumineuse (max {VIDEO_MAX_BYTES // (1024 * 1024)} Mo)")
+    if body.duration > VIDEO_MAX_SECONDS + 0.5: raise HTTPException(400, f"Vidéo de {VIDEO_MAX_SECONDS} secondes maximum")
+    try:
+        return await signed_video_upload(u["id"], f"{uuid.uuid4()}{ext}")
+    except StorageError as e:
+        raise HTTPException(503, str(e))
+
 
 async def _delete_unused_images(session: AsyncSession, urls: list[str]) -> None:
     """Supprime du stockage les images qui ne sont plus référencées. Une ligne de commande
@@ -429,17 +484,19 @@ async def create_product(request: Request,
     lead_time_days: int=Form(3, ge=0, le=90), price_tiers: str=Form("[]"), norms: str=Form(""),
     promo_price: Optional[float]=Form(None, ge=0), promo_starts_at: Optional[str]=Form(None),
     promo_ends_at: Optional[str]=Form(None), documents: List[UploadFile]=File([]),
-    images: List[UploadFile]=File([]), u: dict=Depends(require_onboarding_supplier),
+    images: List[UploadFile]=File([]), videos: str=Form("[]"), video_posters: List[UploadFile]=File([]),
+    u: dict=Depends(require_onboarding_supplier),
     session: AsyncSession = Depends(get_session)):
     cid = await _check_category(session, category_id)
     image_urls = await _upload_images(images, u["id"], strict=True)
+    video_items = await _attach_videos(videos, video_posters, u["id"])
     try: specs = json.loads(specifications)
     except (json.JSONDecodeError, ValueError): specs = {}
     product = Product(
         name=sanitize(name, 200), description=sanitize(description, 5000),
         price=Decimal(str(price)), unit=unit, min_order_quantity=min_order_quantity,
         stock_quantity=stock_quantity, category_id=cid, specifications=specs if isinstance(specs, dict) else {},
-        images=image_urls, is_available=is_available, is_approved=False,
+        images=image_urls, videos=video_items, is_available=is_available, is_approved=False,
         supplier_id=parse_uuid(u["id"]))
     _apply_extras(product, lead_time_days=lead_time_days, price_tiers=price_tiers, norms=norms,
                   promo_price=promo_price, promo_starts_at=promo_starts_at, promo_ends_at=promo_ends_at)
@@ -462,7 +519,8 @@ async def update_product(request: Request, product_id: str,
     norms: Optional[str]=Form(None), promo_price: Optional[float]=Form(None, ge=0),
     promo_starts_at: Optional[str]=Form(None), promo_ends_at: Optional[str]=Form(None),
     clear_promo: bool=Form(False), existing_documents: Optional[str]=Form(None),
-    documents: List[UploadFile]=File([]),
+    documents: List[UploadFile]=File([]), existing_videos: Optional[str]=Form(None),
+    videos: str=Form("[]"), video_posters: List[UploadFile]=File([]),
     images: List[UploadFile]=File([]), u: dict=Depends(get_current_user),
     session: AsyncSession = Depends(get_session)):
     product = await _get_product_or_404(session, product_id)
@@ -472,10 +530,11 @@ async def update_product(request: Request, product_id: str,
     # seules les images déjà attachées à ce produit peuvent être conservées
     existing = [x for x in existing if isinstance(x, str) and x in (product.images or [])]
     new_urls = await _upload_images(images, u["id"], strict=False)
+    new_videos = await _attach_videos(videos, video_posters, u["id"])
     # F2.8 : stock, prix, disponibilité et promotion se modifient sans nouvelle revue ;
     # le contenu de la fiche (nom, description, famille, caractéristiques, photos) repasse en revue.
     before = (product.name, product.description, product.category_id, product.specifications, product.norms,
-              list(product.images or []), list(product.documents or []))
+              list(product.images or []), list(product.documents or []), list(product.videos or []))
     old_price = Decimal(product.price)
     if name: product.name = sanitize(name, 200)
     if description is not None: product.description = sanitize(description, 5000)
@@ -511,8 +570,17 @@ async def update_product(request: Request, product_id: str,
     if existing or new_urls:
         removed = [x for x in (product.images or []) if x not in existing]
         product.images = existing + new_urls
+    if existing_videos is not None or new_videos:
+        try: keep_urls = json.loads(existing_videos or "[]")
+        except (json.JSONDecodeError, ValueError): keep_urls = []
+        kept = [v for v in (product.videos or []) if v.get("url") in keep_urls]
+        if len(kept) + len(new_videos) > VIDEO_MAX_PER_PRODUCT:
+            await delete_public(_video_files(new_videos))
+            raise HTTPException(400, f"Maximum {VIDEO_MAX_PER_PRODUCT} vidéos")
+        removed += _video_files([v for v in (product.videos or []) if v not in kept])
+        product.videos = kept + new_videos
     after = (product.name, product.description, product.category_id, product.specifications, product.norms,
-             list(product.images or []), list(product.documents or []))
+             list(product.images or []), list(product.documents or []), list(product.videos or []))
     if product.is_approved and after != before:
         product.is_approved, product.reject_reason = False, None
     await session.commit()
@@ -528,7 +596,7 @@ async def delete_product(product_id: str, u: dict=Depends(get_current_user),
     product = await _get_product_or_404(session, product_id)
     if str(product.supplier_id) != u["id"]: raise HTTPException(403, "Accès refusé")
     # Les lignes de commande gardent leur instantané (product_id → NULL), panier/favoris suivent.
-    images = list(product.images or [])
+    images = list(product.images or []) + _video_files(product.videos)
     await session.delete(product)
     await session.commit()
     await _delete_unused_images(session, images)

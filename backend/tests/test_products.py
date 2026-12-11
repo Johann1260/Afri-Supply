@@ -6,6 +6,14 @@ from db.session import get_sessionmaker
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
+def real_png(w=800, h=500) -> bytes:
+    import io as _io
+    from PIL import Image
+    buf = _io.BytesIO()
+    Image.new("RGB", (w, h), (200, 30, 30)).save(buf, "PNG")
+    return buf.getvalue()
+
+
 class TestProductsList:
     async def test_get_products(self, client, product):
         r = await client.get("/api/products")
@@ -70,9 +78,30 @@ class TestProductCRUD:
     async def test_create_product_with_image(self, client, supplier, category):
         r = await client.post("/api/products", headers=supplier["headers"],
                               data={"name": "Avec image", "price": "100", "category_id": category["id"]},
-                              files=[("images", ("a.png", PNG, "image/png"))])
+                              files=[("images", ("a.png", real_png(), "image/png"))])
         assert r.status_code == 200, r.text
         assert len(r.json()["images"]) == 1
+        assert r.json()["images"][0].endswith(".webp")  # photo réécrite au format standard
+
+    async def test_create_product_tiny_image_rejected(self, client, supplier, category):
+        r = await client.post("/api/products", headers=supplier["headers"],
+                              data={"name": "Minuscule", "price": "100", "category_id": category["id"]},
+                              files=[("images", ("a.png", real_png(120, 120), "image/png"))])
+        assert r.status_code == 400
+
+    async def test_video_without_poster_rejected(self, client, supplier, category):
+        r = await client.post("/api/products", headers=supplier["headers"],
+                              data={"name": "Vidéo", "price": "100", "category_id": category["id"],
+                                    "videos": '[{"url": "https://x/v.mp4", "duration": 10}]'})
+        assert r.status_code == 400
+
+    async def test_video_upload_url_rules(self, client, supplier):
+        bad = await client.post("/api/products/videos/upload-url", headers=supplier["headers"],
+                                json={"filename": "v.avi", "size": 1000, "duration": 10})
+        assert bad.status_code == 400
+        long = await client.post("/api/products/videos/upload-url", headers=supplier["headers"],
+                                 json={"filename": "v.mp4", "size": 1000, "duration": 300})
+        assert long.status_code == 400
 
     async def test_create_product_fake_image_rejected(self, client, supplier, category):
         r = await client.post("/api/products", headers=supplier["headers"],

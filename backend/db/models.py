@@ -123,6 +123,8 @@ class Product(Base):
     price_tiers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     norms: Mapped[Optional[str]]
     documents: Mapped[list[str]] = mapped_column(server_default=EMPTY_TEXT_ARRAY)
+    # migration 0019 : [{url, poster, duration}]
+    videos: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     promo_price: Mapped[Optional[Decimal]]
     promo_starts_at: Mapped[Optional[datetime]]
     promo_ends_at: Mapped[Optional[datetime]]

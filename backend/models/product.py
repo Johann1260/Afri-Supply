@@ -30,6 +30,7 @@ class ProductOut(BaseModel):
     price: float; unit: str; min_order_quantity: int; stock_quantity: int
     specifications: Optional[Dict[str,Any]]=None
     images: List[str] = []
+    videos: List[Dict[str, Any]] = []
     is_available: bool; rating: float = 0.0; review_count: int = 0
     lead_time_days: int = 3
     price_tiers: List[Dict[str, Any]] = []

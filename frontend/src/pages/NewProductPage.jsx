@@ -11,6 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { productsAPI, categoriesAPI } from '../lib/api';
 import { getImageUrl } from '../lib/utils';
+import { prepareImage, appendVideos } from '../lib/media';
+import ProductVideosInput from '../components/products/ProductVideosInput';
 import { useLocale } from '../context/LocaleContext';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
@@ -98,6 +100,8 @@ export default function NewProductPage() {
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState([]);
   const [imageFiles, setImageFiles] = useState([]);
+  const [videoItems, setVideoItems] = useState([]);
+  const [videoProgress, setVideoProgress] = useState({});
   const [imagePreviews, setImagePreviews] = useState([]);
 
   // U.12 : brouillon de fiche conservé dans le navigateur (hors photos)
@@ -122,8 +126,8 @@ export default function NewProductPage() {
     setFormData((p) => ({ ...p, [name]: value }));
   };
 
-  const handleImageChange = (e) => {
-    const files = Array.from(e.target.files);
+  const handleImageChange = async (e) => {
+    const files = await Promise.all(Array.from(e.target.files).map(prepareImage));
     setImageFiles((p) => [...p, ...files]);
     setImagePreviews((p) => [...p, ...files.map((f) => URL.createObjectURL(f))]);
   };
@@ -155,6 +159,7 @@ export default function NewProductPage() {
       form.append('is_available', formData.is_available);
       appendExtras(form, extras);
       imageFiles.forEach((f) => form.append('images', f));
+      if (videoItems.length) await appendVideos(form, videoItems, (i, p) => setVideoProgress((s) => ({ ...s, [i]: p })));
 
       const res = await productsAPI.create(form);
       toast.success(t('product.form.added'));
@@ -267,6 +272,8 @@ export default function NewProductPage() {
                   </div>
                 )}
               </div>
+
+              <ProductVideosInput items={videoItems} onItemsChange={setVideoItems} progress={videoProgress} />
 
               <div className="flex gap-3">
                 <Button type="button" variant="outline" className="py-6 px-6" disabled={loading}

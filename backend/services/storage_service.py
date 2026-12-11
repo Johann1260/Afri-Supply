@@ -28,12 +28,14 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 PRODUCT_IMAGES = "product-images"
+PRODUCT_VIDEOS = "product-videos"   # migration 0019 : envoi direct du navigateur (URL signée)
 BLOG_MEDIA = "blog-media"
 COMPANY_DOCUMENTS = "company-documents"
-PUBLIC_BUCKETS = {PRODUCT_IMAGES, BLOG_MEDIA}
+PUBLIC_BUCKETS = {PRODUCT_IMAGES, PRODUCT_VIDEOS, BLOG_MEDIA}
 
 # Dossiers du repli local (publics : sous le montage statique /uploads)
-_LOCAL_PUBLIC = {PRODUCT_IMAGES: Path("uploads/products"), BLOG_MEDIA: Path("uploads/blog")}
+_LOCAL_PUBLIC = {PRODUCT_IMAGES: Path("uploads/products"), PRODUCT_VIDEOS: Path("uploads/product-videos"),
+                 BLOG_MEDIA: Path("uploads/blog")}
 _LOCAL_PRIVATE = Path("private_uploads/documents")
 
 MAX_IMAGE_SIZE = 5 * 1024 * 1024     # 5 Mo
@@ -124,6 +126,46 @@ async def upload_image(content: bytes, filename: str, owner_id: str) -> str:
     """Image produit → URL publique. `filename` doit déjà être unique (uuid)."""
     _, ct = _check(content, filename, IMAGE_TYPES, MAX_IMAGE_SIZE, "Image")
     return await store(PRODUCT_IMAGES, f"{owner_id}/{filename}", content, ct)
+
+
+async def signed_video_upload(owner_id: str, filename: str) -> dict:
+    """Vidéo produit : URL d'envoi signée, à usage unique, vers « product-videos/<owner>/<fichier> ».
+    Le navigateur envoie le fichier directement au stockage : une vidéo dépasse la taille de requête
+    acceptée par l'API (4,5 Mo). Le bucket impose lui-même type et taille (migration 0019)."""
+    if not settings.storage_enabled:
+        raise StorageError("Envoi de vidéos indisponible sans stockage Supabase")
+    path = f"{owner_id}/{filename}"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.post(f"{_base()}/object/upload/sign/{PRODUCT_VIDEOS}/{quote(path)}", headers=_headers())
+    except httpx.HTTPError as e:
+        raise StorageError(f"Stockage injoignable : {e}") from e
+    if r.status_code >= 300:
+        logger.error(f"Signed video upload failed: {r.status_code} {r.text[:200]}")
+        raise StorageError("Impossible de préparer l'envoi de la vidéo")
+    signed = r.json().get("url") or ""
+    return {"upload_url": f"{_base()}{signed}" if signed.startswith("/") else signed,
+            "url": public_url(PRODUCT_VIDEOS, path)}
+
+
+async def check_product_video(url: str, owner_id: str, max_bytes: int) -> None:
+    """Vérifie qu'une vidéo annoncée est bien dans le dossier du fournisseur, envoyée, et dans les limites."""
+    parsed = _split_public(url or "")
+    if not parsed or parsed[0] != PRODUCT_VIDEOS or not parsed[1].startswith(f"{owner_id}/"):
+        raise ValueError("Vidéo inconnue")
+    if not settings.storage_enabled:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.head(url)
+    except httpx.HTTPError as e:
+        raise StorageError(f"Stockage injoignable : {e}") from e
+    if r.status_code >= 300:
+        raise ValueError("Vidéo introuvable : l'envoi n'est pas allé au bout")
+    if int(r.headers.get("content-length") or 0) > max_bytes:
+        raise ValueError("Vidéo trop volumineuse")
+    if not (r.headers.get("content-type") or "").startswith("video/"):
+        raise ValueError("Ce fichier n'est pas une vidéo")
 
 
 async def upload_document(content: bytes, filename: str, owner_id: str) -> str:

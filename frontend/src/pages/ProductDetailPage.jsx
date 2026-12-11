@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Heart, Star, Minus, Plus, MapPin, Package,
   Truck, Shield, ChatCircle, CaretLeft, FileText, FilePdf, CheckCircle, SealCheck,
+  Play,
 } from '@phosphor-icons/react';
 import { Layout } from '../components/layout';
 import { ProductGrid } from '../components/products';
@@ -169,7 +170,11 @@ const ProductDetailPage = () => {
   const name = product ? tf(product, 'name') : '';
   const supplierName = product ? localizeAnon(product.supplier_company || product.supplier_name) : '';
   const total = product ? unitPriceFor(product, quantity) * quantity : 0;
-  const images = product?.images || [];
+  // Galerie : photos puis vidéos, toutes dans le même cadre carré
+  const media = product ? [...(product.images || []).map((src) => ({ kind: 'image', src })),
+    ...(product.videos || []).map((v) => ({ kind: 'video', src: v.url, poster: v.poster }))] : [];
+  const images = media;
+  const current = media[selectedImage];
   // « Produits similaires » sans répéter ceux déjà montrés pour le même fournisseur
   const similar = relatedProducts.filter((x) => !supplierProducts.some((y) => y.id === x.id));
 
@@ -218,18 +223,27 @@ const ProductDetailPage = () => {
             <div className="flex flex-col-reverse lg:flex-row gap-3 lg:self-start lg:sticky lg:top-[128px]">
               {images.length > 1 && (
                 <div className="flex lg:flex-col gap-2 overflow-x-auto no-scrollbar lg:max-h-[30rem] lg:overflow-y-auto">
-                  {images.map((img, i) => (
-                    <button key={i} type="button" onClick={() => setSelectedImage(i)} onMouseEnter={() => setSelectedImage(i)}
-                      aria-label={`Photo ${i + 1}`}
-                      className={`shrink-0 w-16 h-16 lg:w-[72px] lg:h-[72px] rounded-lg overflow-hidden border-2 transition-colors ${selectedImage === i ? 'border-accent' : 'border-transparent hover:border-slate-300'}`}>
-                      <img src={getImageUrl(img, 200)} alt="" className="w-full h-full object-cover" />
+                  {media.map((m, i) => (
+                    <button key={i} type="button" onClick={() => setSelectedImage(i)}
+                      onMouseEnter={() => m.kind === 'image' && setSelectedImage(i)}
+                      aria-label={m.kind === 'video' ? `${tr('Vidéo', 'Video')} ${i + 1}` : `Photo ${i + 1}`}
+                      className={`relative shrink-0 w-16 h-16 lg:w-[72px] lg:h-[72px] rounded-lg overflow-hidden border-2 bg-white transition-colors ${selectedImage === i ? 'border-accent' : 'border-transparent hover:border-slate-300'}`}>
+                      <img src={getImageUrl(m.kind === 'video' ? m.poster : m.src, 200)} alt="" className="w-full h-full object-cover" />
+                      {m.kind === 'video' && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                          <Play size={18} weight="fill" className="text-white drop-shadow" />
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
               )}
               <div className="relative flex-1 aspect-square bg-slate-100 rounded-xl overflow-hidden">
-                {images[selectedImage] ? (
-                  <img src={getImageUrl(images[selectedImage], 900)} alt={name} className="w-full h-full object-cover" />
+                {current?.kind === 'video' ? (
+                  <video key={current.src} src={current.src} poster={getImageUrl(current.poster)} controls playsInline preload="none"
+                    className="w-full h-full object-contain bg-black" />
+                ) : current ? (
+                  <img src={getImageUrl(current.src, 900)} alt={name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-300"><Package className="w-24 h-24" /></div>
                 )}
