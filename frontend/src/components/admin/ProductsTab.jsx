@@ -103,8 +103,8 @@ const StandardizeImagesPanel = () => {
   const tr = useTr();
   const [state, setState] = useState(null);   // null | {running, converted, remaining, failed}
   const run = async () => {
-    if (!(await confirmDialog(tr('Convertir les photos déjà en ligne ? Chaque photo est téléchargée puis réécrite au format standard (carré 1200 px, fond blanc). Les anciennes adresses restent valables.',
-      'Convert photos already online? Each photo is downloaded and rewritten in the standard format (1200 px square, white background). Old addresses stay valid.')))) return;
+    if (!(await confirmDialog(tr('Convertir les photos déjà en ligne ? Chaque photo est téléchargée puis réécrite au format standard (carré 1200 px, fond blanc). Les anciennes adresses restent valables. Les copies converties que plus rien n\'utilise sont ensuite supprimées définitivement.',
+      'Convert photos already online? Each photo is downloaded and rewritten in the standard format (1200 px square, white background). Old addresses stay valid. Converted copies that nothing uses any more are then permanently deleted.')))) return;
     let converted = 0, failed = [];
     setState({ running: true, converted, remaining: null, failed });
     try {
@@ -114,7 +114,9 @@ const StandardizeImagesPanel = () => {
         setState({ running: true, converted, remaining: data.remaining, failed });
         if (!data.remaining || data.converted === 0) break;
       }
-      toast.success(tr(`${converted} photos converties`, `${converted} photos converted`));
+      const { data: clean } = await adminAPI.cleanupImages();
+      toast.success(tr(`${converted} photos converties · ${clean.deleted} copies inutilisées supprimées`,
+        `${converted} photos converted · ${clean.deleted} unused copies deleted`));
     } catch (err) {
       toast.error(err.response?.data?.detail || tr('Conversion interrompue', 'Conversion stopped'));
     }

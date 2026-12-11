@@ -45,14 +45,17 @@ def standardize_image_set(content: bytes) -> tuple[bytes, bytes]:
 
 
 STANDARD_SUFFIX = "@1200.webp"
+# Dans une URL publique le « @ » peut être écrit « %40 » (les premières photos converties l'étaient) :
+# les deux formes désignent le même fichier.
+_STD_RE = re.compile(r"(@|%40)1200\.webp$")
 
 
 def is_standard(url: str) -> bool:
-    return (url or "").endswith(STANDARD_SUFFIX)
+    return bool(_STD_RE.search(url or ""))
 
 
 def thumb_of(url: str) -> str:
-    return url[:-len(STANDARD_SUFFIX)] + "@400.webp" if is_standard(url) else url
+    return _STD_RE.sub(lambda m: f"{m.group(1)}400.webp", url) if is_standard(url) else url
 
 
 async def store_standard_image(content: bytes, owner_id: str) -> str:

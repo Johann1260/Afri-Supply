@@ -11,7 +11,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import (Actualite, BypassAttempt, Category, Dispute, Order, PaymentTransaction, Product, ProductReport, RFQ,
+from db.models import (Actualite, BypassAttempt, Category, Dispute, Order, OrderItem, PaymentTransaction, Product, ProductReport, RFQ,
                        Refund, TradeAssurance, User)
 from pydantic import BaseModel, Field
 from db.serialize import parse_uuid, row_to_dict
@@ -729,6 +729,41 @@ async def standardize_existing_images(batch: int = Query(6, ge=1, le=20),
     failed_ids = {f["product_id"] for f in failed}
     remaining = len([p for p in todo[batch:]]) + len(failed_ids)
     return {"converted": converted, "products": min(batch, len(todo)), "failed": failed, "remaining": remaining}
+
+
+@router.post("/products/cleanup-images")
+async def cleanup_unused_images(dry_run: bool = Query(False), u: dict = Depends(require_perm("manage_products")),
+                                session: AsyncSession = Depends(get_session)):
+    """Supprime les photos au format standard (« @1200 » / « @400 ») que plus rien n'utilise : ni une fiche
+    (photos, couvertures de vidéos), ni une ligne de commande, ni une famille. Seulement les fichiers de plus
+    d'une heure, pour ne pas toucher une photo envoyée par un fournisseur dont la fiche n'est pas encore créée."""
+    from sqlalchemy import text as sql_text
+    from services.media_standard import thumb_of
+    if not (await session.execute(sql_text("select to_regclass('storage.objects') is not null"))).scalar():
+        return {"deleted": 0, "unused": 0}
+    names = [r[0] for r in (await session.execute(sql_text(
+        "select name from storage.objects where bucket_id = 'product-images' "
+        "and (name like '%@1200.webp' or name like '%@400.webp') and created_at < now() - interval '1 hour'"))).all()]
+    used_urls: set[str] = set()
+    for imgs, vids in (await session.execute(select(Product.images, Product.videos))).all():
+        used_urls.update(imgs or [])
+        used_urls.update(v.get("poster") for v in (vids or []) if v.get("poster"))
+    used_urls.update(x for (x,) in (await session.execute(select(OrderItem.product_image))).all() if x)
+    used_urls.update(x for (x,) in (await session.execute(select(Category.image_url))).all() if x)
+    used: set[str] = set()
+    for url in used_urls:
+        for v in (url, thumb_of(url)):
+            parsed = storage._split_public(v)
+            if parsed and parsed[0] == storage.PRODUCT_IMAGES:
+                used.add(parsed[1])
+    unused = [n for n in names if n not in used]
+    if not dry_run and unused:
+        await storage.delete_public([storage.public_url(storage.PRODUCT_IMAGES, n) for n in unused])
+        admin_name = u.get("full_name") or u.get("email", "admin")
+        await log_action(u["id"], admin_name, "cleanup_images", f"{len(unused)} fichiers photo inutilisés supprimés",
+                         session=session)
+        await session.commit()
+    return {"deleted": 0 if dry_run else len(unused), "unused": len(unused), "kept": len(names) - len(unused)}
 
 
 @router.get("/products/orphans")

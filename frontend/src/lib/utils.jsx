@@ -5,9 +5,9 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? 
 
 /** Adresse d'image. `width` demande une version réduite quand l'hébergeur le permet (Unsplash) :
  * une vignette de 400 px pèse ~35 Ko au lieu de ~220 Ko (C1.1, chargement en 3G). */
-const STD = /@1200\.webp$/;   // photo au format standard (backend/services/media_standard.py), vignette « @400.webp » à côté
+const STD = /(@|%40)1200\.webp$/;   // « @ » parfois écrit « %40 » dans l'adresse   // photo au format standard (backend/services/media_standard.py), vignette « @400.webp » à côté
 export const thumb = (url, width) => {
-  if (width && width <= 480 && STD.test(url || '')) return url.replace(STD, '@400.webp');
+  if (width && width <= 480 && STD.test(url || '')) return url.replace(STD, '$1400.webp');
   if (!width || !/^https:\/\/images\.unsplash\.com\//.test(url)) return url;
   try {
     const u = new URL(url);

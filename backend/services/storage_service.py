@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import httpx
 
@@ -88,7 +88,7 @@ def _headers(extra: dict | None = None) -> dict:
     return {"apikey": key, "Authorization": f"Bearer {key}", **(extra or {})}
 
 def public_url(bucket: str, path: str) -> str:
-    return f"{_base()}/object/public/{bucket}/{quote(path)}"
+    return f"{_base()}/object/public/{bucket}/{quote(path, safe='/@')}"
 
 
 async def _put(bucket: str, path: str, content: bytes, content_type: str, cache: str) -> None:
@@ -187,6 +187,7 @@ def _split_public(url: str) -> tuple[str, str] | None:
     """URL publique (Supabase ou locale) → (bucket, chemin), ou None si elle n'est pas à nous."""
     if settings.supabase_url and url.startswith(_base() + "/object/public/"):
         bucket, _, path = url[len(_base() + "/object/public/"):].partition("/")
+        path = unquote(path)   # nom réel de l'objet (« %40 » → « @ »)
         return (bucket, path) if bucket in PUBLIC_BUCKETS and path else None
     for bucket, root in _LOCAL_PUBLIC.items():
         prefix = "/" + root.as_posix() + "/"
