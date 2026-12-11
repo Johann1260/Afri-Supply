@@ -5,7 +5,9 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? (import.meta.env.PROD ? 
 
 /** Adresse d'image. `width` demande une version réduite quand l'hébergeur le permet (Unsplash) :
  * une vignette de 400 px pèse ~35 Ko au lieu de ~220 Ko (C1.1, chargement en 3G). */
+const STD = /@1200\.webp$/;   // photo au format standard (backend/services/media_standard.py), vignette « @400.webp » à côté
 export const thumb = (url, width) => {
+  if (width && width <= 480 && STD.test(url || '')) return url.replace(STD, '@400.webp');
   if (!width || !/^https:\/\/images\.unsplash\.com\//.test(url)) return url;
   try {
     const u = new URL(url);
@@ -17,12 +19,14 @@ export const thumb = (url, width) => {
 
 /** Jeu de tailles pour srcset (Unsplash seulement) : le navigateur prend la plus petite qui suffit
  * à l'écran, au lieu d'une image de 400 px pour une vignette de 160. */
-export const thumbSet = (url, widths = [200, 300, 400, 600]) =>
-  /^https:\/\/images\.unsplash\.com\//.test(url || '') ? widths.map((w) => `${thumb(url, w)} ${w}w`).join(', ') : undefined;
+export const thumbSet = (url, widths = [200, 300, 400, 600]) => {
+  if (STD.test(url || '')) return `${thumb(url, 400)} 400w, ${url} 1200w`;
+  return /^https:\/\/images\.unsplash\.com\//.test(url || '') ? widths.map((w) => `${thumb(url, w)} ${w}w`).join(', ') : undefined;
+};
 
 export const getImageUrl = (path, width) => {
   if (!path) return '';
-  if (path.startsWith('http://') || path.startsWith('https://')) return thumb(path, width);
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) return thumb(path, width);
   if (path.startsWith('/uploads/')) return `${BACKEND_URL}${path}`;
   return `${BACKEND_URL}${path.startsWith('/') ? '' : '/'}${path}`;
 };

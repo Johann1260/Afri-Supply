@@ -29,3 +29,11 @@ def test_rejects_garbage_and_tiny():
         standardize_image(b"not an image")
     with pytest.raises(ValueError):
         standardize_image(_img(100, 100))
+
+
+def test_image_set_has_thumbnail():
+    from services.media_standard import THUMB_SIZE, standardize_image_set
+    big, small = standardize_image_set(_img(900, 600))
+    assert Image.open(io.BytesIO(big)).size == (IMAGE_SIZE, IMAGE_SIZE)
+    assert Image.open(io.BytesIO(small)).size == (THUMB_SIZE, THUMB_SIZE)
+    assert len(small) < len(big)

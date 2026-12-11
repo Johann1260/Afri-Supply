@@ -694,6 +694,43 @@ async def set_supplier_badge(supplier_id: str, data: dict, u: dict = Depends(req
 _ORPHAN = select(User.id).where(User.user_type != "supplier").union(
     select(User.id).where(User.account_status.in_(("deleted", "rejected", "banned"))))
 
+@router.post("/products/standardize-images")
+async def standardize_existing_images(batch: int = Query(6, ge=1, le=20),
+                                      u: dict = Depends(require_perm("manage_products")),
+                                      session: AsyncSession = Depends(get_session)):
+    """Passe au format standard (carré 1200 px + vignette 400 px, WebP) les photos des fiches créées avant ce format.
+    Traite `batch` fiches par appel (durée d'une requête limitée) ; l'admin relance jusqu'à remaining = 0.
+    Les anciennes adresses restent valables pour l'historique des commandes : rien n'est supprimé."""
+    from services.media_standard import fetch_image, is_standard, store_standard_image
+    rows = (await session.execute(select(Product).where(func.cardinality(Product.images) > 0)
+                                  .order_by(Product.created_at))).scalars().all()
+    todo = [p for p in rows if any(not is_standard(x) for x in p.images or [])]
+    converted, failed = 0, []
+    done_cache: dict[str, str] = {}
+    for p in todo[:batch]:
+        new_images = []
+        for url in p.images or []:
+            if is_standard(url):
+                new_images.append(url); continue
+            try:
+                if url not in done_cache:
+                    done_cache[url] = await store_standard_image(await fetch_image(url), str(p.supplier_id))
+                new_images.append(done_cache[url]); converted += 1
+            except Exception as e:  # une photo en échec n'arrête pas les autres
+                failed.append({"product_id": str(p.id), "url": url[:120], "error": str(e)[:120]})
+                new_images.append(url)
+        p.images = new_images
+    if converted:
+        admin_name = u.get("full_name") or u.get("email", "admin")
+        await log_action(u["id"], admin_name, "standardize_images", f"{converted} photos converties au format standard",
+                         session=session)
+    await session.commit()
+    await cache_del_pattern("product:*"); await cache_del_pattern("popular:*")
+    failed_ids = {f["product_id"] for f in failed}
+    remaining = len([p for p in todo[batch:]]) + len(failed_ids)
+    return {"converted": converted, "products": min(batch, len(todo)), "failed": failed, "remaining": remaining}
+
+
 @router.get("/products/orphans")
 async def get_orphan_products(u: dict = Depends(require_perm("manage_products")),
                               session: AsyncSession = Depends(get_session)):

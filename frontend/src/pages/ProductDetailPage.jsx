@@ -203,7 +203,6 @@ const ProductDetailPage = () => {
 
   // Quantité toujours entre le minimum de commande et le stock
   const clampQty = (q) => Math.max(product.min_order_quantity || 1, Math.min(product.stock_quantity || Infinity, Number(q) || 0));
-  const btnOutline = 'inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 hover:border-slate-900 text-sm font-semibold text-slate-800 h-11 px-5 transition-colors';
 
   return (
     <Layout>
@@ -312,16 +311,16 @@ const ProductDetailPage = () => {
               {canBuy ? (<>
                 <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                   <span className="text-sm font-semibold text-slate-700">{t('products.quantity')}</span>
-                  <div className="flex items-center rounded-full border border-slate-300 bg-white">
+                  <div className="flex items-center rounded-xl border border-slate-300 bg-white">
                     <button type="button" onClick={() => setQuantity((q) => clampQty(q - 1))}
-                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label={tr('Moins', 'Less')} data-testid="quantity-decrease"><Minus className="w-4 h-4" /></button>
+                      className="w-10 h-10 flex items-center justify-center rounded-l-xl hover:bg-slate-50" aria-label={tr('Moins', 'Less')} data-testid="quantity-decrease"><Minus className="w-4 h-4" /></button>
                     <input type="number" inputMode="numeric" aria-label={t('products.quantity')} data-testid="quantity-input"
                       value={quantity || ''} min={product.min_order_quantity} max={product.stock_quantity}
                       onChange={(e) => setQuantity(Math.max(0, parseInt(e.target.value, 10) || 0))}
                       onBlur={() => setQuantity(clampQty(quantity))}
                       className="w-16 text-center font-semibold bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                     <button type="button" onClick={() => setQuantity((q) => clampQty(q + 1))}
-                      className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-50" aria-label={tr('Plus', 'More')} data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
+                      className="w-10 h-10 flex items-center justify-center rounded-r-xl hover:bg-slate-50" aria-label={tr('Plus', 'More')} data-testid="quantity-increase"><Plus className="w-4 h-4" /></button>
                   </div>
                   <span className="text-sm text-slate-500">{u(product.unit, quantity)} · total <strong className="text-slate-900 text-base">{formatPrice(total)}</strong></span>
                 </div>
@@ -332,24 +331,30 @@ const ProductDetailPage = () => {
                   {' · '}{tr(`Minimum ${product.min_order_quantity} ${product.unit} · prix réservé 24 h après ajout au panier`, `Minimum ${product.min_order_quantity} ${u(product.unit, product.min_order_quantity)} · price held 24 h after adding to cart`)}
                 </p>
 
-                <div className="flex flex-col sm:flex-row gap-2.5">
+                {/* Bloc d'achat : même gabarit que les actions de la vitrine fournisseur */}
+                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-2.5 space-y-2">
                   <button type="button" onClick={handleAddToCart} disabled={!product.is_available || cartLoading} data-testid="add-to-cart-main"
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold h-11 px-6 shadow-md shadow-accent/25 transition-colors disabled:opacity-50">
-                    <ShoppingCart className="w-5 h-5" />{t('products.addToCart')}
+                    className="group w-full inline-flex items-center gap-3 rounded-xl bg-accent hover:bg-accent-hover text-white font-semibold h-12 pl-2 pr-4 shadow-[0_8px_20px_-10px_rgba(255,106,0,0.7)] hover:-translate-y-px transition-all disabled:opacity-50 disabled:hover:translate-y-0">
+                    <span className="w-8 h-8 shrink-0 rounded-lg bg-white/20 flex items-center justify-center"><ShoppingCart size={18} weight="bold" /></span>
+                    <span className="flex-1 text-left whitespace-nowrap">{t('products.addToCart')}</span>
+                    <span className="hidden sm:inline text-sm font-bold tabular-nums">{formatPrice(total)}</span>
                   </button>
-                  <button type="button" onClick={() => setRfqDialogOpen(true)} data-testid="request-quote-btn"
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-full border-2 border-accent text-accent hover:bg-accent/5 font-semibold h-11 px-6 transition-colors">
-                    <FileText className="w-5 h-5" />{t('products.requestQuote')}
-                  </button>
-                </div>
-                <div className="mt-2.5 flex gap-2.5">
-                  <button type="button" onClick={() => setContactDialogOpen(true)} className={`${btnOutline} flex-1`} data-testid="contact-supplier">
-                    <ChatCircle className="w-4 h-4" />{t('products.contact')}
-                  </button>
-                  <button type="button" onClick={handleToggleFavorite} aria-label={tr('Favori', 'Favourite')} data-testid="add-to-favorites"
-                    className={`${btnOutline} ${isFavorite ? 'text-red-500 border-red-400' : ''}`}>
-                    <Heart className="w-5 h-5" weight={isFavorite ? 'fill' : 'regular'} />
-                  </button>
+                  <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                    <button type="button" onClick={() => setRfqDialogOpen(true)} data-testid="request-quote-btn"
+                      className="inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-xl bg-white border border-slate-200 hover:border-primary/40 hover:bg-primary/5 text-primary font-semibold text-sm h-11 px-2 sm:pl-1.5 sm:pr-3 transition-colors min-w-0">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center"><FileText size={17} weight="duotone" /></span>
+                      <span className="truncate"><span className="sm:hidden">{tr('Devis', 'Quote')}</span><span className="hidden sm:inline">{t('products.requestQuote')}</span></span>
+                    </button>
+                    <button type="button" onClick={() => setContactDialogOpen(true)} data-testid="contact-supplier"
+                      className="inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 rounded-xl bg-white border border-slate-200 hover:border-primary/40 hover:bg-primary/5 text-primary font-semibold text-sm h-11 px-2 sm:pl-1.5 sm:pr-3 transition-colors min-w-0">
+                      <span className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center"><ChatCircle size={17} weight="duotone" /></span>
+                      <span className="truncate"><span className="sm:hidden">Message</span><span className="hidden sm:inline">{t('products.contact')}</span></span>
+                    </button>
+                    <button type="button" onClick={handleToggleFavorite} aria-label={tr('Favori', 'Favourite')} aria-pressed={isFavorite} data-testid="add-to-favorites"
+                      className={`w-11 h-11 inline-flex items-center justify-center rounded-xl border transition-colors ${isFavorite ? 'bg-red-50 border-red-200 text-red-500' : 'bg-white border-slate-200 text-slate-500 hover:text-red-500 hover:border-red-200'}`}>
+                      <Heart size={20} weight={isFavorite ? 'fill' : 'regular'} />
+                    </button>
+                  </div>
                 </div>
               </>) : (
                 <p className="text-sm text-slate-500 bg-slate-50 rounded-lg p-4">{t('products.buyersOnly')}</p>

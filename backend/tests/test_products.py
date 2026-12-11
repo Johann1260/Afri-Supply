@@ -81,7 +81,7 @@ class TestProductCRUD:
                               files=[("images", ("a.png", real_png(), "image/png"))])
         assert r.status_code == 200, r.text
         assert len(r.json()["images"]) == 1
-        assert r.json()["images"][0].endswith(".webp")  # photo réécrite au format standard
+        assert r.json()["images"][0].endswith("@1200.webp")  # photo réécrite au format standard
 
     async def test_create_product_tiny_image_rejected(self, client, supplier, category):
         r = await client.post("/api/products", headers=supplier["headers"],

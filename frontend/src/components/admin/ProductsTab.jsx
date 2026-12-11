@@ -98,6 +98,46 @@ const ReviewSheet = ({ productId }) => {
   );
 };
 
+/* Passe les photos des fiches créées avant le format standard au carré 1200 px (par lots, côté serveur). */
+const StandardizeImagesPanel = () => {
+  const tr = useTr();
+  const [state, setState] = useState(null);   // null | {running, converted, remaining, failed}
+  const run = async () => {
+    if (!(await confirmDialog(tr('Convertir les photos déjà en ligne ? Chaque photo est téléchargée puis réécrite au format standard (carré 1200 px, fond blanc). Les anciennes adresses restent valables.',
+      'Convert photos already online? Each photo is downloaded and rewritten in the standard format (1200 px square, white background). Old addresses stay valid.')))) return;
+    let converted = 0, failed = [];
+    setState({ running: true, converted, remaining: null, failed });
+    try {
+      for (let pass = 0; pass < 40; pass++) {
+        const { data } = await adminAPI.standardizeImages(6);
+        converted += data.converted; failed = data.failed;
+        setState({ running: true, converted, remaining: data.remaining, failed });
+        if (!data.remaining || data.converted === 0) break;
+      }
+      toast.success(tr(`${converted} photos converties`, `${converted} photos converted`));
+    } catch (err) {
+      toast.error(err.response?.data?.detail || tr('Conversion interrompue', 'Conversion stopped'));
+    }
+    setState((s) => ({ ...s, running: false }));
+  };
+  return (
+    <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 flex flex-wrap items-center gap-3 justify-between">
+      <div className="text-sm">
+        <p className="font-semibold text-slate-900">{tr('Format standard des photos', 'Standard photo format')}</p>
+        <p className="text-slate-500 text-xs">
+          {state ? tr(`${state.converted} converties${state.remaining != null ? ` · ${state.remaining} fiche(s) restante(s)` : ''}${state.failed?.length ? ` · ${state.failed.length} échec(s)` : ''}`,
+            `${state.converted} converted${state.remaining != null ? ` · ${state.remaining} listing(s) left` : ''}${state.failed?.length ? ` · ${state.failed.length} failed` : ''}`)
+            : tr('Convertit les photos des fiches créées avant le format standard.', 'Converts photos of listings created before the standard format.')}
+        </p>
+      </div>
+      <button type="button" onClick={run} disabled={state?.running}
+        className="rounded-lg bg-primary text-white text-sm font-semibold px-4 h-9 disabled:opacity-60">
+        {state?.running ? tr('Conversion…', 'Converting…') : tr('Convertir les anciennes photos', 'Convert old photos')}
+      </button>
+    </div>
+  );
+};
+
 const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
   const { L } = useLoc();
   const tr = useTr();
@@ -113,6 +153,7 @@ const ProductsTab = ({ products, loading, onApprove, onReject, actionId }) => {
   return (
     <div>
       <OrphanProductsPanel />
+      <StandardizeImagesPanel />
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <h2 className="text-base font-bold text-slate-900">{t('admin.tab.products')} ({filtered.length})</h2>
         <div className="flex gap-1 bg-slate-100 rounded-lg p-1">

@@ -24,7 +24,7 @@ from services.bypass_service import generate_anonymous_id, localize_anonymous_id
 from services.storage_service import (StorageError, check_product_video, delete_public, signed_video_upload,
                                      upload_document, upload_image as _upload_image)
 from services.media_standard import (VIDEO_MAX_BYTES, VIDEO_MAX_PER_PRODUCT, VIDEO_MAX_SECONDS, VIDEO_TYPES,
-                                     standardize_image)
+                                     store_standard_image, thumb_of)
 from config import get_settings
 from slowapi import Limiter
 from services.rate_limit import make_limiter
@@ -326,6 +326,13 @@ async def get_product_sheet(request: Request, product_id: str, u: dict = Depends
 
 MAX_PRODUCT_IMAGES = 10
 
+
+_store_standard = store_standard_image
+
+
+def _with_variants(urls: list[str]) -> list[str]:
+    return [y for x in urls for y in ({x, thumb_of(x)})]
+
 async def _upload_images(images: List[UploadFile], owner_id: str, strict: bool) -> list[str]:
     if len(images) > MAX_PRODUCT_IMAGES:
         raise HTTPException(400, f"Maximum {MAX_PRODUCT_IMAGES} images")
@@ -336,7 +343,7 @@ async def _upload_images(images: List[UploadFile], owner_id: str, strict: bool) 
         content = await img.read()
         try:
             # Toutes les photos au même format : carré 1200 px, fond blanc, WebP (services/media_standard.py)
-            urls.append(await _upload_image(standardize_image(content), f"{uuid.uuid4()}.webp", owner_id))
+            urls.append(await _store_standard(content, owner_id))
         except ValueError as e:
             if strict: raise HTTPException(400, str(e))
             # en édition : on ignore une image invalide
@@ -370,7 +377,7 @@ async def _attach_videos(raw: str, posters: List[UploadFile], owner_id: str) -> 
             raise HTTPException(400, f"Vidéo de {VIDEO_MAX_SECONDS} secondes maximum")
         try:
             await check_product_video(url, owner_id, VIDEO_MAX_BYTES)
-            poster_url = await _upload_image(standardize_image(await poster.read()), f"{uuid.uuid4()}.webp", owner_id)
+            poster_url = await _store_standard(await poster.read(), owner_id)
         except ValueError as e:
             raise HTTPException(400, str(e))
         except StorageError as e:
@@ -403,7 +410,7 @@ async def _delete_unused_images(session: AsyncSession, urls: list[str]) -> None:
     if not urls: return
     used = set((await session.execute(select(OrderItem.product_image).where(
         OrderItem.product_image.in_(urls)))).scalars())
-    await delete_public([x for x in urls if x not in used])
+    await delete_public(_with_variants([x for x in urls if x not in used]))
 
 async def _check_category(session: AsyncSession, category_id: str) -> uuid.UUID:
     cid = parse_uuid(category_id)

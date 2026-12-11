@@ -351,6 +351,7 @@ export const adminAPI = {
   // Product moderation
   getAdminProducts:    (params) => api.get('/admin/products', { params }),
   getOrphanProducts:   ()       => api.get('/admin/products/orphans'),
+  standardizeImages:   (batch = 6) => api.post('/admin/products/standardize-images', null, { params: { batch }, timeout: 280000 }),
   deleteOrphanProducts:()       => api.delete('/admin/products/orphans'),
   reassignOrphanProducts: (orphan_supplier_id, new_supplier_id) => api.post('/admin/products/orphans/reassign', { orphan_supplier_id, new_supplier_id }),
   approveProduct:      (id)     => api.put(`/admin/products/${id}/approve`),
