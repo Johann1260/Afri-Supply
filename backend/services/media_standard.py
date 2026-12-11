@@ -4,7 +4,11 @@ media_standard.py — format unique des photos et vidéos produits.
 Photos : chaque image envoyée par un fournisseur est réécrite au même gabarit, quelle que soit sa source
 (téléphone, scan, capture) :
   * orientation corrigée (EXIF), métadonnées retirées (position GPS des photos de téléphone comprise) ;
-  * carré de 1200 × 1200 px, fond blanc, produit entier centré (pas de recadrage qui couperait l'article) ;
+  * carré de 1200 × 1200 px qui remplit toujours la vignette :
+      - photo « de situation » (chantier, atelier, stock) : recadrée au centre, sans bandes blanches ;
+      - produit détouré sur fond blanc : produit entier, centré, avec une marge régulière ;
+      - photo déjà passée par l'ancien gabarit (bandes blanches en haut et en bas, ou à gauche et à droite) :
+        bandes retirées puis recadrée ;
   * WebP qualité 82 : ~60 à 150 Ko, net sur un écran de téléphone comme d'ordinateur ;
   * plus une version 400 px (« <id>@400.webp » à côté de « <id>@1200.webp ») pour les listes et vignettes.
 
@@ -19,7 +23,7 @@ import re
 import uuid
 
 import httpx
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
 
 IMAGE_SIZE = 1200          # côté du carré final
 THUMB_SIZE = 400           # version des listes et vignettes
@@ -54,6 +58,16 @@ def is_standard(url: str) -> bool:
     return bool(_STD_RE.search(url or ""))
 
 
+# Version du gabarit dans le nom du fichier (« <id>-v2@1200.webp ») : une photo d'un gabarit plus ancien
+# (v1 : bandes blanches) est refaite par le bouton de conversion de l'admin.
+FORMAT_VERSION = "-v2"
+_CURRENT_RE = re.compile(re.escape(FORMAT_VERSION) + r"(@|%40)1200\.webp$")
+
+
+def is_current(url: str) -> bool:
+    return bool(_CURRENT_RE.search(url or ""))
+
+
 def thumb_of(url: str) -> str:
     return _STD_RE.sub(lambda m: f"{m.group(1)}400.webp", url) if is_standard(url) else url
 
@@ -62,7 +76,7 @@ async def store_standard_image(content: bytes, owner_id: str) -> str:
     """Photo au format standard : « <id>@1200.webp » (URL renvoyée) et sa vignette « <id>@400.webp »."""
     from services.storage_service import upload_image  # import tardif : storage ne dépend pas de ce module
     big, small = standardize_image_set(content)
-    stem = uuid.uuid4()
+    stem = f"{uuid.uuid4()}{FORMAT_VERSION}"
     url = await upload_image(big, f"{stem}{STANDARD_SUFFIX}", owner_id)
     await upload_image(small, f"{stem}@400.webp", owner_id)
     return url
@@ -106,10 +120,66 @@ def standardize_image(content: bytes) -> bytes:
     else:
         img = img.convert("RGB")
 
-    img.thumbnail((IMAGE_SIZE, IMAGE_SIZE), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE), (255, 255, 255))
-    canvas.paste(img, ((IMAGE_SIZE - img.width) // 2, (IMAGE_SIZE - img.height) // 2))
-
+    canvas = _square(img)
     out = io.BytesIO()
     canvas.save(out, "WEBP", quality=IMAGE_QUALITY, method=6)
     return out.getvalue()
+
+
+_WHITE = 245            # au-dessus : pixel considéré comme blanc
+PRODUCT_MARGIN = 0.06   # marge autour d'un produit détouré
+
+
+def _white_edges(img: Image.Image) -> dict[str, bool]:
+    """Pour chaque bord (bande de 3 px), vrai si au moins 97 % des pixels sont blancs."""
+    g = img.convert("L").point(lambda v: 255 if v >= _WHITE else 0)
+    w, h = g.size
+    strips = {"top": (0, 0, w, 3), "bottom": (0, h - 3, w, h), "left": (0, 0, 3, h), "right": (w - 3, 0, w, h)}
+    out = {}
+    for side, box in strips.items():
+        part = g.crop(box)
+        hist = part.histogram()
+        out[side] = hist[255] >= 0.97 * (part.width * part.height)
+    return out
+
+
+def _content_box(img: Image.Image) -> tuple[int, int, int, int] | None:
+    """Rectangle des pixels qui ne sont pas blancs."""
+    mask = ImageChops.difference(img, Image.new("RGB", img.size, (255, 255, 255))).convert("L")
+    return mask.point(lambda v: 255 if v > 255 - _WHITE else 0).getbbox()
+
+
+def _cover(img: Image.Image) -> Image.Image:
+    """Recadrage centré au carré, puis 1200 px."""
+    side = min(img.size)
+    left, top = (img.width - side) // 2, (img.height - side) // 2
+    return img.crop((left, top, left + side, top + side)).resize((IMAGE_SIZE, IMAGE_SIZE),
+                                                                 Image.Resampling.LANCZOS)
+
+
+def _square(img: Image.Image) -> Image.Image:
+    edges = _white_edges(img)
+    box = _content_box(img)
+    if box is None:                                   # image toute blanche
+        return Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE), (255, 255, 255))
+    if all(edges.values()):
+        # Produit détouré sur fond blanc : entier, centré, marge régulière
+        item = img.crop(box)
+        inner = round(IMAGE_SIZE * (1 - 2 * PRODUCT_MARGIN))
+        item.thumbnail((inner, inner), Image.Resampling.LANCZOS)
+        if max(item.size) < inner:                    # petit produit : agrandi jusqu'à la marge
+            k = inner / max(item.size)
+            item = item.resize((max(1, round(item.width * k)), max(1, round(item.height * k))),
+                               Image.Resampling.LANCZOS)
+        canvas = Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE), (255, 255, 255))
+        canvas.paste(item, ((IMAGE_SIZE - item.width) // 2, (IMAGE_SIZE - item.height) // 2))
+        return canvas
+    # Bandes blanches de l'ancien gabarit sur deux bords opposés : retirées avant recadrage
+    l, t, r, b = 0, 0, img.width, img.height
+    if edges["top"] and edges["bottom"] and not (edges["left"] or edges["right"]):
+        t, b = box[1], box[3]
+    elif edges["left"] and edges["right"] and not (edges["top"] or edges["bottom"]):
+        l, r = box[0], box[2]
+    if (r - l) < IMAGE_MIN_SIDE or (b - t) < IMAGE_MIN_SIDE:
+        l, t, r, b = 0, 0, img.width, img.height
+    return _cover(img.crop((l, t, r, b)))

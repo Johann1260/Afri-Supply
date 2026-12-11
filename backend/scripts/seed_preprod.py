@@ -29,6 +29,11 @@ def _id(kind: str, key: str) -> str:
     return str(uuid.uuid5(NS, f"{kind}:{key}"))
 
 
+def _uid(account: dict) -> str:
+    """Identifiant d'un compte de démo : tiré de son adresse d'origine (« id_email ») s'il a changé de nom."""
+    return _id("user", account.get("id_email", account["email"]))
+
+
 def _img(photo_id: str) -> str:
     return f"https://images.unsplash.com/photo-{photo_id}?auto=format&fit=crop&w=1200&q=80"
 
@@ -56,22 +61,26 @@ CATEGORIES = {
               "Fer à béton, tôles, tubes et profilés."),
     "maint": ("Maintenance Industrielle", "Industrial Maintenance", "Gear",
               "Pièces, contrats d'entretien, équipements de sécurité."),
-    "agro": ("Agroalimentaire", "Agri-food", "Grains",
-             "Céréales, cacao, café, épices, huiles."),
-    "emb": ("Emballages", "Packaging", "Package",
-            "Sacs tissés, cartons, bouteilles, palettes."),
     "energie": ("Énergie et équipements", "Energy & equipment", "Lightning",
                 "Groupes électrogènes, pompes, solaire."),
-    "textile": ("Textile et EPI", "Textiles & PPE", "TShirt",
-                "Pagnes, tenues de travail, casques et protections."),
+    "epi": ("Sécurité et EPI", "Safety & PPE", "ShieldCheck",
+            "Casques, chaussures, harnais, gants et tenues de chantier."),
+    "soudure": ("Soudure et outillage", "Welding & tools", "Hammer",
+                "Postes à souder, électrodes, disques, meuleuses et outillage d'atelier."),
+    "levage": ("Levage et manutention", "Lifting & handling", "Truck",
+               "Palans, élingues, transpalettes et échafaudages."),
+    "elec": ("Électricité industrielle", "Industrial electrical", "Plug",
+             "Câbles, armoires électriques et moteurs."),
 }
 
 # Description anglaise de chaque catégorie (site bilingue)
 CATEGORY_DESC_EN = {
     "btp": "Cement, blocks, sand, paint, plumbing.", "metal": "Rebar, sheets, tubes and sections.",
-    "maint": "Parts, maintenance contracts, safety equipment.", "agro": "Cereals, cocoa, coffee, spices, oils.",
-    "emb": "Woven bags, cartons, bottles, pallets.", "energie": "Generators, pumps, solar.",
-    "textile": "Wax prints, workwear, helmets and protective gear.",
+    "maint": "Parts, lubricants, maintenance contracts.", "energie": "Generators, pumps, solar.",
+    "epi": "Helmets, safety boots, harnesses, gloves and site workwear.",
+    "soudure": "Welders, electrodes, cutting discs, grinders and workshop tools.",
+    "levage": "Hoists, slings, pallet trucks and scaffolding.",
+    "elec": "Cables, electrical cabinets and motors.",
 }
 
 # Photo de couverture de chaque catégorie (accueil, page Catégories), distincte des photos produits
@@ -79,10 +88,11 @@ CATEGORY_PHOTOS = {
     "btp": "1668609268461-4f6a15269ff1",       # ouvrier sur un tas de briques
     "metal": "1781157076377-3c17f8c365ee",     # charpente en acier
     "maint": "1759692071969-c32285cffc40",     # réparation d'engrenages industriels
-    "agro": "1793146886051-524e0917e36c",      # sacs et paniers de grains au marché
-    "emb": "1773125929765-99d4d67e831d",       # cartons stockés en entrepôt
     "energie": "1768839722298-0491a671634d",   # rangées de panneaux solaires
-    "textile": "1768212565426-58b089b6386d",   # pagnes africains en vente
+    "epi": "1776397280297-7654582c7fe1",       # ouvriers équipés sur un échafaudage
+    "soudure": "1683470156390-703e9313dab6",   # soudeur à l'atelier
+    "levage": "1741076421985-721b7cf7d9dd",    # grue levant un panneau
+    "elec": "1635335874521-7987db781153",      # câblage d'un tableau électrique
 }
 
 # ── Comptes (fictifs) ───────────────────────────────────────────────────────────────────────
@@ -95,31 +105,34 @@ SUPPLIERS = {
     "ndoumbe": dict(email="aciers.ndoumbe@example.com", full_name="Clarisse Ndoumbè",
                     company_name="Aciers Ndoumbè & Fils", city="Douala", phone="+237690100002",
                     nui="M0615 7700 4321B", rc_number="RC/DLA/2016/B/0877", families=["metal", "btp"]),
-    "mbarga": dict(email="mbarga.agro@example.com", full_name="Joseph Mbarga",
-                   company_name="Coopérative Mbarga Agro", city="Yaoundé", phone="+237690100003",
-                   nui="M0718 2200 9876C", rc_number="RC/YAO/2018/B/2290", families=["agro"]),
-    "njombe": dict(email="saveurs.njombe@example.com", full_name="Esther Ekwalla",
-                   company_name="Saveurs de Njombé SARL", city="Nkongsamba", phone="+237690100004",
-                   nui="M0920 3300 5555D", rc_number="RC/NKS/2020/B/0412", families=["agro"]),
-    "embalcam": dict(email="embalcam.industries@example.com", full_name="Rodrigue Tchatchoua",
-                     company_name="Embal'Cam Industries", city="Douala", phone="+237690100005",
-                     nui="M0317 4400 7777E", rc_number="RC/DLA/2017/B/3310", families=["emb"]),
     "energieplus": dict(email="energie.plus@example.com", full_name="Alain Fouda",
                         company_name="Énergie Plus Services", city="Yaoundé", phone="+237690100006",
                         nui="M0519 6600 2468F", rc_number="RC/YAO/2019/B/1555",
                         families=["energie", "maint"]),
-    "waxpro": dict(email="wax.pro@example.com", full_name="Mireille Kamga",
-                   company_name="Wax & Pro Textiles", city="Bafoussam", phone="+237690100007",
-                   nui="M0822 1100 1357G", rc_number="RC/BFM/2022/B/0098", families=["textile"]),
+    "protecpro": dict(id_email="wax.pro@example.com", email="protecpro.securite@example.com",
+                      full_name="Mireille Kamga", company_name="ProtecPro Sécurité", city="Douala",
+                      phone="+237690100007", nui="M0822 1100 1357G", rc_number="RC/DLA/2022/B/0098",
+                      families=["epi"]),
+    "soudure": dict(email="soudure.outils-wouri@example.com", full_name="Blaise Tchokouani",
+                    company_name="Soudure & Outils du Wouri", city="Douala", phone="+237690100008",
+                    nui="M0123 8800 2468H", rc_number="RC/DLA/2021/B/1774", families=["soudure", "metal"]),
+    "levage": dict(email="levage.pro@example.com", full_name="Daniel Mbappè",
+                   company_name="Levage Pro Cameroun", city="Douala", phone="+237690100009",
+                   nui="M0224 9900 1122J", rc_number="RC/DLA/2018/B/0963", families=["levage", "btp"]),
+    "electro": dict(email="electro.bonaberi@example.com", full_name="Carine Ebongue",
+                    company_name="Électro-Industrie Bonabéri", city="Douala", phone="+237690100010",
+                    nui="M0325 7700 3344K", rc_number="RC/DLA/2020/B/2051", families=["elec", "maint"]),
 }
 
 BUYERS = {
     "batisseurs": dict(email="achats.batisseurs@example.com", full_name="Hervé Onana",
                        company_name="Les Bâtisseurs du Wouri", city="Douala", phone="+237690200001"),
-    "hotel": dict(email="economat.hotel-sanaga@example.com", full_name="Brigitte Ngo Mbock",
-                  company_name="Hôtel Sanaga (fictif)", city="Yaoundé", phone="+237690200002"),
-    "transfo": dict(email="appro.cacao-transfo@example.com", full_name="Paul Essomba",
-                    company_name="Transfo Cacao Centre", city="Yaoundé", phone="+237690200003"),
+    "cimenterie": dict(id_email="economat.hotel-sanaga@example.com",
+                       email="maintenance.cimenterie-littoral@example.com", full_name="Brigitte Ngo Mbock",
+                       company_name="Cimenterie du Littoral (fictif)", city="Douala", phone="+237690200002"),
+    "chaudronnerie": dict(id_email="appro.cacao-transfo@example.com",
+                          email="achats.chaudronnerie-bonaberi@example.com", full_name="Paul Essomba",
+                          company_name="Chaudronnerie de Bonabéri (fictif)", city="Douala", phone="+237690200003"),
     "mines": dict(email="logistique.mines-est@example.com", full_name="Ibrahim Moussa",
                   company_name="Carrières de l'Est", city="Bertoua", phone="+237690200004"),
 }
@@ -128,11 +141,11 @@ BUYERS = {
 DELIVERY = {
     "ndjock": [("Douala", 5000, 1), ("Yaoundé", 20000, 3), ("Kribi", 25000, 3), ("*", 45000, 7)],
     "ndoumbe": [("Douala", 8000, 1), ("Yaoundé", 25000, 3), ("Bafoussam", 30000, 4), ("*", 50000, 8)],
-    "mbarga": [("Yaoundé", 3000, 1), ("Douala", 12000, 2), ("*", 25000, 5)],
-    "njombe": [("Nkongsamba", 2000, 1), ("Douala", 7000, 2), ("Yaoundé", 12000, 3), ("*", 20000, 6)],
-    "embalcam": [("Douala", 6000, 1), ("Yaoundé", 18000, 3), ("*", 35000, 6)],
     "energieplus": [("Yaoundé", 10000, 1), ("Douala", 25000, 3), ("Bertoua", 40000, 5), ("*", 60000, 8)],
-    "waxpro": [("Bafoussam", 2000, 1), ("Douala", 6000, 2), ("Yaoundé", 6000, 2), ("*", 12000, 5)],
+    "protecpro": [("Douala", 3000, 1), ("*", 15000, 5)],
+    "soudure": [("Douala", 4000, 1), ("*", 20000, 5)],
+    "levage": [("Douala", 15000, 1), ("*", 60000, 7)],
+    "electro": [("Douala", 6000, 1), ("*", 30000, 6)],
 }
 
 # ── Photos Unsplash (licence gratuite) ─────────────────────────────────────────────────────
@@ -174,6 +187,28 @@ PHOTOS = {
     "confection": ["1790943780822-9918073fe9f1", "1784123476705-f92b827da974"],
     "structure-pv": ["1745162451436-2593789f3c94", "1776918570438-886f538edd93"],
     "epices": ["1778079247396-9c0e01c83c8b", "1795818106507-18129b404e02"],
+    "poste-mma": ["1780702675585-d3ebba738381", "1764245546004-e6b743242a80"],
+    "electrodes": ["1504328345606-18bbc8c9d7d1", "1526634140919-468dc3ae3870"],
+    "disques": ["1564182998523-6923112e7d6b", "1564182842519-8a3b2af3e228"],
+    "meuleuse": ["1739206509849-016cb3112196", "1674117068691-034b4bf87bc2"],
+    "masque-soudeur": ["1507497806295-753c4108560c", "1466779561253-0a08336ba2ab"],
+    "palan": ["1477168561719-12b71b09935b", "1728245286489-2c9958a6fc3c"],
+    "elingue": ["1718738002405-b149aac720bf", "1697983246506-562b0d9c6768"],
+    "transpalette": ["1791421870389-d9fa98e7e1fc", "1783547113304-7c4b4c0b41a4"],
+    "echafaudage": ["1765706845871-951abd038627", "1713593930871-e21d7f9ef4a1"],
+    "cable": ["1758965364875-e090e5423d2d", "1775714351784-51e93e4c12a7"],
+    "armoire": ["1780034766312-73825064806c", "1544724569-5f546fd6f2b5"],
+    "moteur": ["1778226818989-0afea75bf9e7", "1563456020111-f02d832ae94c"],
+    "corniere": ["1763926062529-1edf8664c366", "1702388247780-fedec1db0b5d"],
+    "upn": ["1763926025477-423847028860", "1702388247780-fedec1db0b5d"],
+    "tole-plane": ["1739105329094-70e964758e05", "1697698532634-ea59b636ccea"],
+    "boulons": ["1564226591723-659ff3852b2a", "1613945831677-383c19ad7721"],
+    "graisse": ["1524514587686-e2909d726e9b", "1783305002162-a42bebceb2ec"],
+    "huile-hydro": ["1558617867-659c667b6809", "1777304610456-e9d6206b19a2"],
+    "courroies": ["1568833124796-dbb1a543880b", "1681815231883-8a68a0af6466"],
+    "chaussures": ["1613325267798-05214c4d65f1", "1620216532950-ed4a4bda6ef1"],
+    "harnais": ["1674558346850-7cbd4025ecff", "1674558346964-e7196a409880"],
+    "gants": ["1673294861057-4584f92b91d2", "1634852836003-c0aa5b67d243"],
 }
 
 # ── Produits ────────────────────────────────────────────────────────────────────────────────
@@ -218,38 +253,6 @@ PRODUCTS = {
                    "Tube soudé noir pour charpente légère, portails et menuiserie métallique.", 9800, "tube", 10,
                    1500, 2, "tubes", [(60, 9300)], "EN 10219", None,
                    {"Section": "40 x 40 mm", "Épaisseur": "2 mm", "Longueur": "6 m"}),
-    "riz": ("mbarga", "agro", "Riz long grain parfumé — sac 25 kg", "Fragrant long-grain rice — 25 kg bag",
-            "Brisure 5 %, triée et dépoussiérée, récolte 2026.", 17500, "sac", 10, 2400, 2, "riz",
-            [(50, 16800), (200, 16200)], None, (16400, 7), {"Brisure": "5 %", "Poids": "25 kg"}),
-    "mais": ("mbarga", "agro", "Maïs grain jaune séché — sac 100 kg", "Dried yellow maize — 100 kg bag",
-             "Humidité ≤ 13 %, pour provenderies et minoteries.", 26000, "sac", 10, 900, 3, "mais",
-             [(60, 24500)], None, None, {"Humidité": "≤ 13 %", "Poids": "100 kg"}),
-    "cacao": ("mbarga", "agro", "Fèves de cacao fermentées — sac 64 kg", "Fermented cocoa beans — 64 kg bag",
-              "Grade I, fermentation 6 jours, séchage solaire. Traçabilité par parcelle.", 185000, "sac", 5, 300, 5,
-              "cacao", [(40, 179000)], "Grade I ; teneur en eau ≤ 7,5 %", None,
-              {"Grade": "I", "Poids": "64 kg", "Origine": "Centre"}),
-    "cafe": ("mbarga", "agro", "Café robusta vert — sac 60 kg", "Green robusta coffee — 60 kg bag",
-             "Café trié grade 2, récolte de l'Ouest.", 96000, "sac", 5, 220, 5, "cafe", [(30, 92000)], None, None,
-             {"Variété": "Robusta", "Grade": "2", "Poids": "60 kg"}),
-    "poivre": ("njombe", "agro", "Poivre blanc de Penja — 1 kg", "Penja white pepper — 1 kg",
-               "IGP, récolte manuelle, séché au soleil, sachet kraft refermable.", 14500, "kg", 5, 400, 2, "poivre",
-               [(25, 13800), (100, 13000)], "IGP Poivre de Penja", (13200, 10), {"Conditionnement": "Sachet 1 kg"}),
-    "huile": ("njombe", "agro", "Huile de palme raffinée — bidon 20 L", "Refined palm oil — 20 L can",
-              "Qualité alimentaire, oléine double fractionnement.", 21500, "bidon", 5, 900, 2, "huile",
-              [(40, 20500)], None, None, {"Volume": "20 L"}),
-    "sacs-pp": ("embalcam", "emb", "Sacs tissés polypropylène 50 kg", "Woven polypropylene bags 50 kg",
-                "Sacs PP laminés, impression 2 couleurs en option, couture fond simple.", 160, "pièce", 1000,
-                80000, 4, "sacs", [(5000, 145), (20000, 130)], None, (135, 14),
-                {"Contenance": "50 kg", "Grammage": "80 g/m²"}),
-    "cartons": ("embalcam", "emb", "Cartons double cannelure 40 x 30 x 30", "Double-wall cartons 40 x 30 x 30",
-                "Carton brun résistant pour export, livré à plat par paquets de 25.", 480, "pièce", 500, 20000, 3,
-                "cartons", [(2000, 440), (10000, 410)], None, None, {"Format": "40 x 30 x 30 cm"}),
-    "bouteilles": ("embalcam", "emb", "Bouteilles PET 1,5 L avec bouchon", "1.5 L PET bottles with cap",
-                   "Préformes soufflées sur place, bouchon 28 mm, carton de 100.", 95, "pièce", 2000, 60000, 3,
-                   "bouteilles", [(10000, 88)], "Contact alimentaire", None, {"Volume": "1,5 L", "Col": "28 mm"}),
-    "palettes": ("embalcam", "emb", "Palette bois traitée NIMP 15 — 1200 x 1000", "ISPM 15 wooden pallet",
-                 "Palette 4 entrées traitée HT, marquée pour l'export.", 6500, "pièce", 20, 1500, 4, "palettes",
-                 [(100, 6100)], "NIMP 15 (ISPM 15)", None, {"Dimensions": "1200 x 1000 mm"}),
     "groupe-20": ("energieplus", "energie", "Groupe électrogène diesel 20 kVA insonorisé",
                   "20 kVA soundproof diesel generator",
                   "Démarrage automatique (ATS), réservoir 60 L, garantie 12 mois, mise en service incluse à Yaoundé.",
@@ -270,13 +273,10 @@ PRODUCTS = {
                   "4 visites préventives, vidanges et filtres inclus, intervention sous 24 h à Yaoundé et Douala.",
                   420000, "contrat", 1, 50, 7, "entretien", [], None, None,
                   {"Visites": "4 par an", "Délai d'intervention": "24 h"}),
-    "pagne": ("waxpro", "textile", "Pagne wax 100 % coton — pièce de 6 yards", "100% cotton wax print — 6 yards",
-              "Motifs au choix sur catalogue, teinture grand teint.", 9800, "pièce", 12, 1500, 2, "pagne",
-              [(60, 9200), (240, 8700)], None, (8900, 6), {"Longueur": "6 yards", "Matière": "Coton"}),
-    "casques": ("waxpro", "textile", "Casque de chantier ABS avec jugulaire", "ABS safety helmet with chin strap",
+    "casques": ("protecpro", "epi", "Casque de chantier ABS avec jugulaire", "ABS safety helmet with chin strap",
                 "Harnais 6 points réglable, coloris jaune, blanc ou bleu, marquage logo possible.", 3500, "pièce",
                 20, 2000, 3, "casques", [(100, 3200), (500, 2900)], "EN 397", None, {"Matière": "ABS"}),
-    "tenues": ("waxpro", "textile", "Combinaison de travail haute visibilité", "High-visibility work coverall",
+    "tenues": ("protecpro", "epi", "Combinaison de travail haute visibilité", "High-visibility work coverall",
                "Polycoton 260 g/m², bandes rétroréfléchissantes, tailles S à 3XL.", 14500, "pièce", 10, 800, 5,
                "tenues", [(50, 13500), (200, 12800)], "EN ISO 20471", None, {"Grammage": "260 g/m²"}),
     "roulements": ("energieplus", "maint", "Roulements à billes 6205-2RS — lot de 10", "6205-2RS ball bearings — pack of 10",
@@ -296,27 +296,109 @@ PRODUCTS = {
                 "Profilé laminé S235 pour charpentes, mezzanines et hangars. Découpe à la demande.", 312000, "barre",
                 2, 90, 4, "ipe", [(10, 298000), (30, 289000)], "EN 10025 ; S235JR", None,
                 {"Hauteur": "200 mm", "Longueur": "12 m", "Poids": "22,4 kg/m"}),
-    "caisses": ("embalcam", "emb", "Caisse plastique gerbable 50 L", "50 L stackable plastic crate",
-                "Polyéthylène haute densité, alimentaire, ajourée pour fruits, légumes et poissons.", 4200, "pièce", 50,
-                3000, 3, "caisses", [(200, 3900), (1000, 3600)], "Contact alimentaire", (3800, 11),
-                {"Volume": "50 L", "Dimensions": "60 x 40 x 30 cm"}),
-    "caisses-bois": ("embalcam", "emb", "Caisse bois export avec fermoirs", "Export wooden crate with clasps",
-                     "Contreplaqué traité NIMP 15, fermoirs métalliques, sur mesure pour pièces et machines.", 38500,
-                     "pièce", 5, 300, 6, "caisses-bois", [(20, 35000)], "NIMP 15 (ISPM 15)", None,
-                     {"Dimensions": "Sur mesure", "Charge": "Jusqu'à 500 kg"}),
-    "uniformes": ("waxpro", "textile", "Uniformes d'entreprise en pagne wax — sur mesure",
-                  "Custom company uniforms in wax print",
-                  "Chemises et ensembles brodés au logo, prise de mesures sur site à Douala, Yaoundé et Bafoussam.",
-                  18500, "tenue", 20, 600, 14, "confection", [(100, 17000), (300, 15900)], None, None,
-                  {"Tailles": "Sur mesure", "Broderie": "Logo inclus"}),
     "structure-pv": ("energieplus", "energie", "Structure de montage solaire toiture — 10 panneaux",
                      "Roof solar mounting kit — 10 panels",
                      "Rails aluminium, crochets inox et visserie pour tôle bac ou tuile.", 265000, "kit", 1, 60, 5,
                      "structure-pv", [(5, 249000)], "EN 1991 (charges de vent)", None,
                      {"Panneaux": "10", "Matière": "Aluminium et inox"}),
-    "piment": ("njombe", "agro", "Piment séché moulu — sac 5 kg", "Ground dried chili — 5 kg bag",
-               "Piment du Moungo séché au soleil puis moulu, sans additif.", 22500, "sac", 4, 350, 2, "epices",
-               [(20, 21000), (80, 19800)], None, None, {"Origine": "Moungo", "Conditionnement": "Sac kraft 5 kg"}),
+    # ── Soudure et outillage ──
+    "poste-mma": ("soudure", "soudure", "Poste à souder inverter MMA 250 A", "MMA 250 A inverter welder",
+                  "Poste onduleur pour électrodes enrobées jusqu'à Ø 5 mm, Hot Start et Arc Force, livré avec câbles, "
+                  "pince porte-électrode et pince de masse.", 185000, "pièce", 1, 40, 2, "poste-mma",
+                  [(5, 176000)], "EN 60974-1", None,
+                  {"Courant": "20 à 250 A", "Alimentation": "230 V monophasé", "Électrodes": "Ø 1,6 à 5 mm"}),
+    "electrodes": ("soudure", "soudure", "Électrodes rutile E6013 Ø 2,5 mm — boîte 5 kg",
+                   "E6013 rutile electrodes Ø 2.5 mm — 5 kg box",
+                   "Électrodes tous usages pour aciers de construction, amorçage facile, laitier autodétachant.",
+                   9500, "boîte", 10, 900, 1, "electrodes", [(50, 9000), (200, 8600)], "AWS A5.1 E6013",
+                   (8900, 10), {"Diamètre": "2,5 mm", "Longueur": "350 mm", "Poids": "5 kg"}),
+    "disques": ("soudure", "soudure", "Disques à tronçonner métal 230 mm — lot de 25",
+                "230 mm metal cutting discs — pack of 25",
+                "Disques plats 230 x 2 x 22,2 pour acier et inox, coupe rapide et sans bavure.", 17500, "lot", 4,
+                500, 1, "disques", [(20, 16500)], "EN 12413", None,
+                {"Diamètre": "230 mm", "Épaisseur": "2 mm", "Alésage": "22,2 mm"}),
+    "meuleuse": ("soudure", "soudure", "Meuleuse d'angle 230 mm — 2 400 W", "230 mm angle grinder — 2,400 W",
+                 "Démarrage progressif, poignée anti-vibrations, protection de disque réglable sans outil.", 68000,
+                 "pièce", 1, 60, 2, "meuleuse", [(5, 64500)], "EN 62841", None,
+                 {"Puissance": "2 400 W", "Disque": "230 mm", "Vitesse": "6 600 tr/min"}),
+    "masque-soudeur": ("soudure", "soudure", "Masque de soudeur à cristaux auto-obscurcissants",
+                       "Auto-darkening welding helmet",
+                       "Teinte variable 9 à 13, réglage de sensibilité et de délai, 4 capteurs.", 24500, "pièce", 5,
+                       300, 2, "masque-soudeur", [(20, 23000)], "EN 379 ; EN 175", None,
+                       {"Teinte": "DIN 9 à 13", "Capteurs": "4"}),
+    # ── Levage et manutention ──
+    "palan": ("levage", "levage", "Palan électrique à chaîne 1 t — levée 6 m", "1 t electric chain hoist — 6 m lift",
+              "Palan triphasé avec commande pendante, frein électromagnétique et fin de course haut et bas. "
+              "Pose et essai de charge possibles à Douala.", 465000, "pièce", 1, 12, 5, "palan", [(3, 445000)],
+              "EN 14492-2", None, {"Charge": "1 000 kg", "Levée": "6 m", "Alimentation": "400 V triphasé"}),
+    "elingue": ("levage", "levage", "Élingue sangle polyester 2 t — 3 m", "2 t polyester webbing sling — 3 m",
+                "Sangle plate à boucles renforcées, étiquette de charge cousue, coefficient de sécurité 7:1.", 8500,
+                "pièce", 10, 600, 1, "elingue", [(50, 7900)], "EN 1492-1", None,
+                {"Charge": "2 t", "Longueur": "3 m", "Largeur": "60 mm"}),
+    "transpalette": ("levage", "levage", "Transpalette manuel 2,5 t — fourches 1 150 mm",
+                     "Manual pallet truck 2.5 t — 1,150 mm forks",
+                     "Pompe hydraulique monobloc, galets polyuréthane, pour entrepôts et ateliers.", 215000, "pièce",
+                     1, 25, 3, "transpalette", [(4, 205000)], "EN ISO 3691-5", (199000, 14),
+                     {"Capacité": "2 500 kg", "Fourches": "1 150 x 540 mm"}),
+    "echafaudage": ("levage", "btp", "Échafaudage acier de façade — module 2 m x 0,7 m",
+                    "Steel facade scaffolding — 2 m x 0.7 m module",
+                    "Cadres galvanisés, planchers aluminium, garde-corps et plinthes inclus. Location ou vente.",
+                    98000, "module", 4, 200, 3, "echafaudage", [(20, 92000)], "EN 12810 ; EN 12811", None,
+                    {"Hauteur de cadre": "2 m", "Largeur": "0,7 m", "Classe": "3 (200 kg/m²)"}),
+    # ── Électricité industrielle ──
+    "cable-r2v": ("electro", "elec", "Câble U1000 R2V 3G2,5 mm² — couronne 100 m", "U1000 R2V 3G2.5 mm² cable — 100 m",
+                  "Câble rigide pour installations industrielles fixes, enterré sous fourreau ou sur chemin de câbles.",
+                  52000, "couronne", 2, 400, 2, "cable", [(10, 49500)], "NF C 32-321", None,
+                  {"Section": "3 x 2,5 mm²", "Longueur": "100 m", "Tension": "1 000 V"}),
+    "armoire": ("electro", "elec", "Armoire électrique métallique IP55 — 1 200 x 800 x 300",
+                "IP55 steel electrical cabinet — 1,200 x 800 x 300",
+                "Tôle d'acier peinte, plaque de montage, porte à serrure, entrées de câbles par le bas.", 285000,
+                "pièce", 1, 15, 4, "armoire", [], "IEC 62208", None,
+                {"Dimensions": "1 200 x 800 x 300 mm", "Indice": "IP55"}),
+    "moteur": ("electro", "elec", "Moteur électrique asynchrone 7,5 kW — 1 500 tr/min",
+               "7.5 kW induction motor — 1,500 rpm",
+               "Moteur triphasé à pattes, rendement IE3, pour pompes, convoyeurs et ventilateurs.", 395000, "pièce",
+               1, 18, 3, "moteur", [(3, 378000)], "IEC 60034 ; IE3", None,
+               {"Puissance": "7,5 kW", "Vitesse": "1 500 tr/min", "Tension": "400 V"}),
+    # ── Construction métallique ──
+    "corniere": ("ndoumbe", "metal", "Cornière acier égale 50 x 50 x 5 — 6 m", "Equal steel angle 50 x 50 x 5 — 6 m",
+                 "Cornière laminée S235 pour charpente, supports et cadres. Découpe et perçage à la demande.", 14500,
+                 "barre", 20, 2500, 2, "corniere", [(100, 13800)], "EN 10056 ; S235JR", None,
+                 {"Section": "50 x 50 x 5 mm", "Longueur": "6 m", "Poids": "3,77 kg/m"}),
+    "upn-100": ("ndoumbe", "metal", "Profilé UPN 100 acier S235 — 12 m", "UPN 100 steel channel S235 — 12 m",
+                "Fer en U laminé pour ossatures, pannes et châssis.", 98000, "barre", 5, 300, 3, "upn",
+                [(20, 94000)], "EN 10279 ; S235JR", None, {"Hauteur": "100 mm", "Longueur": "12 m", "Poids": "10,6 kg/m"}),
+    "tole-plane": ("ndoumbe", "metal", "Tôle plane acier S235 2 mm — 1 000 x 2 000", "S235 steel plate 2 mm — 1,000 x 2,000",
+                   "Tôle laminée à froid pour chaudronnerie, carters et habillages.", 42000, "feuille", 10, 900, 2,
+                   "tole-plane", [(50, 40000)], "EN 10025-2", None, {"Épaisseur": "2 mm", "Format": "1 000 x 2 000 mm"}),
+    "boulons-hr": ("ndoumbe", "metal", "Boulons HR 10.9 M16 x 60 avec écrou — lot de 50",
+                   "HR 10.9 M16 x 60 bolts with nuts — pack of 50",
+                   "Boulonnerie haute résistance pour assemblages de charpente, zingage lamellaire.", 27500, "lot", 4,
+                   700, 2, "boulons", [(20, 25500)], "EN 14399-4", None, {"Classe": "10.9", "Filetage": "M16"}),
+    # ── Maintenance industrielle ──
+    "graisse": ("energieplus", "maint", "Graisse lithium EP2 — seau 18 kg", "EP2 lithium grease — 18 kg pail",
+                "Graisse extrême pression pour roulements, paliers et articulations soumis à de fortes charges.",
+                46000, "seau", 2, 250, 2, "graisse", [(10, 43500)], "DIN 51825 KP2K-30", None,
+                {"Grade": "NLGI 2", "Conditionnement": "Seau 18 kg"}),
+    "huile-hydro": ("energieplus", "maint", "Huile hydraulique HV 46 — fût 208 L", "HV 46 hydraulic oil — 208 L drum",
+                    "Huile anti-usure à haut indice de viscosité pour presses, engins et centrales hydrauliques.",
+                    385000, "fût", 1, 60, 3, "huile-hydro", [(5, 368000)], "ISO 11158 HV ; DIN 51524-3", None,
+                    {"Viscosité": "ISO VG 46", "Volume": "208 L"}),
+    "courroies": ("energieplus", "maint", "Courroies trapézoïdales SPZ 1250 — lot de 10", "SPZ 1250 V-belts — pack of 10",
+                  "Courroies étroites pour transmissions de moteurs, compresseurs et ventilateurs.", 38000, "lot", 2,
+                  150, 2, "courroies", [(10, 35500)], "ISO 4184", None, {"Profil": "SPZ", "Longueur": "1 250 mm"}),
+    # ── Sécurité et EPI ──
+    "chaussures": ("protecpro", "epi", "Chaussures de sécurité S3 — embout acier", "S3 safety boots — steel toe cap",
+                   "Semelle antiperforation, antidérapante et résistante aux hydrocarbures, pointures 38 à 47.", 19500,
+                   "paire", 10, 1500, 2, "chaussures", [(50, 18200), (200, 17000)], "EN ISO 20345 S3", None,
+                   {"Embout": "Acier 200 J", "Pointures": "38 à 47"}),
+    "harnais": ("protecpro", "epi", "Harnais antichute 2 points avec longe à absorbeur",
+                "2-point fall-arrest harness with shock-absorbing lanyard",
+                "Points d'accrochage dorsal et sternal, longe 1,8 m avec connecteurs à vis.", 42000, "kit", 5, 200,
+                3, "harnais", [(20, 39500)], "EN 361 ; EN 355", None, {"Points d'accrochage": "2", "Longe": "1,8 m"}),
+    "gants": ("protecpro", "epi", "Gants de manutention cuir — lot de 12 paires", "Leather handling gloves — 12 pairs",
+              "Paume cuir de bovin, dos toile, protection contre l'abrasion et les coupures.", 21000, "lot", 5, 400, 1,
+              "gants", [(25, 19500)], "EN 388", None, {"Matière": "Cuir de bovin", "Tailles": "9 et 10"}),
 }
 
 # ── Commandes terminées et avis (acheteur, fournisseur, produit, quantité, note, commentaire, jours) ───
@@ -326,11 +408,11 @@ REVIEWS = [
     ("batisseurs", "tole-bac", 150, 4, "Bonne tôle, couleur conforme. Un jour de retard.", 25),
     ("mines", "groupe-20", 1, 5, "Mise en service rapide, technicien sérieux.", 52),
     ("mines", "casques", 120, 4, "Casques solides, jugulaires un peu courtes.", 18),
-    ("hotel", "riz", 60, 5, "Riz de bonne qualité, très peu de brisures.", 21),
-    ("hotel", "poivre", 30, 5, "Arôme excellent, nos clients le remarquent.", 15),
-    ("hotel", "huile", 40, 4, "Conforme. Bidons bien scellés.", 12),
-    ("transfo", "cacao", 40, 5, "Fèves bien fermentées, taux d'humidité conforme à la fiche.", 45),
-    ("transfo", "sacs-pp", 6000, 4, "Impression correcte, délai respecté.", 28),
+    ("cimenterie", "poste-mma", 3, 5, "Postes robustes, livrés avec câbles et pinces. Prise en main rapide.", 21),
+    ("cimenterie", "graisse", 20, 5, "Graisse conforme à la fiche technique, livrée en 48 h à Bonabéri.", 15),
+    ("cimenterie", "courroies", 6, 4, "Bonnes courroies. Une référence manquait, livrée le lendemain.", 12),
+    ("chaudronnerie", "corniere", 300, 5, "Cornières bien droites, certificat matière fourni.", 45),
+    ("chaudronnerie", "electrodes", 80, 4, "Électrodes régulières, boîtes bien scellées.", 28),
     ("mines", "tenues", 60, 5, "Tailles conformes, bonne tenue au lavage.", 10),
     ("batisseurs", "parpaing-15", 3000, 4, "Blocs réguliers, deux palettes avec casse remplacées.", 8),
 ]
@@ -338,8 +420,8 @@ REVIEWS = [
 # Commandes en cours (acheteur, produit, quantité, statut)
 IN_PROGRESS = [
     ("batisseurs", "ciment-cpj", 200, "processing"),
-    ("hotel", "riz", 40, "shipped"),
-    ("transfo", "cacao", 10, "confirmed"),
+    ("cimenterie", "palan", 1, "shipped"),
+    ("chaudronnerie", "tole-plane", 40, "confirmed"),
 ]
 
 # Appels d'offres publics ouverts, avec devis
@@ -348,10 +430,11 @@ RFQS = [
          description="Fourniture de 2 000 sacs livrés en 4 rotations sur 6 semaines. Déchargement sur site.",
          quantity=2000, unit="sac", target=5000, location="Kribi", days=10,
          quotes=[("ndjock", 4980, 3, "Livraison en 4 rotations, déchargement compris.")]),
-    dict(key="cantine", buyer="hotel", cat="agro", title="Riz parfumé 25 kg — approvisionnement trimestriel",
-         description="400 sacs par trimestre, livraison mensuelle à Yaoundé.", quantity=400, unit="sac",
-         target=16000, location="Yaoundé", days=14,
-         quotes=[("mbarga", 16100, 2, "Prix ferme 3 mois, livraison mensuelle.")]),
+    dict(key="charpente", buyer="chaudronnerie", cat="metal",
+         title="Profilés UPN 100 pour charpente d'entrepôt",
+         description="60 barres de 12 m, découpe à longueur selon plan, livraison en deux rotations à Bonabéri.",
+         quantity=60, unit="barre", target=95000, location="Douala", days=14,
+         quotes=[("ndoumbe", 96500, 5, "Découpe à longueur comprise, livraison en deux rotations.")]),
     dict(key="solaire", buyer="mines", cat="energie", title="Kit solaire 20 kWc pour base vie",
          description="Panneaux, onduleurs et batteries pour base vie isolée, étude et pose comprises.",
          quantity=1, unit="installation", target=None, location="Bertoua", days=20, quotes=[]),
@@ -364,11 +447,13 @@ BLOG = [
      "aux ouvrages exigeants.\n\n## Stocker\n\nSur palette, à l'abri, pas plus de 10 sacs de haut.\n\n"
      "## Faire livrer\n\nFractionnez les livraisons au rythme du chantier pour limiter la casse.",
      "chantier", ["BTP", "achats"]),
-    ("export-cacao-qualite", "Cacao : ce qui fait un grade I",
-     "Fermentation, séchage, humidité : comprendre la fiche qualité d'un lot de fèves.",
-     "## Fermentation\n\nSix jours en caisses, brassage régulier.\n\n## Séchage\n\nSolaire de préférence, "
-     "jusqu'à 7,5 % d'humidité.\n\n## Contrôle\n\nTest à la coupe sur 300 fèves avant expédition.",
-     "cacaoyer", ["agroalimentaire", "qualité"]),
+    ("choisir-poste-a-souder", "Choisir un poste à souder pour l'atelier",
+     "Procédé, intensité, alimentation : les critères pour équiper un atelier de construction métallique.",
+     "## Le procédé\n\nL'arc à électrode enrobée (MMA) reste le plus simple sur chantier ; le semi-automatique "
+     "(MIG/MAG) va plus vite en atelier sur de la tôle.\n\n## L'intensité\n\n250 A couvrent les électrodes "
+     "jusqu'à 4 mm, soit l'essentiel de la charpente courante.\n\n## L'alimentation\n\nSur groupe électrogène, "
+     "choisissez un poste onduleur tolérant aux variations de tension.",
+     "poste-mma", ["soudure", "atelier"]),
     ("sequestre-comment-ca-marche", "Paiement sous séquestre : comment ça marche",
      "Votre paiement est bloqué jusqu'à la réception conforme de la marchandise.",
      "## Le principe\n\nVous payez, AfriSupply garde les fonds.\n\n## La livraison\n\nÀ réception, vous donnez "
@@ -406,14 +491,14 @@ def build(password: str) -> str:
 
     user(_id("user", ADMIN[0]), ADMIN[0], ADMIN[1], "admin", dict(admin_role="superadmin", city="Douala"))
     for k, s in SUPPLIERS.items():
-        user(_id("user", s["email"]), s["email"], s["full_name"], "supplier",
+        user(_uid(s), s["email"], s["full_name"], "supplier",
              {x: s[x] for x in ("company_name", "city", "phone", "nui", "rc_number", "families")})
     for k, b in BUYERS.items():
-        user(_id("user", b["email"]), b["email"], b["full_name"], "buyer",
+        user(_uid(b), b["email"], b["full_name"], "buyer",
              {x: b[x] for x in ("company_name", "city", "phone")})
 
-    sid = lambda k: _id("user", SUPPLIERS[k]["email"])
-    bid = lambda k: _id("user", BUYERS[k]["email"])
+    sid = lambda k: _uid(SUPPLIERS[k])
+    bid = lambda k: _uid(BUYERS[k])
     pid = lambda k: _id("product", k)
 
     for k, rows in DELIVERY.items():

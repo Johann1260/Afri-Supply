@@ -698,19 +698,20 @@ _ORPHAN = select(User.id).where(User.user_type != "supplier").union(
 async def standardize_existing_images(batch: int = Query(6, ge=1, le=20),
                                       u: dict = Depends(require_perm("manage_products")),
                                       session: AsyncSession = Depends(get_session)):
-    """Passe au format standard (carré 1200 px + vignette 400 px, WebP) les photos des fiches créées avant ce format.
+    """Passe au format standard actuel (carré 1200 px plein + vignette 400 px, WebP) les photos des fiches créées
+    avant ce format, y compris celles d'un gabarit plus ancien (bandes blanches).
     Traite `batch` fiches par appel (durée d'une requête limitée) ; l'admin relance jusqu'à remaining = 0.
     Les anciennes adresses restent valables pour l'historique des commandes : rien n'est supprimé."""
-    from services.media_standard import fetch_image, is_standard, store_standard_image
+    from services.media_standard import fetch_image, is_current, store_standard_image
     rows = (await session.execute(select(Product).where(func.cardinality(Product.images) > 0)
                                   .order_by(Product.created_at))).scalars().all()
-    todo = [p for p in rows if any(not is_standard(x) for x in p.images or [])]
+    todo = [p for p in rows if any(not is_current(x) for x in p.images or [])]
     converted, failed = 0, []
     done_cache: dict[str, str] = {}
     for p in todo[:batch]:
         new_images = []
         for url in p.images or []:
-            if is_standard(url):
+            if is_current(url):
                 new_images.append(url); continue
             try:
                 if url not in done_cache:
