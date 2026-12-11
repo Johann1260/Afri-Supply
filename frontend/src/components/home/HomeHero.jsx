@@ -100,7 +100,8 @@ export default function HomeHero({ popular = [] }) {
           </form>
 
           {/* Souvent demandé */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 max-w-2xl">
+          {/* Hauteur fixe : les puces changent quand les produits populaires arrivent, la page ne doit pas bouger. */}
+          <div className="mt-4 flex flex-wrap content-start items-center gap-2 max-w-2xl h-[4.5rem] overflow-hidden">
             <span className="text-xs sm:text-sm text-white/60 mr-1">{tr('Souvent demandé :', 'Often requested:')}</span>
             {chipList.map((c) => (
               <Link key={c} to={`/products?search=${encodeURIComponent(c)}`}
@@ -110,20 +111,20 @@ export default function HomeHero({ popular = [] }) {
             ))}
           </div>
 
-          {facts.length > 0 && (
-            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
-              {facts.map(([n, label]) => (
-                <li key={label} className="flex items-baseline gap-1.5"><strong className="font-heading text-lg text-white">{n.toLocaleString(locale === 'en' ? 'en-US' : 'fr-FR')}</strong>{label}</li>
-              ))}
-            </ul>
-          )}
+          {/* Place réservée avant l'arrivée des chiffres : sans elle, tout le bandeau descendait (décalage de mise en page). */}
+          <ul className={`mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70 min-h-16 sm:min-h-7 transition-opacity duration-300 ${facts.length ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden={facts.length ? undefined : true}>
+            {facts.map(([n, label]) => (
+              <li key={label} className="flex items-baseline gap-1.5"><strong className="font-heading text-lg text-white">{n.toLocaleString(locale === 'en' ? 'en-US' : 'fr-FR')}</strong>{label}</li>
+            ))}
+          </ul>
         </div>
 
         {/* Photo de chantier et exemple de demande */}
         <div className="relative hidden lg:block">
           <div className="rounded-[1.75rem] p-2 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
           <div className="rounded-[1.35rem] overflow-hidden aspect-[4/5]">
-            <img src="/cons-bg.webp" alt={tr('Soudeur sur un chantier de construction métallique', 'Welder on a steel construction site')}
+            <img src="/cons-bg.webp" width={1504} height={999} alt={tr('Soudeur sur un chantier de construction métallique', 'Welder on a steel construction site')}
               className="w-full h-full object-cover object-[60%_center]" fetchpriority="high" decoding="async" />
           </div>
           </div>

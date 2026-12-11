@@ -140,7 +140,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
           <img
             src={getImageUrl(product.images[0], 400)}
             alt={tf(product, 'name')}
-            loading="lazy" decoding="async"
+            width={400} height={400} loading="lazy" decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (

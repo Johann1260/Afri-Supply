@@ -30,8 +30,10 @@ export const Header = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount]       = useState(0);
   const [compact, setCompact]               = useState(false);   // page défilée : ombre sous l'en-tête
-  const [hasHero, setHasHero]               = useState(false);   // la page a sa propre grande recherche
-  const [showSearch, setShowSearch]         = useState(true);    // recherche de l'en-tête
+  // Valeurs de départ déjà justes sur l'accueil (qui a sa grande recherche) : sinon la barre mobile occupait
+  // d'abord sa place puis disparaissait, et toute la page remontait de 56 px (décalage de mise en page).
+  const [hasHero, setHasHero]               = useState(() => location.pathname === '/');   // la page a sa propre grande recherche
+  const [showSearch, setShowSearch]         = useState(() => location.pathname !== '/');   // recherche de l'en-tête
   const [menu, setMenu]                     = useState(null);    // panneau de navigation ouvert
   const headerRef = useRef(null);
   const closeTimer = useRef(null);
@@ -120,11 +122,11 @@ export const Header = () => {
       {/* Ligne principale : logo, recherche, actions */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3 lg:gap-6 h-16 sm:h-[68px]`}>
         <Link to="/" className="flex items-center flex-shrink-0" data-testid="logo-link">
-          <img src="/logo.webp" alt="AfriSupply" className="h-8 sm:h-9 w-auto" />
+          <img src="/logo.webp" alt="AfriSupply" width={780} height={200} className="h-8 sm:h-9 w-auto" />
         </Link>
 
         <div className={`hidden md:flex flex-1 min-w-0 max-w-2xl transition-all duration-200 ${showSearch ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1 pointer-events-none'}`}
-          aria-hidden={!showSearch}>
+          aria-hidden={!showSearch} inert={showSearch ? undefined : ''}>
           <SearchAutocomplete className="w-full" variant="header" />
         </div>
 
@@ -259,7 +261,7 @@ export const Header = () => {
       {/* Mobile : recherche sous le logo. Sur une page à grande recherche, elle se superpose au contenu
           (pas de saut de mise en page) et n'apparaît qu'une fois la grande barre passée. */}
       <div className={`md:hidden bg-white px-4 pb-3 ${hasHero ? `absolute left-0 right-0 top-full border-b border-slate-200 shadow-[0_8px_16px_-10px_rgba(3,65,104,0.3)] transition-all duration-200 ${showSearch ? 'opacity-100' : 'opacity-0 -translate-y-2 pointer-events-none'}` : ''}`}
-        aria-hidden={!showSearch}>
+        aria-hidden={!showSearch} inert={showSearch ? undefined : ''}>
         <SearchAutocomplete className="w-full" variant="header" />
       </div>
 

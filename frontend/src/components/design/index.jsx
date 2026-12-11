@@ -77,7 +77,7 @@ export function CompactProduct({ p }) {
   return (
     <Link to={`/products/${p.id}`} className="group bg-white rounded-lg border border-slate-200 hover:border-accent/50 hover:shadow-md transition overflow-hidden flex flex-col">
       <div className="relative aspect-square bg-slate-100 overflow-hidden">
-        <img src={firstImage(p, 400)} alt={L(p)} loading="lazy" decoding="async"
+        <img src={firstImage(p, 400)} alt={L(p)} width={400} height={400} loading="lazy" decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         {promo && <span className="absolute top-2 left-2 bg-accent text-white text-[11px] font-bold px-1.5 py-0.5 rounded">-{off}%</span>}
       </div>
@@ -142,7 +142,7 @@ export function SupplierCard({ s, products = [] }) {
         {shown.map((p) => (
           <Link key={p.id} to={`/products/${p.id}`} className="block min-w-0">
             <span className="block aspect-square rounded-lg overflow-hidden bg-slate-100">
-              <img src={firstImage(p, 300)} alt={L(p)} loading="lazy" decoding="async" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
+              <img src={firstImage(p, 300)} alt={L(p)} width={300} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
             </span>
             <span className="mt-1.5 block text-xs font-bold text-slate-900 truncate">{formatPrice(price(p))}</span>
             <span className="block text-[11px] text-slate-500 truncate">{L(p)}</span>
@@ -238,7 +238,7 @@ export function RfqBanner({ title, initialProduct = '' }) {
 export function PhotoTile({ to, img, title, sub, className = 'aspect-[4/3]' }) {
   return (
     <Link to={to} className={`group relative ${className} rounded-xl overflow-hidden bg-slate-200 block`}>
-      {img && <img src={thumb(img, 600)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />}
+      {img && <img src={thumb(img, 600)} alt="" width={600} height={400} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
       <span className="absolute bottom-3 left-3 right-3 text-white">
         <span className="block font-semibold text-sm sm:text-base leading-tight">{title}</span>

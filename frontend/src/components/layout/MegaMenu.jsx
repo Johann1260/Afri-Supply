@@ -51,7 +51,7 @@ const bimg = (b) => (b?.cover_image ? getImageUrl(b.cover_image, W) : '/hero-bg.
 
 const Tile = ({ to, img, title, sub, badge, onNavigate, className = '' }) => (
   <Link to={to} onClick={onNavigate} className={`group relative overflow-hidden h-[240px] min-w-0 bg-primary ${className}`}>
-    <img src={img} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+    <img src={img} alt="" width={600} height={400} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
     <span className="absolute inset-0 bg-gradient-to-t from-[#0b2a4a]/95 via-[#0b2a4a]/35 to-transparent" />
     {badge && <span className="absolute top-3 left-3 rounded-md bg-accent text-white text-xs font-bold px-2 py-0.5">{badge}</span>}
     <span className="absolute left-3.5 right-3.5 bottom-3.5 flex flex-col gap-2">

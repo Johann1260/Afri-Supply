@@ -13,7 +13,8 @@ import ErrorBoundary from "./ErrorBoundary";
 import PwaStatus from "./components/pwa/PwaStatus";
 
 // ── Pages publiques ───────────────────────────────────────────────────────────
-const HomePage             = lazyRetry(() => import("./pages/HomePage"));
+// Accueil chargé tout de suite (pas en différé) : le titre, élément le plus grand (LCP), s'affiche sans un aller-retour de plus.
+import HomePage from "./pages/HomePage";
 const ProductsPage         = lazyRetry(() => import("./pages/ProductsPage"));
 const PromotionsPage       = lazyRetry(() => import("./pages/PromotionsPage"));
 const ComparePage          = lazyRetry(() => import("./pages/ComparePage"));

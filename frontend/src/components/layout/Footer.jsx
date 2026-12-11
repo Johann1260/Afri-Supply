@@ -53,7 +53,7 @@ export const Footer = () => {
           {/* Brand */}
           <div className="lg:col-span-2">
             <Link to="/" className="flex items-center gap-3 mb-6">
-              <img src="/logo-footer.webp" alt="AfriSupply" className="h-12 w-auto" />
+              <img src="/logo-footer.webp" alt="AfriSupply" width={780} height={200} loading="lazy" className="h-12 w-auto" />
             </Link>
             <p className="text-white/70 mb-6 max-w-sm">{t("nav.tagline")}</p>
             <div className="space-y-3">
@@ -169,21 +169,24 @@ export const Footer = () => {
             <div className="flex items-center gap-4">
               <a
                 href="#"
+                aria-label="AfriSupply — LinkedIn"
                 className="text-white/60 hover:text-white transition-colors"
               >
-                <LinkedinLogo className="w-5 h-5" weight="fill" />
+                <LinkedinLogo className="w-5 h-5" weight="fill" aria-hidden="true" />
               </a>
               <a
                 href="#"
+                aria-label="AfriSupply — X (Twitter)"
                 className="text-white/60 hover:text-white transition-colors"
               >
-                <TwitterLogo className="w-5 h-5" weight="fill" />
+                <TwitterLogo className="w-5 h-5" weight="fill" aria-hidden="true" />
               </a>
               <a
                 href="#"
+                aria-label="AfriSupply — Facebook"
                 className="text-white/60 hover:text-white transition-colors"
               >
-                <FacebookLogo className="w-5 h-5" weight="fill" />
+                <FacebookLogo className="w-5 h-5" weight="fill" aria-hidden="true" />
               </a>
             </div>
           </div>

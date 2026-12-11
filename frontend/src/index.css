@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Chivo:wght@400;700;900&family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
+/* Polices chargées sans bloquer l'affichage depuis index.html (un @import ici bloquait le rendu). */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
