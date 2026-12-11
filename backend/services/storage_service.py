@@ -183,6 +183,41 @@ async def upload_media(content: bytes, filename: str, content_type: str, folder:
     return await store(BLOG_MEDIA, f"{folder}/{filename}", content, content_type)
 
 
+async def list_objects(bucket: str) -> list[dict]:
+    """Tous les fichiers d'un bucket public, sur deux niveaux (« <dossier>/<fichier> ») :
+    [{name, created_at}]. Passe par l'API Storage : le rôle base de données de l'API ne lit pas le schéma storage."""
+    out: list[dict] = []
+    if not settings.storage_enabled:
+        root = _LOCAL_PUBLIC[bucket]
+        for f in root.glob("*/*") if root.exists() else []:
+            out.append({"name": f.relative_to(root).as_posix(), "created_at": None})
+        return out
+
+    async def page(client, prefix: str, offset: int) -> list[dict]:
+        r = await client.post(f"{_base()}/object/list/{bucket}", headers=_headers(),
+                              json={"prefix": prefix, "limit": 1000, "offset": offset,
+                                    "sortBy": {"column": "name", "order": "asc"}})
+        if r.status_code >= 300:
+            raise StorageError(f"Liste du stockage impossible ({r.status_code})")
+        return r.json()
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            folders = [x["name"] for x in await page(client, "", 0) if x.get("id") is None]
+            for folder in folders:
+                offset = 0
+                while True:
+                    items = await page(client, f"{folder}/", offset)
+                    out += [{"name": f"{folder}/{x['name']}", "created_at": x.get("created_at")}
+                            for x in items if x.get("id") is not None]
+                    if len(items) < 1000:
+                        break
+                    offset += 1000
+    except httpx.HTTPError as e:
+        raise StorageError(f"Stockage injoignable : {e}") from e
+    return out
+
+
 def _split_public(url: str) -> tuple[str, str] | None:
     """URL publique (Supabase ou locale) → (bucket, chemin), ou None si elle n'est pas à nous."""
     if settings.supabase_url and url.startswith(_base() + "/object/public/"):
@@ -207,8 +242,9 @@ async def delete_public(urls: list[str]) -> None:
         try:
             if settings.storage_enabled:
                 async with httpx.AsyncClient(timeout=30) as client:
-                    await client.request("DELETE", f"{_base()}/object/{bucket}", json={"prefixes": paths},
-                                         headers=_headers())
+                    for i in range(0, len(paths), 200):   # par paquets : une requête reste courte
+                        await client.request("DELETE", f"{_base()}/object/{bucket}", json={"prefixes": paths[i:i + 200]},
+                                             headers=_headers())
             else:
                 root = _LOCAL_PUBLIC[bucket].resolve()
                 for p in paths:

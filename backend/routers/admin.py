@@ -737,13 +737,22 @@ async def cleanup_unused_images(dry_run: bool = Query(False), u: dict = Depends(
     """Supprime les photos au format standard (« @1200 » / « @400 ») que plus rien n'utilise : ni une fiche
     (photos, couvertures de vidéos), ni une ligne de commande, ni une famille. Seulement les fichiers de plus
     d'une heure, pour ne pas toucher une photo envoyée par un fournisseur dont la fiche n'est pas encore créée."""
-    from sqlalchemy import text as sql_text
     from services.media_standard import thumb_of
-    if not (await session.execute(sql_text("select to_regclass('storage.objects') is not null"))).scalar():
-        return {"deleted": 0, "unused": 0}
-    names = [r[0] for r in (await session.execute(sql_text(
-        "select name from storage.objects where bucket_id = 'product-images' "
-        "and (name like '%@1200.webp' or name like '%@400.webp') and created_at < now() - interval '1 hour'"))).all()]
+    try:
+        objects = await storage.list_objects(storage.PRODUCT_IMAGES)
+    except storage.StorageError as e:
+        raise HTTPException(502, str(e))
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+
+    def old_enough(o) -> bool:
+        if not o.get("created_at"):
+            return True
+        try:
+            return datetime.fromisoformat(o["created_at"].replace("Z", "+00:00")) < cutoff
+        except ValueError:
+            return False
+    names = [o["name"] for o in objects
+             if o["name"].endswith(("@1200.webp", "@400.webp")) and old_enough(o)]
     used_urls: set[str] = set()
     for imgs, vids in (await session.execute(select(Product.images, Product.videos))).all():
         used_urls.update(imgs or [])

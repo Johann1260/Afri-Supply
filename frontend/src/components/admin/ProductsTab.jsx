@@ -114,9 +114,13 @@ const StandardizeImagesPanel = () => {
         setState({ running: true, converted, remaining: data.remaining, failed });
         if (!data.remaining || data.converted === 0) break;
       }
-      const { data: clean } = await adminAPI.cleanupImages();
-      toast.success(tr(`${converted} photos converties · ${clean.deleted} copies inutilisées supprimées`,
-        `${converted} photos converted · ${clean.deleted} unused copies deleted`));
+      toast.success(tr(`${converted} photos converties`, `${converted} photos converted`));
+      try {
+        const { data: clean } = await adminAPI.cleanupImages();
+        toast.success(tr(`${clean.deleted} copies inutilisées supprimées`, `${clean.deleted} unused copies deleted`));
+      } catch (err) {
+        toast.error(err.response?.data?.detail || tr('Nettoyage des copies impossible', 'Could not clean up copies'));
+      }
     } catch (err) {
       toast.error(err.response?.data?.detail || tr('Conversion interrompue', 'Conversion stopped'));
     }
