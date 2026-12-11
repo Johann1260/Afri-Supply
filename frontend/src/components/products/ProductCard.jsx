@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart, ShoppingCart, Star, Scales, SealCheck } from '@phosphor-icons/react';
 import { useCompare, toggleCompare, COMPARE_MAX } from '../../lib/compare';
-import { formatPrice, getImageUrl } from '../../lib/utils';
+import { formatPrice, getImageUrl, thumbSet } from '../../lib/utils';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useLocale } from '../../context/LocaleContext';
@@ -139,6 +139,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
         {product.images?.[0] ? (
           <img
             src={getImageUrl(product.images[0], 400)}
+            srcSet={thumbSet(product.images[0])} sizes="(min-width: 1024px) 280px, (min-width: 640px) 30vw, 45vw"
             alt={tf(product, 'name')}
             width={400} height={400} loading="lazy" decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -190,7 +191,7 @@ export const ProductCard = ({ product, onFavoriteToggle }) => {
               {formatPrice(onPromo ? product.effective_price : product.price)}
               <span className="text-[11px] font-normal text-slate-500"> /{unit}</span>
             </p>
-            {onPromo && <p className="text-[11px] text-slate-400 line-through">{formatPrice(product.price)}</p>}
+            {onPromo && <p className="text-[11px] text-slate-500 line-through">{formatPrice(product.price)}</p>}
           </div>
           {canBuy && <button
             type="button"

@@ -26,7 +26,7 @@ const ComparePage = () => {
   const rows = [
     [tr('Prix unitaire', 'Unit price'), (p) => {
       const u = unitPriceFor(p, p.min_order_quantity || 1);
-      return <>{formatPrice(u)}{u < Number(p.price) && <span className="block text-xs text-slate-400 line-through">{formatPrice(p.price)}</span>}</>;
+      return <>{formatPrice(u)}{u < Number(p.price) && <span className="block text-xs text-slate-500 line-through">{formatPrice(p.price)}</span>}</>;
     }, (p) => unitPriceFor(p, p.min_order_quantity || 1), 'min'],
     [tr('Commande minimum', 'Minimum order'), (p) => `${p.min_order_quantity} ${u(p.unit, p.min_order_quantity)}`],
     [tr('Prix dégressifs', 'Volume pricing'), (p) => (p.price_tiers || []).length

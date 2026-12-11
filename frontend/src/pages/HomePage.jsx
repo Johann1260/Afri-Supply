@@ -33,7 +33,7 @@ function FrequentTile({ title, to, items, extra }) {
       <div className="grid grid-cols-3 gap-1.5">
         {items.slice(0, 3).map((p) => (
           <div key={p.id} className="aspect-square rounded-md bg-slate-100 overflow-hidden">
-            <img src={firstImage(p, 200)} alt="" width={200} height={200} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+            <img src={firstImage(p, 160)} alt="" width={160} height={160} loading="lazy" decoding="async" className="w-full h-full object-cover" />
           </div>
         ))}
       </div>
@@ -173,7 +173,7 @@ export default function HomePage() {
               </div>
               {deal && (
                 <div className="w-24 h-24 lg:w-full lg:h-32 shrink-0 rounded-lg overflow-hidden bg-white/15">
-                  <img src={firstImage(deal, 300)} alt="" width={300} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                  <img src={firstImage(deal, 200)} alt="" width={200} height={200} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 </div>
               )}
             </Link>

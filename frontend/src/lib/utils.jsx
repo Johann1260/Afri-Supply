@@ -15,6 +15,11 @@ export const thumb = (url, width) => {
   } catch { return url; }
 };
 
+/** Jeu de tailles pour srcset (Unsplash seulement) : le navigateur prend la plus petite qui suffit
+ * à l'écran, au lieu d'une image de 400 px pour une vignette de 160. */
+export const thumbSet = (url, widths = [200, 300, 400, 600]) =>
+  /^https:\/\/images\.unsplash\.com\//.test(url || '') ? widths.map((w) => `${thumb(url, w)} ${w}w`).join(', ') : undefined;
+
 export const getImageUrl = (path, width) => {
   if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://')) return thumb(path, width);

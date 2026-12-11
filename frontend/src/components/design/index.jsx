@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CaretRight, SealCheck, MapPin, Star, Package, ChatText } from '@phosphor-icons/react';
-import { formatPrice, thumb } from '../../lib/utils';
+import { formatPrice, thumb, thumbSet } from '../../lib/utils';
 import { useTr, useLoc } from '../../lib/tr';
 import { startRfqDraft } from '../../lib/rfqDraft';
 
@@ -77,7 +77,8 @@ export function CompactProduct({ p }) {
   return (
     <Link to={`/products/${p.id}`} className="group bg-white rounded-lg border border-slate-200 hover:border-accent/50 hover:shadow-md transition overflow-hidden flex flex-col">
       <div className="relative aspect-square bg-slate-100 overflow-hidden">
-        <img src={firstImage(p, 400)} alt={L(p)} width={400} height={400} loading="lazy" decoding="async"
+        <img src={firstImage(p, 400)} srcSet={thumbSet(p.images?.[0])} sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 45vw"
+          alt={L(p)} width={400} height={400} loading="lazy" decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
         {promo && <span className="absolute top-2 left-2 bg-accent text-white text-[11px] font-bold px-1.5 py-0.5 rounded">-{off}%</span>}
       </div>
@@ -87,7 +88,7 @@ export function CompactProduct({ p }) {
           {formatPrice(price(p))}
           <span className="text-[11px] font-normal text-slate-500"> /{unit}</span>
         </p>
-        {promo && <p className="text-[11px] text-slate-400 line-through -mt-1">{formatPrice(p.price)}</p>}
+        {promo && <p className="text-[11px] text-slate-500 line-through -mt-1">{formatPrice(p.price)}</p>}
         <p className="text-[11px] text-slate-500">Min. {p.min_order_quantity || 1} {u(p.unit || 'unité', p.min_order_quantity || 1)}</p>
         <p className="mt-auto pt-1 flex items-center gap-1 text-[11px] text-sky-700">
           <SealCheck size={13} weight="fill" /> {tr('Fournisseur vérifié', 'Verified supplier')}

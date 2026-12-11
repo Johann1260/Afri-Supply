@@ -116,7 +116,7 @@ export default function PromotionsPage() {
                     <span className="min-w-0 flex flex-col">
                       <span className="text-[13px] text-slate-800 leading-snug line-clamp-2">{L(p)}</span>
                       <span className="mt-1 font-bold text-slate-900">{formatPrice(p.effective_price)}
-                        <span className="ml-1 text-[11px] font-normal text-slate-400 line-through">{formatPrice(p.price)}</span></span>
+                        <span className="ml-1 text-[11px] font-normal text-slate-500 line-through">{formatPrice(p.price)}</span></span>
                       <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-semibold text-red-600"><Lightning size={12} weight="fill" />{endsLabel(p, tr)}</span>
                     </span>
                   </Link>

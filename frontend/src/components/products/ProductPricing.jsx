@@ -62,7 +62,7 @@ export const PriceBlock = ({ product: p, quantity, t, onPick }) => {
             <p className="font-heading font-bold text-3xl text-accent leading-tight">
               {formatPrice(unit)}
               <span className="text-sm font-normal text-slate-500"> / {u}</span>
-              {unit < Number(p.price) && <span className="ml-2 text-base font-normal text-slate-400 line-through">{formatPrice(p.price)}</span>}
+              {unit < Number(p.price) && <span className="ml-2 text-base font-normal text-slate-500 line-through">{formatPrice(p.price)}</span>}
             </p>
           </div>
         )}

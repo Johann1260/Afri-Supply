@@ -91,7 +91,7 @@ export default function HomeHero({ popular = [] }) {
               <input id="hero-search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
                 placeholder={tab === 'find' ? tr(`Ex. : ${example}`, `e.g. ${example}`) : tr('Ex. : charpente métallique 12 t, Douala', 'e.g. steel frame 12 t, Douala')}
                 className="flex-1 min-w-0 h-11 bg-transparent text-slate-900 text-sm sm:text-base placeholder:text-slate-400 focus:outline-none" />
-              <button type="submit"
+              <button type="submit" aria-label={tab === 'find' ? tr('Rechercher', 'Search') : tr('Lancer ma demande', 'Start my request')}
                 className="shrink-0 inline-flex items-center gap-2 rounded-lg bg-accent hover:bg-accent-hover active:scale-[0.98] text-white font-semibold text-sm px-4 sm:px-6 h-11 transition">
                 {tab === 'find' ? <MagnifyingGlass size={18} weight="bold" /> : <FileText size={18} weight="bold" />}
                 <span className="hidden sm:inline">{tab === 'find' ? tr('Rechercher', 'Search') : tr('Lancer ma demande', 'Start my request')}</span>
@@ -124,8 +124,11 @@ export default function HomeHero({ popular = [] }) {
         <div className="relative hidden lg:block">
           <div className="rounded-[1.75rem] p-2 bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl">
           <div className="rounded-[1.35rem] overflow-hidden aspect-[4/5]">
-            <img src="/cons-bg.webp" width={1504} height={999} alt={tr('Soudeur sur un chantier de construction métallique', 'Welder on a steel construction site')}
+            <picture>
+            <source media="(min-width: 1024px)" srcSet="/cons-bg.webp" />
+            <img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width={1504} height={999} alt={tr('Soudeur sur un chantier de construction métallique', 'Welder on a steel construction site')}
               className="w-full h-full object-cover object-[60%_center]" fetchpriority="high" decoding="async" />
+            </picture>
           </div>
           </div>
           <div className="absolute -left-10 bottom-8 w-64 bg-white/85 backdrop-blur-xl border border-white/60 text-slate-900 rounded-2xl shadow-2xl p-4">

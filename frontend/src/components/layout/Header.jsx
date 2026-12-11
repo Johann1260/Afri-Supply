@@ -113,7 +113,7 @@ export const Header = () => {
               <React.Fragment key={l}>
                 {i > 0 && <span className="text-white/30" aria-hidden="true">|</span>}
                 <button type="button" onClick={() => setLocale(l)} aria-pressed={locale === l}
-                  className={`px-1 font-semibold ${locale === l ? 'text-white' : 'text-white/50 hover:text-white'}`}>{l.toUpperCase()}</button>
+                  className={`px-1 font-semibold ${locale === l ? 'text-white' : 'text-white/75 hover:text-white'}`}>{l.toUpperCase()}</button>
               </React.Fragment>
             ))}
           </div>
